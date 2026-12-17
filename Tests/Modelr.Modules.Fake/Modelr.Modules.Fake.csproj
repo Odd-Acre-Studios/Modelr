@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Modules for tests, and for trying the agent by hand (Scripts/run-agent.sh). Never shipped. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Src\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\Modelr.FakeTool\Modelr.FakeTool.csproj" />
+  </ItemGroup>
+</Project>

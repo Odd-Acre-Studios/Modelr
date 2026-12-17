@@ -1,0 +1,96 @@
+# gitleaks configuration for Modelr. Runs before each commit (.githooks/pre-commit) and in CI.
+#
+# This repo is public. On top of the default rules (keys, tokens, passwords) it keeps out anything that identifies a
+# person or a computer. Placeholders: example.invalid, 192.0.2.x and %USERPROFILE%.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "non-placeholder-url"
+description = "URL whose host is not on the Modelr allowlist (use https://*.example.invalid/ placeholders)"
+regex = '''(?i)\b(?:https?|wss?)://(?:[^\s/@"'<>]+@)?([a-z0-9][a-z0-9.-]*)'''
+secretGroup = 1
+keywords = ["http", "ws"]
+
+  [[rules.allowlists]]
+  description = "Placeholder, local and build/docs hosts"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(.+\.)?example(\.invalid|\.com|\.org|\.net)?$''',
+    '''(?i)^(.+\.)?invalid$''',
+    '''(?i)^localhost$''',
+    '''(?i)^127\.0\.0\.1$''',
+    '''(?i)^(.+\.)?github\.com$''',
+    '''(?i)^(.+\.)?githubusercontent\.com$''',
+    '''(?i)^(.+\.)?nuget\.org$''',
+    '''(?i)^(.+\.)?microsoft\.com$''',
+    '''(?i)^(.+\.)?avaloniaui\.net$''',
+    '''(?i)^(.+\.)?velopack\.io$''',
+    '''(?i)^(.+\.)?w3\.org$''',
+  ]
+
+[[rules]]
+id = "user-folder-path"
+description = "A Windows user's own folder (C:\\Users\\<name>\\...): write %USERPROFILE% or %APPDATA% instead"
+regex = '''(?i)\b[a-z]:[\\/]+users[\\/]+([a-z0-9._-]+)'''
+secretGroup = 1
+keywords = ["users"]
+
+  [[rules.allowlists]]
+  description = "Windows' shared and placeholder user folders"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(public|default|all users|example|someone|user|username)$''',
+  ]
+
+[[rules]]
+id = "mac-home-folder"
+description = "Someone's home folder on a Mac or Linux (/Users/<name>, /home/<name>): write ~ instead"
+regex = '''(?:^|[\s"'`=(:])/(?:Users|home)/([A-Za-z0-9._-]+)'''
+secretGroup = 1
+keywords = ["/users/", "/home/"]
+
+  [[rules.allowlists]]
+  description = "Shared and placeholder folders"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(shared|example|someone|user|username)$''',
+  ]
+
+[[rules]]
+id = "lan-address"
+description = "A private network address (a machine on someone's network): use 127.0.0.1 or 192.0.2.x"
+regex = '''\b((?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3})\b'''
+secretGroup = 1
+keywords = ["10.", "192.168.", "172."]
+
+[[rules]]
+id = "email-address"
+description = "An email address (a person): use someone@example.invalid"
+regex = '''(?i)\b[a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,})\b'''
+secretGroup = 1
+keywords = ["@"]
+
+  [[rules.allowlists]]
+  description = "Placeholder and no-reply domains"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(.+\.)?example(\.invalid|\.com|\.org|\.net)$''',
+    '''(?i)^(.+\.)?invalid$''',
+    '''(?i)^users\.noreply\.github\.com$''',
+  ]
+
+[[allowlists]]
+description = "The config itself names the allowed hosts and the shapes it rejects"
+paths = [
+  '''\.gitleaks\.toml$''',
+]
+
+# The redactor's tests contain these shapes to prove they are masked. The other rules still apply to the file.
+[[allowlists]]
+description = "Redaction test fixtures"
+targetRules = ["user-folder-path", "mac-home-folder", "lan-address"]
+paths = [
+  '''Tests/Modelr\.Core\.Tests/LogRedactorTests\.cs$''',
+]

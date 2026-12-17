@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/Src/">
+    <Project Path="Src/Modelr.Core/Modelr.Core.csproj" />
+    <Project Path="Src/Modelr.Agent/Modelr.Agent.csproj" />
+  </Folder>
+  <Folder Name="/Src/Modules/" />
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Modelr.Core.Tests/Modelr.Core.Tests.csproj" />
+    <Project Path="Tests/Modelr.Agent.Tests/Modelr.Agent.Tests.csproj" />
+    <Project Path="Tests/Modelr.Modules.Fake/Modelr.Modules.Fake.csproj" />
+    <Project Path="Tests/Modelr.FakeTool/Modelr.FakeTool.csproj" />
+  </Folder>
+</Solution>

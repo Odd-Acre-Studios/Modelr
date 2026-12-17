@@ -1,0 +1,18 @@
+<Project>
+  <!-- The only version number. Bump with Scripts/bump-version.sh. 0.0.0 means nothing is shippable yet. -->
+  <PropertyGroup>
+    <VersionPrefix>0.0.0</VersionPrefix>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Authors>Odd Acre Studios</Authors>
+    <Company>Odd Acre Studios</Company>
+    <Product>Modelr</Product>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Scans the staged changes for secrets and personal details (.gitleaks.toml). This repo is public.
+# Enable once per clone:  git config core.hooksPath .githooks
+# CI runs the same scan over the full history.
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "[pre-commit] gitleaks not installed; skipping the scan (CI still runs it)."
+  echo "  Install: winget install gitleaks"
+  exit 0
+fi
+
+if ! gitleaks git --staged --redact --no-banner --config .gitleaks.toml; then
+  echo ""
+  echo "pre-commit stopped: gitleaks found a secret or a personal detail in the staged changes."
+  exit 1
+fi

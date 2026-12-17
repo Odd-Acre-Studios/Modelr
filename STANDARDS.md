@@ -1,0 +1,81 @@
+# Modelr standards
+
+How Modelr is built. Taken from Matt's other Avalonia apps (Klakr, NetWatchr, RingView, StreamWall) and ServerCenter's
+agent, all equally good references. Where this is silent, do what they do. `BRIEF.md` says what to build.
+
+## Layout
+
+| Project | Target | Holds |
+|---|---|---|
+| `Src/Modelr.Core` | `net10.0` | The module contract, API types, queue and value rules, `DiagLog`, screen text. Pure: no packages, project references, native calls or files. |
+| `Src/Modelr.Agent` | `net10.0` | The Mac program: API, queue, SQLite, running modules. Also runs on Windows for tests. |
+| `Src/Modules/Modelr.Modules.<Name>` | `net10.0` | One project for each module. |
+| `Src/Modelr.Platform` (phase 2) | Windows | `ssh`, settings file, Credential Manager, updates, downloads. |
+| `Src/Modelr.App` (phase 2) | Windows | Avalonia app, `Modelr.exe`. Views and thin view models. |
+| `Tests/<Project>.Tests` | | One for each project. |
+
+- .NET 10 LTS only. Windows projects target `net10.0-windows10.0.26100.0`, minimum `10.0.19041.0`.
+- Versions live only in `Directory.Packages.props`, checked against nuget.org before any change.
+- `Directory.Build.props` holds the one version number, nullable, and warnings as errors.
+
+## Modules
+
+A module is one tool, complete in its own folder: what it takes and makes, what it needs installed, how it runs, its own
+files, its tests.
+
+- It references `Modelr.Core` and nothing else, never another module. It implements `IModule`.
+- The agent finds modules by itself. Adding one touches only its folders and `Modelr.slnx`. The app has no code for any
+  module: it builds forms and setup pages from the description.
+- A module that won't load or check shows as unavailable, with the reason. The others carry on.
+- What it needs is a list of `IRequirement`s, each pinned to an exact version and safe to repeat, so install = repair. Two
+  modules can share one; a new version gets its own folder, so changing it for one can't affect the other.
+- Anything two modules need (running programs, downloads, naming, heat, memory) belongs to the agent, written once.
+- Modules never call each other. Joining them up is a workflow that passes results along.
+- The contract tests run against every module found.
+
+| Module | Takes | Makes | Needs |
+|---|---|---|---|
+| Image | Prompt | 1024x1024 picture | mflux and its model (15 GB) |
+| Sound | Description, seconds, how many, effect or music, once or loop | Trimmed, leveled WAVs | Stable Audio 3 and its larger model, ffmpeg |
+| 3D model | Picture | Textured `.glb`, and the picture without its background | pixal3d.cpp and its models (8.4 GB) |
+| Game-ready | `.glb`, triangles, height | Light `.glb` | Blender 5.3+, its Python script |
+| Video | Prompt, optional starting picture | 4 second clip | ltx-2-mlx and its model (75 GB), ffmpeg |
+
+## Code
+
+- **Wiring by hand, no container:** `AgentHost` and `AppHost` build everything through constructors. Outside things sit
+  behind small interfaces, so tests pass fakes.
+- **MVVM:** CommunityToolkit.Mvvm, `[ObservableProperty]` on partial properties, `[RelayCommand]`, compiled bindings. View
+  models never reference views. What the screen says is decided in Core.
+- **Look:** `FluentTheme`, always dark, small style classes in `App.axaml`.
+- **Logging:** only through typed `DiagLog` methods, which redact. UTC times. No free-form log strings.
+- **Errors:** catch what you expect, by type. An empty catch says why it's safe. Messages say what went wrong and what to
+  do. `OperationCanceledException` means canceled, not failed.
+- **Programs:** `ProcessStartInfo.ArgumentList`, never a shell string.
+- **Waiting:** never `.Result`, `.Wait()` or `Thread.Sleep` where a screen or queue waits. `TimeProvider` for the time.
+- **Style:** file-scoped namespaces, braces on their own line and none around one-line bodies, `sealed` by default, records
+  for data, `_camelCase` fields, `var` only when the type is obvious, 120 characters. `<summary>` comments say why.
+- **Text:** ASCII and US English everywhere, checked by tests.
+
+## Tests
+
+- xunit.v3 and AwesomeAssertions: `dotnet test --solution Modelr.slnx`. Names are sentences: `ACanceledJobLeavesNothingRunning`.
+- Handwritten fakes, no mocking library. The agent is tested by running the real one on a free port.
+- Screens use `Avalonia.Headless` through a `UiHarness` that really clicks and types, not `Avalonia.Headless.XUnit`, which
+  breaks on xunit.v3 4.
+
+## Public repo
+
+- No address, user, alias, computer name or personal folder in any file, not even as a default or example. They are
+  settings. `gitleaks` checks before each commit and in CI.
+- **On the PC:** settings and logs in `%APPDATA%\Modelr\App` (`\Dev` for a dev copy), secrets in Windows Credential Manager.
+  Nothing in `%LOCALAPPDATA%\Modelr`: Velopack owns and deletes it.
+- **On the Mac:** the agent may hold a Hugging Face token and use it for downloads. It never logs it, returns it or puts it
+  on a command line.
+
+## Releases
+
+- Velopack for the app, and the agent for `osx-arm64` on the same GitHub release, published when the version is bumped.
+- The agent updates itself without `sudo`: download, wait for the running job, swap, restart, and go back if the new one
+  doesn't start.
+- Matt makes every commit. Stage the work and hand him one `git commit -m "..."` line.

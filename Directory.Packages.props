@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Every package version. Checked against nuget.org on 2026-12-17; check again before adding or bumping one.
+    .NET stays on the 10 LTS line, so Microsoft.* packages stay on 10.x even when 11.x is newer.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The agent's job database. MIT. -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+
+    <!-- Tests. AwesomeAssertions is the Apache-2.0 fork of FluentAssertions 7 (8 is commercial). -->
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
+  </ItemGroup>
+</Project>

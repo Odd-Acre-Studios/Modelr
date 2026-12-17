@@ -1,0 +1,406 @@
+using Modelr.Agent.Mac;
+using Modelr.Agent.Modules;
+using Modelr.Agent.Programs;
+using Modelr.Agent.Storage;
+using Modelr.Core.Api;
+using Modelr.Core.Diagnostics;
+using Modelr.Core.Jobs;
+using Modelr.Core.Modules;
+
+namespace Modelr.Agent.Jobs;
+
+/// <summary>Runs the queue, one job at a time: every module shares one GPU and one pool of memory.</summary>
+public sealed class JobEngine(
+    JobStore store, ModuleCatalog modules, AgentFolders folders, SettingsFile settings, ProgramRunner programs, IMachine machine,
+    ILanguageModels languageModels, EventHub events, DiagLog log, LogRedactor redactor, AgentOptions options) : IAsyncDisposable
+{
+    private const string PausedFact = "paused";
+    private const int LongestLine = 2000;
+
+    private readonly Lock _gate = new();
+    private readonly SemaphoreSlim _wake = new(0);
+    private readonly CancellationTokenSource _stopping = new();
+    private RunningJob? _running;
+    private string? _waiting;
+    private Task _loops = Task.CompletedTask;
+
+    /// <summary>The last heat level read, or null where it can't be.</summary>
+    public int? Heat { get; private set; }
+
+    public void Start()
+    {
+        int interrupted = store.InterruptRunning();
+        if (interrupted > 0)
+            log.JobsInterrupted(interrupted);
+        _loops = Task.WhenAll(Task.Run(RunQueueAsync), Task.Run(WatchHeatAsync));
+    }
+
+    public IReadOnlyList<Job> Add(JobKind kind, string module, IReadOnlyDictionary<string, string> values, int times)
+    {
+        List<Job> added = [];
+        for (int i = 0; i < times; i++)
+        {
+            Job job = store.Add(kind, module, values);
+            added.Add(job);
+            log.JobQueued(job.Id, module, kind.ToString().ToLowerInvariant());
+            Changed(job.Id);
+        }
+        _wake.Release();
+        return added;
+    }
+
+    /// <summary>Cancels a waiting or running job; false if it has already finished or is stopping.</summary>
+    public bool Cancel(string id)
+    {
+        lock (_gate)
+        {
+            if (_running?.Job.Id == id)
+                return _running.Stop(JobState.Canceled, null);
+            if (!store.TryChange(id, JobState.Queued, JobState.Canceled))
+                return false;
+        }
+        log.JobFinished(id, "canceled", null);
+        Changed(id);
+        return true;
+    }
+
+    public bool Move(string id, int to)
+    {
+        if (!store.Move(id, to))
+            return false;
+        Changed(id);
+        return true;
+    }
+
+    /// <summary>Starts nothing more until <see cref="Resume"/>, even after a restart. A running job carries on.</summary>
+    public void Pause(string reason)
+    {
+        store.SetFact(PausedFact, reason);
+        log.QueuePaused(reason);
+        SendQueue();
+    }
+
+    public void Resume()
+    {
+        store.SetFact(PausedFact, null);
+        log.QueueResumed();
+        SendQueue();
+        _wake.Release();
+    }
+
+    public QueueView Queue()
+    {
+        string? paused = store.Fact(PausedFact);
+        lock (_gate)
+            return new QueueView(paused is not null, paused ?? _waiting, _running?.Job.Id);
+    }
+
+    public JobView View(Job job) => new(job, Percent(job), Results(job));
+
+    public JobDetailView Detail(Job job) => new(job, Percent(job), Results(job), store.Lines(job.Id));
+
+    public static FileView View(StoredFile file) => new(file.Id, file.Name, file.Bytes, file.CreatedUtc);
+
+    public async ValueTask DisposeAsync()
+    {
+        lock (_gate)
+        {
+            _stopping.Cancel();
+            _running?.Stop(JobState.Interrupted, "The agent stopped while this was running.");
+        }
+        await _loops.ConfigureAwait(false);
+    }
+
+    private IReadOnlyList<FileView> Results(Job job) => [.. store.Results(job.Id).Select(View)];
+
+    private int? Percent(Job job)
+    {
+        lock (_gate)
+            return _running?.Job.Id == job.Id ? _running.Percent : null;
+    }
+
+    private void Changed(string id)
+    {
+        if (store.Get(id) is { } job)
+            events.Send(new AgentEvent { Job = View(job) });
+    }
+
+    private void SendQueue() => events.Send(new AgentEvent { Queue = Queue() });
+
+    private async Task RunQueueAsync()
+    {
+        while (!_stopping.IsCancellationRequested)
+        {
+            try
+            {
+                if (TryStartNext() is { } running)
+                    await RunAsync(running).ConfigureAwait(false);
+                else
+                    await _wake.WaitAsync(options.RecheckEvery, _stopping.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                // A full disk, say. The queue must outlive it, but not spin on it.
+                log.Crashed("queue", exception);
+                await Task.Delay(options.RecheckEvery, _stopping.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+        }
+    }
+
+    private RunningJob? TryStartNext()
+    {
+        if (store.Fact(PausedFact) is not null || store.Queued().FirstOrDefault() is not { } next)
+        {
+            WaitFor(null);
+            return null;
+        }
+        if (TooHot)
+        {
+            Pause($"The Mac is too hot (level {Heat}).");
+            return null;
+        }
+        if (machine.FindRunning(settings.Current.WaitForPrograms) is { } program)
+        {
+            WaitFor($"Waiting for {program} to finish.");
+            return null;
+        }
+        WaitFor(null);
+        lock (_gate)
+        {
+            // Canceled or moved a moment ago, or the agent is stopping: look again.
+            if (_stopping.IsCancellationRequested || !store.TryChange(next.Id, JobState.Queued, JobState.Running))
+                return null;
+            return _running = new RunningJob(next);
+        }
+    }
+
+    private void WaitFor(string? reason)
+    {
+        lock (_gate)
+        {
+            if (_waiting == reason)
+                return;
+            _waiting = reason;
+        }
+        SendQueue();
+    }
+
+    private async Task RunAsync(RunningJob running)
+    {
+        Job job = running.Job;
+        log.JobStarted(job.Id, job.Module);
+        Changed(job.Id);
+        SendQueue();
+
+        (JobState state, string? message) = await OutcomeAsync(running).ConfigureAwait(false);
+        message = message is null ? null : redactor.Redact(message);
+
+        // No more lines or results once it is over, then the state, then free for the next.
+        running.End();
+        lock (_gate)
+        {
+            store.TryChange(job.Id, JobState.Running, state, message);
+            _running = null;
+        }
+        log.JobFinished(job.Id, state.ToString().ToLowerInvariant(), message);
+        Changed(job.Id);
+        SendQueue();
+    }
+
+    private async Task<(JobState State, string? Message)> OutcomeAsync(RunningJob running)
+    {
+        string name = running.Job.Module;
+        Task work = Task.Run(() => ExecuteAsync(running));
+        await Task.WhenAny(work, running.HadTimeToStopAsync(options.StopLimit)).ConfigureAwait(false);
+        if (!work.IsCompleted)
+        {
+            _ = work.ContinueWith(late => log.ModuleError(name, late.Exception!), TaskContinuationOptions.OnlyOnFaulted);
+            Pause($"The {name} module didn't stop when asked. Restart the agent before continuing.");
+            return (running.StopState, "The module didn't stop when asked.");
+        }
+        try
+        {
+            await work.ConfigureAwait(false);
+            return (JobState.Succeeded, null);
+        }
+        catch (ProgramsStuckException exception)
+        {
+            Pause(exception.Message + " Restart the Mac before continuing.");
+            return (running.Stopping ? running.StopState : JobState.Failed, exception.Message);
+        }
+        catch (Exception) when (running.Stopping)
+        {
+            // Whatever it threw, it was told to stop.
+            return (running.StopState, running.StopMessage);
+        }
+        catch (ModuleFailedException exception)
+        {
+            return (JobState.Failed, exception.Message);
+        }
+        catch (Exception exception)
+        {
+            log.ModuleError(name, exception);
+            return (JobState.Failed, "The module had an error: " + exception.Message);
+        }
+    }
+
+    private async Task ExecuteAsync(RunningJob running)
+    {
+        Job job = running.Job;
+        CancellationToken cancellationToken = running.Token;
+        ModuleEntry? entry = modules.Find(job.Module);
+        if (entry?.Module is not { } module)
+            throw new ModuleFailedException($"The {job.Module} module isn't available" + (entry?.Problem is { } why ? ": " + why : "."));
+
+        string work = Directory.CreateDirectory(Path.Combine(folders.Work, job.Id)).FullName;
+        try
+        {
+            var context = new ModuleContext(entry.Folder, folders.Tools, work, programs,
+                line => Say(running, line), percent => Progress(running, percent));
+            IReadOnlyList<IRequirement> missing = await context.MissingAsync(module, cancellationToken).ConfigureAwait(false);
+            if (job.Kind == JobKind.Setup)
+            {
+                await SetUpAsync(context, missing, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            if (missing.Count > 0)
+                throw new ModuleFailedException("This module isn't set up yet. Set it up, then try again.");
+
+            InputValues values = Values(module.Description, job);
+            if (module.Description.NeedsMemory)
+                await languageModels.UnloadAsync(context.Say, cancellationToken).ConfigureAwait(false);
+            var run = new ModuleRun(context, values, folders, path => Keep(running, path));
+            await module.RunAsync(run, cancellationToken).ConfigureAwait(false);
+            if (run.Kept == 0)
+                throw new ModuleFailedException("It finished, but made nothing.");
+        }
+        finally
+        {
+            DeleteWork(work);
+        }
+    }
+
+    private async Task SetUpAsync(ModuleContext context, IReadOnlyList<IRequirement> missing, CancellationToken cancellationToken)
+    {
+        long needed = missing.Sum(r => r.DownloadBytes);
+        if (needed > machine.FreeBytes(folders.Root))
+            throw new ModuleFailedException($"There isn't enough free space. It needs about {needed / 1_000_000_000.0:0.0} GB.");
+        foreach (IRequirement requirement in missing)
+        {
+            context.Say(requirement.Plan);
+            await requirement.EnsureAsync(context, cancellationToken).ConfigureAwait(false);
+            if (!await requirement.IsMetAsync(context, cancellationToken).ConfigureAwait(false))
+                throw new ModuleFailedException($"'{requirement.Plan}' finished, but it still isn't in place.");
+        }
+        context.Say(missing.Count == 0 ? "Everything was already in place." : "Everything is in place.");
+    }
+
+    /// <summary>Checked again here: the module or a file may have changed since the job was queued.</summary>
+    private InputValues Values(ModuleDescription description, Job job)
+    {
+        CheckedValues found = ValueRules.Check(description, job.Values);
+        foreach ((string id, string problem) in found.Problems)
+            throw new ModuleFailedException($"{id}: {problem}");
+        Dictionary<string, string> paths = [];
+        foreach (InputDescription input in description.Inputs.Where(i => i.Type == InputType.File))
+        {
+            if (!found.Values.TryGetValue(input.Id, out string? fileId))
+                continue;
+            if (store.File(fileId) is not { } file || !File.Exists(file.Path))
+                throw new ModuleFailedException($"{input.Id}: that file is gone.");
+            paths[input.Id] = file.Path;
+        }
+        return new InputValues(found.Values, paths);
+    }
+
+    private void Say(RunningJob running, string line)
+    {
+        string text = redactor.Redact(line.Length > LongestLine ? line[..LongestLine] : line);
+        // Sent inside too, so lines from a program's two outputs arrive in the order they are stored.
+        running.TryAddLine(number =>
+        {
+            store.AddLine(running.Job.Id, number, text);
+            events.Send(new AgentEvent { LineOf = running.Job.Id, Line = text });
+        });
+    }
+
+    private void Progress(RunningJob running, int percent)
+    {
+        lock (_gate)
+        {
+            if (running.Percent == percent)
+                return;
+            running.Percent = percent;
+        }
+        Changed(running.Job.Id);
+    }
+
+    private void Keep(RunningJob running, string path)
+    {
+        if (!running.TryUse(() => store.AddFile(running.Job.Id, Path.GetFileName(path), path, new FileInfo(path).Length)))
+            throw new OperationCanceledException();
+        Changed(running.Job.Id);
+    }
+
+    private static void DeleteWork(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Still held open for a moment. It is cleared the next time the agent starts.
+        }
+    }
+
+    private bool TooHot => Heat >= settings.Current.HeatLimit;
+
+    private async Task WatchHeatAsync()
+    {
+        while (!_stopping.IsCancellationRequested)
+        {
+            try
+            {
+                int? heat = await machine.ReadHeatAsync(_stopping.Token).ConfigureAwait(false);
+                if (heat != Heat)
+                {
+                    Heat = heat;
+                    events.Send(new AgentEvent { Heat = heat });
+                }
+                if (TooHot)
+                    StopForHeat();
+            }
+            catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                log.Crashed("heat watch", exception);
+            }
+            await Task.Delay(options.HeatEvery, _stopping.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private void StopForHeat()
+    {
+        string reason = $"The Mac got too hot (level {Heat}).";
+        lock (_gate)
+        {
+            if (_running is null)
+                return;
+            // Paused before it stops, or the next job could slip in.
+            if (_running.Stopping)
+                return;
+            store.SetFact(PausedFact, reason);
+            _running.Stop(JobState.Failed, reason + " The job was stopped.");
+        }
+        log.QueuePaused(reason);
+        SendQueue();
+    }
+}

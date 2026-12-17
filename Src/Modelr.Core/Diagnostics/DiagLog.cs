@@ -1,0 +1,59 @@
+namespace Modelr.Core.Diagnostics;
+
+public enum DiagLevel
+{
+    Info,
+    Warn,
+    Error,
+}
+
+/// <summary>Where log lines go. They arrive already redacted.</summary>
+public interface IDiagSink
+{
+    void Write(DiagLevel level, string scope, string message);
+}
+
+/// <summary>Every line Modelr logs, as a typed method, so the wording is in one place and all of it is redacted.</summary>
+public sealed class DiagLog(IDiagSink sink, LogRedactor redactor)
+{
+    public void AgentStarted(string version, int port) => Info("Agent", $"v{version} started on port {port}");
+
+    public void AgentStopped() => Info("Agent", "stopped");
+
+    public void SettingsUnreadable(string error) => Warn("Agent", "settings couldn't be read, so the defaults are used: " + error);
+
+    public void Crashed(string where, Exception error) => Emit(DiagLevel.Error, "Crash", where + ": " + error);
+
+    /// <summary>A warning or error from ASP.NET Core itself.</summary>
+    public void Framework(DiagLevel level, string source, string message) => Emit(level, source, message);
+
+    public void ModuleFound(string id) => Info("Modules", "found " + id);
+
+    public void ModuleUnavailable(string id, string problem) => Warn("Modules", id + " is unavailable: " + problem);
+
+    public void JobQueued(string id, string module, string kind) => Info("Jobs", $"{id} queued ({kind} {module})");
+
+    public void JobStarted(string id, string module) => Info("Jobs", $"{id} started ({module})");
+
+    public void JobFinished(string id, string state, string? message) =>
+        Info("Jobs", $"{id} {state}" + (message is null ? "" : ": " + message));
+
+    public void JobsInterrupted(int count) => Warn("Jobs", $"{count} job(s) were running when the agent last stopped");
+
+    /// <summary>A module's own error, whole: the job shows only a short message.</summary>
+    public void ModuleError(string module, Exception error) => Emit(DiagLevel.Error, "Jobs", module + " had an error: " + error);
+
+    public void QueuePaused(string reason) => Info("Queue", "paused: " + reason);
+
+    public void QueueResumed() => Info("Queue", "resumed");
+
+    public void ProgramsLeft(int count) => Warn("Jobs", $"stopped {count} program(s) a job left running");
+
+    public void ProgramsStuck(string ids) => Emit(DiagLevel.Error, "Jobs", "couldn't stop process " + ids);
+
+    private void Info(string scope, string message) => Emit(DiagLevel.Info, scope, message);
+
+    private void Warn(string scope, string message) => Emit(DiagLevel.Warn, scope, message);
+
+    private void Emit(DiagLevel level, string scope, string message) => sink.Write(level, scope, redactor.Redact(message));
+}

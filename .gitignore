@@ -1,0 +1,33 @@
+# The old script: kept locally to port from, never published
+/tools/
+
+# Build output and packaging
+bin/
+obj/
+artifacts/
+publish/
+/Releases/
+TestResults/
+coverage/
+*.user
+
+# Data and secrets
+*.db
+*.db-shm
+*.db-wal
+*.log
+.env
+.env.*
+*.pem
+*.pfx
+*.p12
+*.key
+/settings.json
+
+# Editor and OS
+.vs/
+.vscode/
+.idea/
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Mac program -> modelr-agent. It also runs on Windows, where the tests drive it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>modelr-agent</AssemblyName>
+    <RootNamespace>Modelr.Agent</RootNamespace>
+    <!-- LibraryImport (ProcessTable's Windows calls). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
+    <!-- Every module there is. ModuleCatalog finds them at run time, so adding one changes nothing here. -->
+    <ProjectReference Include="..\Modules\*\*.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Modelr.Agent.Tests" />
+  </ItemGroup>
+</Project>
