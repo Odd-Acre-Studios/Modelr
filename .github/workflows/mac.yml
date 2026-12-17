@@ -7,7 +7,7 @@ name: Mac
 on:
   push:
     branches: [main]
-    paths: [Src/Modelr.Agent/**, Src/Modelr.Core/**, Src/Modules/**, Deploy/**, Tests/**, "*.props", global.json, .github/workflows/mac.yml]
+    paths: [Src/Modelr.Agent/**, Src/Modelr.Core/**, Src/Modelr.Files/**, Src/Modules/**, Deploy/**, Tests/Modelr.Agent.Tests/**, Tests/install-test.sh, Scripts/publish-agent.sh, "*.props", global.json, .github/workflows/mac.yml]
   workflow_dispatch:
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet test --solution Modelr.slnx --configuration Release
+      - run: dotnet test --solution Modelr.Agent.slnx --configuration Release
       - uses: actions/download-artifact@v8
         if: always() # a failed test shouldn't hide how the install goes
         with:

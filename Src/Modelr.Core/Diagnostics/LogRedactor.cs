@@ -10,10 +10,18 @@ public sealed partial class LogRedactor
 {
     public const string Mask = "<redacted>";
 
+    private volatile string[] _hidden = [];
+
+    /// <summary>Also masks these exact values, such as the Mac's address, wherever they appear as whole words.</summary>
+    public void Hide(IEnumerable<string> values) =>
+        _hidden = [.. values.Where(v => v.Length > 1).OrderByDescending(v => v.Length).Select(v => $@"(?<!\w){Regex.Escape(v)}(?!\w)")];
+
     public string Redact(string text)
     {
         if (string.IsNullOrEmpty(text))
             return text;
+        foreach (string hidden in _hidden)
+            text = Regex.Replace(text, hidden, Mask, RegexOptions.IgnoreCase);
         text = WindowsFolder().Replace(text, "%USERPROFILE%");
         text = HomeFolder().Replace(text, "~");
         text = Email().Replace(text, "<email>");

@@ -1,0 +1,14 @@
+<Solution>
+  <!-- What runs on the Mac, for building and testing on a Mac or Linux, where the Windows app can't be. -->
+  <Folder Name="/Src/">
+    <Project Path="Src/Modelr.Core/Modelr.Core.csproj" />
+    <Project Path="Src/Modelr.Files/Modelr.Files.csproj" />
+    <Project Path="Src/Modelr.Agent/Modelr.Agent.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Modelr.Core.Tests/Modelr.Core.Tests.csproj" />
+    <Project Path="Tests/Modelr.Agent.Tests/Modelr.Agent.Tests.csproj" />
+    <Project Path="Tests/Modelr.Modules.Fake/Modelr.Modules.Fake.csproj" />
+    <Project Path="Tests/Modelr.FakeTool/Modelr.FakeTool.csproj" />
+  </Folder>
+</Solution>

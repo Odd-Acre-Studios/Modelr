@@ -10,8 +10,9 @@ agent, all equally good references. Where this is silent, do what they do. `BRIE
 | `Src/Modelr.Core` | `net10.0` | The module contract, API types, queue and value rules, `DiagLog`, screen text. Pure: no packages, project references, native calls or files. |
 | `Src/Modelr.Agent` | `net10.0` | The Mac program: API, queue, SQLite, running modules. Also runs on Windows for tests. |
 | `Src/Modules/Modelr.Modules.<Name>` | `net10.0` | One project for each module. |
-| `Src/Modelr.Platform` (phase 2) | Windows | `ssh`, settings file, Credential Manager, updates, downloads. |
-| `Src/Modelr.App` (phase 2) | Windows | Avalonia app, `Modelr.exe`. Views and thin view models. |
+| `Src/Modelr.Files` | `net10.0` | The log file and whole-file writes, for the agent and the app. |
+| `Src/Modelr.Platform` | Windows | `ssh`, the connection to the agent, settings file, updates. |
+| `Src/Modelr.App` | Windows | Avalonia app, `Modelr.exe`. Views and thin view models. |
 | `Tests/<Project>.Tests` | | One for each project. |
 
 - .NET 10 LTS only. Windows projects target `net10.0-windows10.0.26100.0`, minimum `10.0.19041.0`.
@@ -24,7 +25,8 @@ A module is one tool, complete in its own folder: what it takes and makes, what 
 files, its tests.
 
 - It references `Modelr.Core` and nothing else, never another module. It implements `IModule`.
-- The agent finds modules by itself. Adding one touches only its folders and `Modelr.slnx`. The app has no code for any
+- The agent finds modules by itself. Adding one touches only its folders and the
+  two solution files. The app has no code for any
   module: it builds forms and setup pages from the description.
 - A module that won't load or check shows as unavailable, with the reason. The others carry on.
 - What it needs is a list of `IRequirement`s, each pinned to an exact version and safe to repeat, so install = repair. Two
@@ -61,7 +63,9 @@ files, its tests.
 
 - xunit.v3 and AwesomeAssertions: `dotnet test --solution Modelr.slnx`. Names are sentences: `ACanceledJobLeavesNothingRunning`.
 - Handwritten fakes, no mocking library. The agent is tested by running the real one on a free port.
-- Screens use `Avalonia.Headless` through a `UiHarness` that really clicks and types, not `Avalonia.Headless.XUnit`, which
+- `Modelr.Agent.slnx` is the part that builds on a Mac or Linux. Add a module to both solutions.
+- Screens use `Avalonia.Headless` through a `UiHarness` that really clicks and types. A test never runs a button's command
+  itself, and every button is clicked by one (`ConventionTests`). Not `Avalonia.Headless.XUnit`, which
   breaks on xunit.v3 4.
 
 ## Public repo

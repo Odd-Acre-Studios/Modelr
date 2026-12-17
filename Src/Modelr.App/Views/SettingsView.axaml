@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:Modelr.Platform"
+             xmlns:vm="using:Modelr.App.ViewModels"
+             x:Class="Modelr.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="22" Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+            <Border Classes="card">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="heading" Text="Your Mac" />
+                    <TextBlock Classes="quiet" Text="Kept only on this PC." />
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="IP address or name" />
+                        <DockPanel>
+                        <TextBox x:Name="AddressBox" Text="{Binding Address.Value}" PlaceholderText="192.0.2.10" />
+                        </DockPanel>
+                        <TextBlock x:Name="AddressProblem" Classes="problem" Text="{Binding Address.Problem}"
+                                   IsVisible="{Binding Address.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="SSH port" />
+                        <DockPanel>
+                        <TextBox x:Name="SshPortBox" Text="{Binding SshPort.Value}" PlaceholderText="22" />
+                        </DockPanel>
+                        <TextBlock x:Name="SshPortProblem" Classes="problem" Text="{Binding SshPort.Problem}"
+                                   IsVisible="{Binding SshPort.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="User name on the Mac" />
+                        <DockPanel>
+                        <TextBox x:Name="UserBox" Text="{Binding User.Value}" PlaceholderText="the short one, the same as its home folder" />
+                        </DockPanel>
+                        <TextBlock x:Name="UserProblem" Classes="problem" Text="{Binding User.Problem}"
+                                   IsVisible="{Binding User.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Name for it here" />
+                        <DockPanel>
+                        <TextBox x:Name="AliasBox" Text="{Binding Alias.Value}" PlaceholderText="what you will type after ssh" />
+                        </DockPanel>
+                        <TextBlock x:Name="AliasProblem" Classes="problem" Text="{Binding Alias.Problem}"
+                                   IsVisible="{Binding Alias.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Expander x:Name="Advanced" HorizontalAlignment="Stretch" Header="SSH program, key and agent port">
+                <StackPanel Spacing="12" Margin="4">
+                    <StackPanel Spacing="4" IsVisible="{Binding SshChoices.Count}">
+                        <TextBlock Text="Use the SSH that came with" />
+                        <ComboBox x:Name="SshChoice" ItemsSource="{Binding SshChoices}" SelectedItem="{Binding SelectedSsh}" MinWidth="160">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="p:SshChoice">
+                                    <TextBlock Text="{Binding Name}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="SSH program" />
+                        <DockPanel>
+                        <Button x:Name="BrowseProgramButton" DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0" Click="BrowseProgram" />
+                        <TextBox x:Name="SshProgramBox" Text="{Binding SshProgram.Value}" PlaceholderText="ssh.exe" />
+                        </DockPanel>
+                        <TextBlock x:Name="SshProgramProblem" Classes="problem" Text="{Binding SshProgram.Problem}"
+                                   IsVisible="{Binding SshProgram.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="SSH config file" />
+                        <DockPanel>
+                        <Button x:Name="BrowseConfigButton" DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0" Click="BrowseConfig" />
+                        <TextBox x:Name="SshConfigBox" Text="{Binding SshConfig.Value}" PlaceholderText="config" />
+                        </DockPanel>
+                        <TextBlock x:Name="SshConfigProblem" Classes="problem" Text="{Binding SshConfig.Problem}"
+                                   IsVisible="{Binding SshConfig.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Key file" />
+                        <DockPanel>
+                        <Button x:Name="BrowseKeyButton" DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0" Click="BrowseKey" />
+                        <TextBox x:Name="KeyFileBox" Text="{Binding KeyFile.Value}" PlaceholderText="leave empty to let SSH choose" />
+                        </DockPanel>
+                        <TextBlock x:Name="KeyFileProblem" Classes="problem" Text="{Binding KeyFile.Problem}"
+                                   IsVisible="{Binding KeyFile.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Agent port on the Mac" />
+                        <DockPanel>
+                        <TextBox x:Name="AgentPortBox" Text="{Binding AgentPort.Value}" PlaceholderText="5280" />
+                        </DockPanel>
+                        <TextBlock x:Name="AgentPortProblem" Classes="problem" Text="{Binding AgentPort.Problem}"
+                                   IsVisible="{Binding AgentPort.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button x:Name="SaveButton" Content="Save and connect" Command="{Binding SaveCommand}" Classes="accent" />
+                <Button x:Name="AliasButton" Content="Create alias" Command="{Binding PlanAliasCommand}"
+                        ToolTip.Tip="Shows what it would add to your SSH config, and asks first" />
+                <Button x:Name="KeyButton" Content="Create key" Command="{Binding CreateKeyCommand}"
+                        ToolTip.Tip="Lets this PC sign in to the Mac without a password" />
+                <Button x:Name="TestButton" Content="Test connection" Command="{Binding TestCommand}" />
+                <Button x:Name="TerminalButton" Content="Connect via SSH" Command="{Binding OpenTerminalCommand}"
+                        ToolTip.Tip="Opens a terminal on the Mac" />
+                <Button x:Name="InstallButton" Content="Install agent" Command="{Binding InstallAgentCommand}"
+                        ToolTip.Tip="Opens a terminal that installs or repairs the agent on the Mac. It asks first." />
+            </WrapPanel>
+
+            <TextBlock x:Name="Message" Text="{Binding Message}" TextWrapping="Wrap" Classes.problem="{Binding IsProblem}" FontSize="14" />
+
+            <Border x:Name="AliasPreview" Classes="card" IsVisible="{Binding AliasPreview, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Spacing="12">
+                    <SelectableTextBlock x:Name="AliasText" FontFamily="Cascadia Mono, Consolas, monospace" Text="{Binding AliasPreview}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="AddAliasButton" Content="Add it" Command="{Binding AddAliasCommand}" Classes="accent" />
+                        <Button x:Name="CancelAliasButton" Content="Cancel" Command="{Binding CancelAliasCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

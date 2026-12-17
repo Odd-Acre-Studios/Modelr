@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views"
+             xmlns:vm="using:Modelr.App.ViewModels"
+             x:Class="Modelr.App.Views.HealthView"
+             x:DataType="vm:HealthViewModel">
+    <Panel>
+        <TextBlock x:Name="NoReadings" Classes="quiet" Text="The gauges show here once the Mac is connected."
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !IsLive}" />
+        <ScrollViewer IsVisible="{Binding IsLive}">
+            <ItemsControl x:Name="GaugeList" ItemsSource="{Binding Gauges}" Margin="16">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GaugeViewModel">
+                        <Border Classes="card" Margin="6">
+                            <StackPanel Spacing="8">
+                                <DockPanel>
+                                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center"
+                                             Fill="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}" />
+                                    <TextBlock Classes="heading" Text="{Binding Name}" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Text}" FontSize="15" />
+                                <ProgressBar Height="8" MinWidth="0" Maximum="100" Value="{Binding Percent}" IsVisible="{Binding HasBar}"
+                                             Foreground="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}" />
+                                <v:Sparkline Height="56" Values="{Binding History}" IsVisible="{Binding HasBar}"
+                                             Stroke="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}"
+                                             ToolTip.Tip="The last few minutes, up to ten" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Panel>
+</UserControl>

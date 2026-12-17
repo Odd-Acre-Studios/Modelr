@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The few things the agent and the app both do with files: the log, and files that are never half written. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
+  </ItemGroup>
+</Project>

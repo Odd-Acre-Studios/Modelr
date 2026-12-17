@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using Modelr.Agent.Commands;
-using Modelr.Agent.Diagnostics;
+using Modelr.Files;
 
 namespace Modelr.Agent;
 
@@ -53,7 +53,7 @@ internal static class Program
             return 2;
         }
 
-        using var sink = new FileDiagSink(Path.Combine(options.DataFolder, "logs"), alsoToConsole: options.InstallFolder is null);
+        using var sink = new FileDiagSink(Path.Combine(options.DataFolder, "logs"), "agent", alsoToConsole: options.InstallFolder is null);
         await using AgentHost host = AgentHost.CreateReal(options, sink);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {

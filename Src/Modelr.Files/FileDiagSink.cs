@@ -1,9 +1,9 @@
 using System.Globalization;
 using Modelr.Core.Diagnostics;
 
-namespace Modelr.Agent.Diagnostics;
+namespace Modelr.Files;
 
-/// <summary>The log file: one line per entry, in UTC. Rolls to <c>agent.1.log</c> at 5 MB so it can't grow forever.</summary>
+/// <summary>The log file: one line per entry, in UTC. Rolls to <c>name.1.log</c> at 5 MB so it can't grow forever.</summary>
 public sealed class FileDiagSink : IDiagSink, IDisposable
 {
     private const long MaxBytes = 5 * 1024 * 1024;
@@ -13,10 +13,10 @@ public sealed class FileDiagSink : IDiagSink, IDisposable
     private readonly bool _alsoToConsole;
     private StreamWriter? _writer;
 
-    public FileDiagSink(string folder, bool alsoToConsole)
+    public FileDiagSink(string folder, string name, bool alsoToConsole = false)
     {
         Directory.CreateDirectory(folder);
-        _path = Path.Combine(folder, "agent.log");
+        _path = Path.Combine(folder, name + ".log");
         _alsoToConsole = alsoToConsole;
     }
 

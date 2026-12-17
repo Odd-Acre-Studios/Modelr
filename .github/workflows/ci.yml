@@ -36,11 +36,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest] # Linux handles programs and files much as macOS does
+        include:
+          - { os: windows-latest, solution: Modelr.slnx }
+          - { os: ubuntu-latest, solution: Modelr.Agent.slnx } # Linux handles programs and files much as macOS does
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet test --solution Modelr.slnx --configuration Release
+      - run: dotnet test --solution ${{ matrix.solution }} --configuration Release

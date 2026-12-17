@@ -62,6 +62,32 @@ public sealed class DiagLog(IDiagSink sink, LogRedactor redactor)
 
     public void ProgramsStuck(string ids) => Emit(DiagLevel.Error, "Jobs", "couldn't stop process " + ids);
 
+    // The app.
+
+    public LogRedactor Redactor => redactor;
+
+    public void AppStarted(string version, bool devCopy) => Info("App", $"v{version} started" + (devCopy ? " (run from the code)" : ""));
+
+    public void AppStopped() => Info("App", "stopped");
+
+    public void SettingsNotSaved(string error) => Warn("App", "settings couldn't be saved: " + error);
+
+    public void LinkChanged(string state, string? detail) => Info("Link", state + (detail is null ? "" : ": " + detail));
+
+    public void AliasWritten(string backup) => Info("Link", "wrote the alias to the SSH config; the file as it was is in " + backup);
+
+    public void UserAction(string what) => Info("User", what);
+
+    public void AppUpdatesOff() => Info("Updates", "not an installed copy; updates are off");
+
+    public void AppUpdateFound(string version) => Info("Updates", $"found v{version}; downloading");
+
+    public void AppUpdateDownloaded(string version) => Info("Updates", $"v{version} downloaded; installs on quit");
+
+    public void AppUpdateInstalling(string version) => Info("Updates", "restarting into v" + version);
+
+    public void AppUpdateFailed(string error) => Warn("Updates", "check failed: " + error);
+
     private void Info(string scope, string message) => Emit(DiagLevel.Info, scope, message);
 
     private void Warn(string scope, string message) => Emit(DiagLevel.Warn, scope, message);

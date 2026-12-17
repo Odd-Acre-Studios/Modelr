@@ -1,0 +1,230 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Modelr.App.Services;
+using Modelr.App.ViewModels;
+using Modelr.App.Views;
+using Modelr.Core.AppUpdates;
+using Modelr.Core.Connection;
+using Modelr.Core.Diagnostics;
+using Modelr.Core.Settings;
+using Modelr.Platform;
+using Modelr.TestSupport;
+
+namespace Modelr.App.Tests;
+
+/// <summary>The real app's styles on Avalonia's headless platform, with real drawing.</summary>
+public static class TestApp
+{
+    private static readonly Lazy<HeadlessUnitTestSession> Session = new(() => HeadlessUnitTestSession.StartNew(typeof(TestApp)));
+
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+        .UseSkia()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+
+    public static Task Run(Func<Task> test) => Session.Value.Dispatch(async () =>
+    {
+        await test();
+        return true;
+    }, TestContext.Current.CancellationToken);
+}
+
+/// <summary>The real window, used as a person would: real clicks and typing. ssh is a fake; the agent is the real one.</summary>
+internal sealed class UiHarness : IAsyncDisposable
+{
+    private UiHarness(AppHost host, MainWindow window, FakeSsh ssh, MemoryStore store, MemorySink sink)
+    {
+        Host = host;
+        Window = window;
+        Ssh = ssh;
+        Store = store;
+        Sink = sink;
+    }
+
+    public AppHost Host { get; }
+
+    public MainWindow Window { get; }
+
+    public FakeSsh Ssh { get; }
+
+    public MemoryStore Store { get; }
+
+    public MemorySink Sink { get; }
+
+    public static ConnectionSettings Details { get; } = new()
+    {
+        Address = "192.0.2.10", User = "someone", Alias = "my-mac", SshProgram = @"C:\ssh\ssh.exe", SshConfig = @"C:\ssh\config",
+    };
+
+    public static UiHarness Start(AppSettings? saved = null, LocalAgent? agent = null, FakeUpdater? updater = null)
+    {
+        var ssh = new FakeSsh();
+        var store = new MemoryStore { Saved = saved ?? new AppSettings() };
+        var sink = new MemorySink();
+        var host = new AppHost(sink, store, _ => ssh, _ => agent is null ? Refused() : new DirectTunnel(agent.Port),
+            updater ?? new FakeUpdater(), TimeProvider.System, action => Dispatcher.UIThread.Post(action), devCopy: true);
+        var window = new MainWindow(host) { DataContext = new MainWindowViewModel(host) };
+        window.Show();
+        host.Start();
+        Dispatcher.UIThread.RunJobs();
+        return new UiHarness(host, window, ssh, store, sink);
+    }
+
+    public T Named<T>(string name) where T : Control =>
+        Window.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name) ?? throw new InvalidOperationException("Not shown: " + name);
+
+    public string Text(string name) => Named<TextBlock>(name).Text ?? "";
+
+    /// <summary>A real click, where the control really is. One that is covered, hidden or off the window fails.</summary>
+    public void Click(string name) => Click(Named<Control>(name));
+
+    public void Click(Control control)
+    {
+        string name = control.Name ?? control.GetType().Name;
+        control.IsEffectivelyVisible.Should().BeTrue(name + " should be visible");
+        control.BringIntoView();
+        Point at = default;
+        List<Visual> hit = [];
+        // As a person would, waits to see it where it is going to click. Something on top of it would take the click instead.
+        for (int drawn = 0; drawn < 20 && !hit.Contains(control); drawn++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)!.Value;
+            hit = [.. (Window.InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors() ?? []];
+        }
+        hit.Contains(control).Should().BeTrue("{0} at {1} should be under the pointer, but this is: {2}", name, at,
+            string.Join(" in ", hit.Take(6).Select(v => v.GetType().Name + " " + v.Name)));
+        Window.MouseMove(at);
+        Window.MouseDown(at, MouseButton.Left);
+        Window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public void Type(string name, string text)
+    {
+        Click(name);
+        Window.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.Control);
+        Window.KeyTextInput(text);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public async Task UntilAsync(Func<bool> condition, string what)
+    {
+        DateTime until = DateTime.UtcNow.AddSeconds(20);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > until)
+                throw new TimeoutException("Waited too long until " + what + ".");
+            await Task.Delay(20);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>Saves a picture of the window when MODELR_SCREENSHOTS names a folder.</summary>
+    public void Picture(string name)
+    {
+        if (Environment.GetEnvironmentVariable("MODELR_SCREENSHOTS") is { Length: > 0 } folder)
+            Window.CaptureRenderedFrame()!.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Window.Close();
+        await Task.Run(async () => await Host.DisposeAsync());
+    }
+
+    private static DirectTunnel Refused()
+    {
+        var tunnel = new DirectTunnel(1);
+        tunnel.Break(SshText.Explain("Permission denied (publickey)."));
+        return tunnel;
+    }
+}
+
+/// <summary>The app's own updates: not an installed copy unless a test offers it a version.</summary>
+internal sealed class FakeUpdater : IUpdater
+{
+    public string? Offered { get; init; }
+
+    public bool Restarted { get; private set; }
+
+    public bool IsInstalled => Offered is not null;
+
+    public Task<string?> CheckAsync(CancellationToken cancellationToken) => Task.FromResult(Offered);
+
+    public Task DownloadAsync(Action<int> progress, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public void ApplyAndRestart() => Restarted = true;
+
+    public void ApplyOnExit()
+    {
+    }
+}
+
+internal sealed class FakeSsh : ISshTools
+{
+    /// <summary>What the config file would hold.</summary>
+    public string Config { get; set; } = "Host other\n";
+
+    public string? TestProblem { get; set; }
+
+    public List<string> Done { get; } = [];
+
+    public IReadOnlyList<SshChoice> Find() =>
+        [new("Windows", @"C:\ssh\ssh.exe", @"C:\ssh\config"), new("MSYS2", @"C:\msys\ssh.exe", @"C:\msys\config")];
+
+    public SshConfigChange PlanAlias(ConnectionSettings settings) => SshConfigEditor.Plan(Config, settings);
+
+    public void WriteAlias(ConnectionSettings settings, SshConfigChange change)
+    {
+        Config = change.Text;
+        Done.Add("alias");
+    }
+
+    public Task<string?> TestAsync(ConnectionSettings settings, CancellationToken cancellationToken) => Task.FromResult(TestProblem);
+
+    public Task<string?> CreateKeyAsync(ConnectionSettings settings, CancellationToken cancellationToken) => Note("key " + settings.KeyFile);
+
+    public string? OpenTerminal(ConnectionSettings settings) => Note("terminal " + settings.Alias).Result;
+
+    public string? InstallAgent(ConnectionSettings settings) => Note("install").Result;
+
+    private Task<string?> Note(string what)
+    {
+        Done.Add(what);
+        return Task.FromResult<string?>(null);
+    }
+}
+
+internal sealed class MemoryStore : IAppSettingsStore
+{
+    public AppSettings Saved { get; set; } = new();
+
+    public AppSettings Load() => Saved;
+
+    public void Save(AppSettings settings) => Saved = settings;
+}
+
+internal sealed class MemorySink : IDiagSink
+{
+    private readonly List<string> _lines = [];
+
+    public string Text
+    {
+        get
+        {
+            lock (_lines)
+                return string.Join('\n', _lines);
+        }
+    }
+
+    public void Write(DiagLevel level, string scope, string message)
+    {
+        lock (_lines)
+            _lines.Add($"[{level}] {scope}: {message}");
+    }
+}

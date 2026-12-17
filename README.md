@@ -3,11 +3,20 @@
 A Windows app that runs AI tools on your Mac: pictures, sound, 3D models and video. An agent on the Mac does the work and
 keeps the queue, so it carries on when the PC is off. Each tool is a separate module.
 
-**Status:** early development. The agent installs and updates itself, but has no AI tools yet, and there is no app yet.
+**Status:** early development. The app connects to the Mac, shows its health and keeps the agent up to date. There are no AI
+tools yet.
+
+## The app
+
+Download `Modelr-win-Setup.exe` from the [newest release](https://github.com/Odd-Acre-Studios/Modelr/releases/latest). It
+isn't signed, so Windows may ask before running it. It updates itself.
+
+It opens on Settings. Enter your Mac's address and user name, and choose a name for it. Then **Create alias**, **Create key**
+if the Mac still asks for a password, and **Test connection**. Those details stay on your PC.
 
 ## The agent on your Mac
 
-For a Mac with an Apple chip. In Terminal, or over SSH, as yourself:
+For a Mac with an Apple chip. Use **Install agent** in the app, or in Terminal or over SSH, as yourself:
 
 ```bash
 bash <(curl -fsSL https://github.com/Odd-Acre-Studios/Modelr/releases/latest/download/install.sh)

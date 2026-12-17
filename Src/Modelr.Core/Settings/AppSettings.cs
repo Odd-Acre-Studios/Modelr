@@ -1,0 +1,21 @@
+using Modelr.Core.Connection;
+
+namespace Modelr.Core.Settings;
+
+/// <summary>The app's settings, kept on this PC.</summary>
+public sealed record AppSettings
+{
+    public ConnectionSettings Connection { get; init; } = new();
+
+    public WindowPlacement? Window { get; init; }
+
+    public AppSettings Valid() => this with { Connection = Connection ?? new(), Window = WindowPlacementRules.Normalize(Window) };
+}
+
+/// <summary>Where the app's settings live: a file in the app, memory in tests.</summary>
+public interface IAppSettingsStore
+{
+    AppSettings Load();
+
+    void Save(AppSettings settings);
+}

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows services for the app: settings, ssh, the connection to the agent, single instance, updates. -->
+  <PropertyGroup>
+    <TargetFramework>$(ModelrWindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(ModelrMinWindows)</SupportedOSPlatformVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- LibraryImport (ProcessGroup). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\Modelr.Files\Modelr.Files.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Modelr.Platform.Tests" />
+  </ItemGroup>
+</Project>

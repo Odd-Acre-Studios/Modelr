@@ -62,6 +62,32 @@ public sealed partial class ConventionTests
     public void TheOldScriptIsNeverPublished() =>
         File.ReadAllLines(RepositoryPaths.Resolve(".gitignore")).Should().Contain("/tools/");
 
+    /// <summary>Running a button's command skips the button: it could be covered, disabled or wired to nothing.</summary>
+    [Fact]
+    public void EveryButtonIsReallyClickedByATestAndNoTestRunsACommandInstead()
+    {
+        string tests = string.Concat(Directory.EnumerateFiles(RepositoryPaths.Resolve("Tests/Modelr.App.Tests"), "*.cs").Select(File.ReadAllText));
+        CommandRun().Matches(tests).Select(m => m.Value).Should().BeEmpty("a test clicks the button");
+        foreach (string view in Directory.EnumerateFiles(RepositoryPaths.Resolve("Src/Modelr.App"), "*.axaml", SearchOption.AllDirectories))
+        {
+            foreach (Match button in Button().Matches(File.ReadAllText(view)))
+            {
+                string name = ButtonName().Match(button.Value).Groups[1].Value;
+                name.Should().NotBeEmpty("a test needs a name to click it by: " + button.Value);
+                tests.Should().Contain($"Click(\"{name}\")", "every button is clicked by a test");
+            }
+        }
+    }
+
+    [GeneratedRegex(@"Command!?\??\.Execute|\.ExecuteAsync\(|RaiseEvent\(")]
+    private static partial Regex CommandRun();
+
+    [GeneratedRegex("<Button[ >][^>]*>")]
+    private static partial Regex Button();
+
+    [GeneratedRegex("x:Name=\"(\\w+)\"")]
+    private static partial Regex ButtonName();
+
     [GeneratedRegex(@"\[(DllImport|LibraryImport)\b")]
     private static partial Regex NativeCall();
 

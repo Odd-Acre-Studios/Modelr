@@ -2,10 +2,11 @@ using System.Text.Json;
 using Modelr.Core.Api;
 using Modelr.Core.Diagnostics;
 using Modelr.Core.Settings;
+using Modelr.Files;
 
 namespace Modelr.Agent.Storage;
 
-/// <summary>The agent's settings. Written whole to a temporary file, then renamed, so the file is never half written.</summary>
+/// <summary>The agent's settings.</summary>
 public sealed class SettingsFile
 {
     private static readonly JsonSerializerOptions Json = new(ApiJson.Options) { WriteIndented = true };
@@ -27,9 +28,7 @@ public sealed class SettingsFile
         AgentSettings valid = settings.Valid();
         lock (_gate)
         {
-            string temporary = _path + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(valid, Json));
-            File.Move(temporary, _path, overwrite: true);
+            WholeFile.Write(_path, JsonSerializer.Serialize(valid, Json));
             _current = valid;
         }
         return valid;

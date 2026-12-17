@@ -1,10 +1,11 @@
 name: Release
 
-# Publishes the agent when the version in Directory.Build.props is new. A push without a version change does nothing, and
-# 0.0.0 never releases. It builds on Linux and never waits for a Mac (mac.yml): an agent that won't run is caught on the
+# Publishes the app and the agent together when the version in Directory.Build.props is new. A push without a version change does nothing, and
+# 0.0.0 never releases. It never waits for a Mac (mac.yml): an agent that won't run is caught on the
 # real Mac, before it is switched to or by going back (Deploy/start.sh).
 #
-# Flow: Scripts/bump-version.sh, commit, push, then "modelr update" on the Mac.
+# Flow: Scripts/bump-version.sh, commit, push, then update the agent from the app, or with
+# "modelr update" on the Mac. The app updates itself.
 
 on:
   push:
@@ -17,12 +18,14 @@ permissions:
 concurrency: release
 
 jobs:
-  release:
+  version:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      needed: ${{ steps.version.outputs.needed }}
     steps:
       - uses: actions/checkout@v7
-      - name: Decide whether to release
-        id: version
+      - id: version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -33,16 +36,66 @@ jobs:
           else
             echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
+
+  agent:
+    needs: version
+    if: needs.version.outputs.needed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
-        if: steps.version.outputs.needed
         with:
           global-json-file: global.json
-      - if: steps.version.outputs.needed
-        run: dotnet test --solution Modelr.slnx --configuration Release
-      - if: steps.version.outputs.needed
-        run: ./Scripts/publish-agent.sh release
-      - if: steps.version.outputs.needed
-        env:
+      - run: dotnet test --solution Modelr.Agent.slnx --configuration Release
+      - run: ./Scripts/publish-agent.sh release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent
+          path: release
+          retention-days: 1
+
+  app:
+    needs: version
+    if: needs.version.outputs.needed
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet test --solution Modelr.slnx --configuration Release
+      - run: dotnet tool install -g vpk --version 1.2.161
+      - run: ./Scripts/pack.sh packed
+      - name: The packaged app really starts
+        shell: pwsh
+        run: |
+          $app = Start-Process packed/publish/Modelr.exe -PassThru
+          Start-Sleep 15
+          $log = Get-Content "$env:APPDATA/Modelr/Dev/logs/modelr.log"
+          $log
+          if ($app.HasExited) { throw "It ended with code $($app.ExitCode)." }
+          if (-not ($log -match 'App: v.* started') -or ($log -match '\[ERROR\]')) { throw 'It did not start properly.' }
+          $app.Kill()
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: packed/Releases
+          retention-days: 1
+
+  # Only when both are ready, so a release is never half there.
+  release:
+    needs: [version, agent, app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+      - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "Modelr $TAG" --notes ""

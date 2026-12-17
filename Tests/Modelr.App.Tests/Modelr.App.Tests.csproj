@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(ModelrWindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(ModelrMinWindows)</SupportedOSPlatformVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Avalonia.Headless" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Modelr.Platform.Tests\LocalAgent.cs" Link="LocalAgent.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Src\Modelr.App\Modelr.App.csproj" />
+    <!-- The real agent, for the connection to talk to. -->
+    <ProjectReference Include="..\..\Src\Modelr.Agent\Modelr.Agent.csproj" />
+  </ItemGroup>
+</Project>

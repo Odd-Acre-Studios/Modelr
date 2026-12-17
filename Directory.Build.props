@@ -1,7 +1,7 @@
 <Project>
   <!-- The only version number. Bump with Scripts/bump-version.sh. 0.0.0 means nothing is shippable yet. -->
   <PropertyGroup>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>0.2.0</VersionPrefix>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
@@ -14,5 +14,11 @@
     <Authors>Odd Acre Studios</Authors>
     <Company>Odd Acre Studios</Company>
     <Product>Modelr</Product>
+  </PropertyGroup>
+
+  <!-- For the Windows projects: the newest SDK .NET 10 supports, and the oldest Windows 10 it runs on (2004). -->
+  <PropertyGroup>
+    <ModelrWindowsTfm>net10.0-windows10.0.26100.0</ModelrWindowsTfm>
+    <ModelrMinWindows>10.0.19041.0</ModelrMinWindows>
   </PropertyGroup>
 </Project>

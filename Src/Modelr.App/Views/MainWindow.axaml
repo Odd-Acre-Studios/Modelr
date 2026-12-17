@@ -1,0 +1,94 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Modelr.App.Views"
+        xmlns:vm="using:Modelr.App.ViewModels"
+        x:Class="Modelr.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Title}"
+        Icon="avares://Modelr/Assets/icon.ico"
+        Width="1100" Height="820" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <!-- An update to this app: hidden unless there is something to say. -->
+        <Border x:Name="UpdateBanner" DockPanel.Dock="Top" Padding="12,6"
+                IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Classes.info="{Binding Banner, Converter={x:Static v:BannerTone.Info}}"
+                Classes.ready="{Binding Banner, Converter={x:Static v:BannerTone.Ready}}"
+                Classes.warn="{Binding Banner, Converter={x:Static v:BannerTone.Warn}}">
+            <DockPanel>
+                <Button x:Name="InstallAppButton" DockPanel.Dock="Right" Content="Restart &amp; install"
+                        IsVisible="{Binding Banner.ShowInstall, FallbackValue=False}" Command="{Binding InstallAppCommand}" />
+                <TextBlock Text="{Binding Banner.Text, FallbackValue=''}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- The connection, always in view. The second line keeps its place when empty, so nothing below jumps as it changes. -->
+        <Border DockPanel.Dock="Top" Padding="22,12" Background="#1F1F1F">
+            <DockPanel>
+                <TextBlock x:Name="QueueText" DockPanel.Dock="Right" Text="{Binding QueueText}" Classes="quiet" IsVisible="{Binding IsConnected}"
+                           VerticalAlignment="Center" />
+                <Ellipse DockPanel.Dock="Left" Width="12" Height="12" Margin="0,0,10,0" VerticalAlignment="Center"
+                         Fill="{Binding Link.Status, Converter={x:Static v:ToneBrush.Instance}}" />
+                <StackPanel>
+                    <TextBlock x:Name="LinkText" Text="{Binding Link.Text}" FontSize="15" />
+                    <TextBlock x:Name="LinkDetail" Text="{Binding Link.Detail, TargetNullValue=''}" Classes="quiet" MinHeight="19" MaxLines="2"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Link.Detail}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- The gauges in short, whichever page is open. -->
+        <Border DockPanel.Dock="Bottom" Padding="22,8" Background="#1F1F1F" IsVisible="{Binding Health.IsLive}">
+            <ItemsControl x:Name="GaugeStrip" ItemsSource="{Binding Health.Gauges}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="22" LineSpacing="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GaugeViewModel">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}" />
+                            <TextBlock Text="{Binding Name}" Opacity="0.7" FontSize="12" />
+                            <TextBlock Text="{Binding Text}" FontSize="12" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" Padding="0">
+            <TabItem x:Name="HealthTab" Header="Health">
+                <v:HealthView DataContext="{Binding Health}" />
+            </TabItem>
+            <TabItem x:Name="SettingsTab" Header="Settings">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Width="330" Margin="0,22,22,22" Spacing="16">
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="heading" Text="Agent on the Mac" />
+                                <TextBlock x:Name="AgentText" Classes="mono" Text="{Binding AgentText}" TextWrapping="Wrap" FontSize="13"
+                                           IsVisible="{Binding IsConnected}" />
+                                <TextBlock Classes="quiet" Text="Connect to see its version." IsVisible="{Binding !IsConnected}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="CheckAgentButton" Content="Check now" Command="{Binding CheckAgentCommand}" />
+                                    <Button x:Name="UpdateAgentButton" Content="Update" Command="{Binding UpdateAgentCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="heading" Text="This app" />
+                                <TextBlock Text="{Binding Title}" />
+                                <TextBlock x:Name="AppUpdateText" Classes="quiet" Text="{Binding AppUpdate.Text}" />
+                                <Button x:Name="CheckAppButton" Content="Check for updates" Command="{Binding CheckAppCommand}"
+                                        IsEnabled="{Binding AppUpdate.CanCheck}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <v:SettingsView DataContext="{Binding Settings}" />
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>
