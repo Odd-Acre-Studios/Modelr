@@ -13,6 +13,15 @@ public sealed class EventHub
     private readonly List<Channel<AgentEvent>> _listeners = [];
     private bool _closed;
 
+    public bool HasListeners
+    {
+        get
+        {
+            lock (_gate)
+                return _listeners.Count > 0;
+        }
+    }
+
     public void Send(AgentEvent update)
     {
         lock (_gate)

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Modelr.Core.Health;
 using Modelr.Core.Jobs;
 using Modelr.Core.Modules;
 
@@ -25,7 +26,8 @@ public static class ApiJson
     }
 }
 
-public sealed record StatusView(string Version, QueueView Queue, int? Heat, int HeatLimit, long FreeDiskBytes, IReadOnlyList<string> LanguageModels);
+public sealed record StatusView(
+    UpdateView Update, QueueView Queue, int? Heat, int HeatLimit, long FreeDiskBytes, IReadOnlyList<string> LanguageModels);
 
 /// <param name="Paused">Held until you continue it.</param>
 /// <param name="Reason">Why it is paused or waiting.</param>
@@ -81,5 +83,5 @@ public sealed record AgentEvent
 
     public QueueView? Queue { get; init; }
 
-    public int? Heat { get; init; }
+    public HealthReading? Health { get; init; }
 }

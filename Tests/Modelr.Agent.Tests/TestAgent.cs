@@ -3,6 +3,7 @@ using System.Text.Json;
 using Modelr.Agent.Mac;
 using Modelr.Core.Api;
 using Modelr.Core.Diagnostics;
+using Modelr.Core.Health;
 using Modelr.Core.Jobs;
 
 namespace Modelr.Agent.Tests;
@@ -39,7 +40,8 @@ internal sealed class TestAgent : IAsyncDisposable
 
     public static string NewFolder() => Path.Combine(Path.GetTempPath(), "Modelr.Tests", Guid.NewGuid().ToString("N"));
 
-    public static async Task<TestAgent> StartAsync(string? folder = null, FakeMachine? machine = null)
+    public static async Task<TestAgent> StartAsync(
+        string? folder = null, FakeMachine? machine = null, Func<AgentOptions, AgentOptions>? change = null)
     {
         string data = folder ?? NewFolder();
         machine ??= new FakeMachine();
@@ -49,9 +51,12 @@ internal sealed class TestAgent : IAsyncDisposable
         {
             Port = 0,
             RecheckEvery = TimeSpan.FromMilliseconds(50),
-            HeatEvery = TimeSpan.FromMilliseconds(50),
+            HealthEvery = TimeSpan.FromMilliseconds(50),
+            WatchedHealthEvery = TimeSpan.FromMilliseconds(50),
+            ConfirmAfter = TimeSpan.FromMilliseconds(200),
             StopLimit = TimeSpan.FromSeconds(2),
         };
+        options = change?.Invoke(options) ?? options;
         var host = new AgentHost(options, sink, machine, _ => models);
         await host.StartAsync();
         return new TestAgent(host, data, folder is null, machine, models, sink);
@@ -133,7 +138,14 @@ internal sealed class FakeMachine : IMachine
 
     public long Free { get; set; } = 1_000_000_000_000;
 
+    /// <summary>What reading the gauges throws, if anything.</summary>
+    public Exception? HealthProblem { get; set; }
+
     public Task<int?> ReadHeatAsync(CancellationToken cancellationToken) => Task.FromResult(Heat);
+
+    public Task<HealthReading> ReadHealthAsync(string folder, CancellationToken cancellationToken) => HealthProblem is null
+        ? Task.FromResult(new HealthReading(DateTimeOffset.UtcNow) { CpuPercent = 42 })
+        : throw HealthProblem;
 
     public string? FindRunning(IReadOnlyList<string> programs) => programs.FirstOrDefault(p => p == Running);
 

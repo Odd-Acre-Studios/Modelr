@@ -35,8 +35,19 @@ public sealed class DiagLog(IDiagSink sink, LogRedactor redactor)
 
     public void JobStarted(string id, string module) => Info("Jobs", $"{id} started ({module})");
 
-    public void JobFinished(string id, string state, string? message) =>
-        Info("Jobs", $"{id} {state}" + (message is null ? "" : ": " + message));
+    public void JobFinished(string id, string state, string? message, int? highestHeat = null) => Info("Jobs",
+        $"{id} {state}" + (message is null ? "" : ": " + message) + (highestHeat is null ? "" : $" (highest heat level {highestHeat})"));
+
+    public void HeatChanged(int? from, int? to) =>
+        Info("Health", $"heat level went from {from?.ToString() ?? "unknown"} to {to?.ToString() ?? "unknown"}");
+
+    public void UpdateStarted(string version) => Info("Update", "downloading v" + version);
+
+    public void UpdateReady(string version) => Info("Update", $"v{version} is ready; restarting into it");
+
+    public void UpdateConfirmed(string version) => Info("Update", $"v{version} is working");
+
+    public void UpdateFailed(string error) => Warn("Update", error);
 
     public void JobsInterrupted(int count) => Warn("Jobs", $"{count} job(s) were running when the agent last stopped");
 

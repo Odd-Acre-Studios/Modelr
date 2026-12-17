@@ -1,3 +1,5 @@
+using Modelr.Core.Health;
+
 namespace Modelr.Agent.Mac;
 
 /// <summary>What the agent asks of the computer it runs on. Tests pass a fake.</summary>
@@ -5,6 +7,9 @@ public interface IMachine
 {
     /// <summary>macOS's thermal pressure level: 0 is normal. Null where there is no such thing.</summary>
     Task<int?> ReadHeatAsync(CancellationToken cancellationToken);
+
+    /// <summary>Everything else on the gauges. What can't be read is left null.</summary>
+    Task<HealthReading> ReadHealthAsync(string folder, CancellationToken cancellationToken);
 
     /// <summary>The first of these found in a running program's command line, or null.</summary>
     string? FindRunning(IReadOnlyList<string> programs);

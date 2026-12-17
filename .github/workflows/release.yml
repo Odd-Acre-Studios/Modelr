@@ -1,0 +1,48 @@
+name: Release
+
+# Publishes the agent when the version in Directory.Build.props is new. A push without a version change does nothing, and
+# 0.0.0 never releases. It doesn't wait for ci.yml's Macs, which can take a while to come free: an agent that won't run on
+# the Mac is caught there, before it is switched to or by going back (Deploy/start.sh).
+#
+# Flow: Scripts/bump-version.sh, commit, push, then "modelr update" on the Mac.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Decide whether to release
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(sed -nE 's|.*<VersionPrefix>([^<]+)</VersionPrefix>.*|\1|p' Directory.Build.props)
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == "0.0.0" ]] || gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version needs no release."
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-dotnet@v6
+        if: steps.version.outputs.needed
+        with:
+          global-json-file: global.json
+      - if: steps.version.outputs.needed
+        run: dotnet test --solution Modelr.slnx --configuration Release
+      - if: steps.version.outputs.needed
+        run: ./Scripts/publish-agent.sh release
+      - if: steps.version.outputs.needed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "Modelr $TAG" --notes ""

@@ -28,6 +28,7 @@ keywords = ["http", "ws"]
     '''(?i)^(.+\.)?avaloniaui\.net$''',
     '''(?i)^(.+\.)?velopack\.io$''',
     '''(?i)^(.+\.)?w3\.org$''',
+    '''^www\.apple\.com$''',
   ]
 
 [[rules]]

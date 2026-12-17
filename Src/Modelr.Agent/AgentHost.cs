@@ -7,11 +7,13 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Modelr.Agent.Diagnostics;
+using Modelr.Agent.Health;
 using Modelr.Agent.Jobs;
 using Modelr.Agent.Mac;
 using Modelr.Agent.Modules;
 using Modelr.Agent.Programs;
 using Modelr.Agent.Storage;
+using Modelr.Agent.Updates;
 using Modelr.Core.Api;
 using Modelr.Core.Diagnostics;
 
@@ -36,6 +38,10 @@ public sealed class AgentHost : IAsyncDisposable
         Modules = ModuleCatalog.Load([AppContext.BaseDirectory, .. options.ModuleFolders], Log);
         Checks = new ModuleChecks(Folders, programs);
         Engine = new JobEngine(Store, Modules, Folders, Settings, programs, machine, LanguageModels, Events, Log, redactor, options);
+        Health = new HealthMonitor(machine, Folders, Engine, Events, Log, options);
+        var http = new HttpClient();
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("modelr-agent"); // GitHub wants a name, and gets nothing else
+        Updates = new Updater(http, options.InstallFolder is { } folder ? new InstallFolder(folder) : null, Engine, Log, Version, options);
         _web = BuildWeb(options);
     }
 
@@ -63,6 +69,10 @@ public sealed class AgentHost : IAsyncDisposable
 
     public JobEngine Engine { get; }
 
+    public HealthMonitor Health { get; }
+
+    public Updater Updates { get; }
+
     /// <summary>Where it is listening, once started.</summary>
     public IReadOnlyCollection<string> Addresses =>
         [.. _web.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses];
@@ -79,6 +89,8 @@ public sealed class AgentHost : IAsyncDisposable
         foreach (string left in Directory.EnumerateDirectories(Folders.Work))
             Directory.Delete(left, recursive: true);
         Engine.Start();
+        Health.Start();
+        Updates.Start();
         Log.AgentStarted(Version, Port);
     }
 
@@ -86,6 +98,8 @@ public sealed class AgentHost : IAsyncDisposable
     {
         Events.Close();
         await _web.StopAsync().ConfigureAwait(false);
+        await Updates.DisposeAsync().ConfigureAwait(false);
+        await Health.DisposeAsync().ConfigureAwait(false);
         await Engine.DisposeAsync().ConfigureAwait(false);
         await _web.DisposeAsync().ConfigureAwait(false);
         Store.Dispose();

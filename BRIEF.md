@@ -74,7 +74,9 @@ Use ids, never paths.
 
 | Call | Does |
 |---|---|
-| `GET /status` | Version, heat, free disk space, current job, language models in memory |
+| `GET /status` | Version and update, heat, free disk space, current job, language models in memory |
+| `GET /health` | The gauges, for the last few minutes |
+| `GET /update`, `POST /update/check`, `POST /update` | Which version, whether there is a newer one, what is holding it up; look now; install it |
 | `GET /modules` | Every module, its inputs, and whether it is ready |
 | `GET /modules/{id}/setup` | What setting it up would install and download |
 | `POST /jobs` | Queue a job: run a module, or set one up |
@@ -121,14 +123,14 @@ Screens:
 
 Stop after each one so Matt can try it.
 
-1. **Agent and queue,** tested on the PC with a fake module. Don't connect to the Mac. Tests must cover odd prompts (quotes,
-   `$`, newlines, emoji), cancel, a restart mid-job, two jobs queued together, a result outside the output folder, and a
-   broken module that leaves the others working.
-2. **The app and its connection:** Settings, alias, key, test, Connect via SSH, then Make, Queue, Health and Results with the fake
-   module. On the PC the gauges show the PC's own readings or made-up ones.
-3. **Onto the Mac** with the Image module only: install agent, self-update, real heat and health readings. Publish for `osx-arm64`, self-contained. If macOS
-   kills the program on launch, sign it on the Mac with `codesign --force -s -`.
-4. **The other four modules,** then "use as input" and "send to Unity".
+1. **Agent and queue,** tested on the PC with a fake module. Tests must cover odd prompts (quotes, `$`, newlines, emoji),
+   cancel, a restart mid-job, two jobs queued together, a result outside the output folder, and a broken module that leaves
+   the others working.
+2. **Install and update on the Mac:** one command to install, one to update, going back by itself if a new version doesn't
+   work. It always says which version it is on and what is keeping it from updating. Real heat and health readings.
+3. **The app and its connection:** Settings, alias, key, test, Connect via SSH, updating the agent, then Make, Queue, Health
+   and Results.
+4. **The modules,** one update at a time: Image, Sound, 3D model, Game-ready, Video. Then "use as input" and "send to Unity".
 5. **Overnight runs:** queue a long list, then see a morning summary of what worked, what failed and why.
 
 ## Leave alone

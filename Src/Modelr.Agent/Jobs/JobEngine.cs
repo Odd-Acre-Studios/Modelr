@@ -22,7 +22,8 @@ public sealed class JobEngine(
     private readonly CancellationTokenSource _stopping = new();
     private RunningJob? _running;
     private string? _waiting;
-    private Task _loops = Task.CompletedTask;
+    private bool _held;
+    private Task _loop = Task.CompletedTask;
 
     /// <summary>The last heat level read, or null where it can't be.</summary>
     public int? Heat { get; private set; }
@@ -32,7 +33,7 @@ public sealed class JobEngine(
         int interrupted = store.InterruptRunning();
         if (interrupted > 0)
             log.JobsInterrupted(interrupted);
-        _loops = Task.WhenAll(Task.Run(RunQueueAsync), Task.Run(WatchHeatAsync));
+        _loop = Task.Run(RunQueueAsync);
     }
 
     public IReadOnlyList<Job> Add(JobKind kind, string module, IReadOnlyDictionary<string, string> values, int times)
@@ -88,6 +89,39 @@ public sealed class JobEngine(
         _wake.Release();
     }
 
+    /// <summary>The latest heat level. Too much stops the job and pauses the queue.</summary>
+    public void HeatRead(int? level)
+    {
+        if (level != Heat)
+        {
+            log.HeatChanged(Heat, level);
+            Heat = level;
+        }
+        lock (_gate)
+        {
+            if (_running is not null && level > (_running.HighestHeat ?? -1))
+                _running.HighestHeat = level;
+        }
+        if (TooHot)
+            StopForHeat();
+    }
+
+    /// <summary>Starts nothing new and waits for the running job, so the agent can be replaced.</summary>
+    public async Task HoldAsync(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+            _held = true;
+        while (Queue().RunningJob is not null)
+            await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken).ConfigureAwait(false);
+    }
+
+    public void LetGo()
+    {
+        lock (_gate)
+            _held = false;
+        _wake.Release();
+    }
+
     public QueueView Queue()
     {
         string? paused = store.Fact(PausedFact);
@@ -108,7 +142,7 @@ public sealed class JobEngine(
             _stopping.Cancel();
             _running?.Stop(JobState.Interrupted, "The agent stopped while this was running.");
         }
-        await _loops.ConfigureAwait(false);
+        await _loop.ConfigureAwait(false);
     }
 
     private IReadOnlyList<FileView> Results(Job job) => [.. store.Results(job.Id).Select(View)];
@@ -171,10 +205,10 @@ public sealed class JobEngine(
         WaitFor(null);
         lock (_gate)
         {
-            // Canceled or moved a moment ago, or the agent is stopping: look again.
-            if (_stopping.IsCancellationRequested || !store.TryChange(next.Id, JobState.Queued, JobState.Running))
+            // Canceled a moment ago, or the agent is stopping or about to be replaced.
+            if (_held || _stopping.IsCancellationRequested || !store.TryChange(next.Id, JobState.Queued, JobState.Running))
                 return null;
-            return _running = new RunningJob(next);
+            return _running = new RunningJob(next) { HighestHeat = Heat };
         }
     }
 
@@ -203,10 +237,10 @@ public sealed class JobEngine(
         running.End();
         lock (_gate)
         {
-            store.TryChange(job.Id, JobState.Running, state, message);
+            store.TryChange(job.Id, JobState.Running, state, message, running.HighestHeat);
             _running = null;
         }
-        log.JobFinished(job.Id, state.ToString().ToLowerInvariant(), message);
+        log.JobFinished(job.Id, state.ToString().ToLowerInvariant(), message, running.HighestHeat);
         Changed(job.Id);
         SendQueue();
     }
@@ -359,33 +393,6 @@ public sealed class JobEngine(
     }
 
     private bool TooHot => Heat >= settings.Current.HeatLimit;
-
-    private async Task WatchHeatAsync()
-    {
-        while (!_stopping.IsCancellationRequested)
-        {
-            try
-            {
-                int? heat = await machine.ReadHeatAsync(_stopping.Token).ConfigureAwait(false);
-                if (heat != Heat)
-                {
-                    Heat = heat;
-                    events.Send(new AgentEvent { Heat = heat });
-                }
-                if (TooHot)
-                    StopForHeat();
-            }
-            catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception exception)
-            {
-                log.Crashed("heat watch", exception);
-            }
-            await Task.Delay(options.HeatEvery, _stopping.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        }
-    }
 
     private void StopForHeat()
     {

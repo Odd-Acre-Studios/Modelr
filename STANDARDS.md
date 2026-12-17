@@ -76,6 +76,8 @@ files, its tests.
 ## Releases
 
 - Velopack for the app, and the agent for `osx-arm64` on the same GitHub release, published when the version is bumped.
-- The agent updates itself without `sudo`: download, wait for the running job, swap, restart, and go back if the new one
-  doesn't start.
+- The agent updates itself without `sudo`: download, check, wait for the running job, swap, restart. `Deploy/start.sh` runs
+  it and goes back if the new one doesn't prove itself. Keep that script small: it is what rescues everything else.
+- Database changes only ever add, so the version before still works after going back.
+- `Tests/install-test.sh` does a real install, update and recovery on a Mac in CI.
 - Matt makes every commit. Stage the work and hand him one `git commit -m "..."` line.

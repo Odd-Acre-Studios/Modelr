@@ -23,6 +23,8 @@ internal sealed class RunningJob(Job job)
 
     public int? Percent { get; set; }
 
+    public int? HighestHeat { get; set; }
+
     /// <summary>Tells it to stop. Only the first reason counts; false if it was already stopping or is over.</summary>
     public bool Stop(JobState state, string? message)
     {

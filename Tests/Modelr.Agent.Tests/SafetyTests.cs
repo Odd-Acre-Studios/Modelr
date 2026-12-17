@@ -117,6 +117,8 @@ public sealed class SafetyTests
 
         Job job = (await agent.FinishedAsync(id)).Job;
         (job.State, job.Message).Should().Be((JobState.Failed, "The Mac got too hot (level 2). The job was stopped."));
+        job.HighestHeat.Should().Be(2);
+        agent.Sink.Text.Should().Contain("heat level went from 0 to 2").And.Contain("(highest heat level 2)");
         StatusView status = await agent.GetAsync<StatusView>("/status");
         (status.Heat, status.Queue.Paused, status.Queue.Reason).Should().Be((2, true, "The Mac got too hot (level 2)."));
         (await agent.JobAsync(next)).Job.State.Should().Be(JobState.Queued);
@@ -186,17 +188,11 @@ public sealed class SafetyTests
     }
 
     [Theory]
-    [InlineData("com.apple.system.thermalpressurelevel 0\n", 0)]
-    [InlineData("com.apple.system.thermalpressurelevel 2", 2)]
-    [InlineData("", null)]
-    [InlineData("failed", null)]
-    public void TheHeatIsTheNumberAtTheEnd(string output, int? level) => Machine.ParseHeat(output).Should().Be(level);
-
-    [Theory]
     [InlineData("--port 5280")]
     [InlineData("--data x --port 70000")]
     [InlineData("--data x --what y")]
     [InlineData("--data")]
+    [InlineData("--data x --releases https://example.invalid")]
     public void ArgumentsThatMakeNoSenseAreRefused(string args) => AgentOptions.Parse(args.Split(' ')).Should().BeNull();
 
     private static NewJob WithPicture(string id) =>

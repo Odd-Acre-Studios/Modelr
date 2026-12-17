@@ -17,7 +17,8 @@ public sealed class JobStore : IDisposable
     /// <summary>How much of each job's output is kept: the end, where the reason for a failure is.</summary>
     public const int LinesKept = 500;
 
-    // Append a migration for every change; never edit one that has shipped.
+    // Append a migration for every change; never edit one that has shipped. Only ever add: after a failed update, the
+    // version before has to work with what the newer one left.
     private static readonly string[] Migrations =
     [
         """
@@ -34,6 +35,7 @@ public sealed class JobStore : IDisposable
         CREATE INDEX files_by_job ON files (job);
         CREATE TABLE facts (name TEXT PRIMARY KEY, value TEXT NOT NULL);
         """,
+        "ALTER TABLE jobs ADD COLUMN heat INTEGER;",
     ];
 
     private readonly Lock _gate = new();
@@ -71,15 +73,15 @@ public sealed class JobStore : IDisposable
     }
 
     /// <summary>Changes a job's state if it is still in <paramref name="from"/>; false if it has moved on.</summary>
-    public bool TryChange(string id, JobState from, JobState to, string? message = null)
+    public bool TryChange(string id, JobState from, JobState to, string? message = null, int? highestHeat = null)
     {
         if (!JobRules.CanChange(from, to))
             throw new InvalidOperationException($"A job can't go from {from} to {to}.");
         string time = to == JobState.Running ? "started" : "finished";
         lock (_gate)
         {
-            return Run($"UPDATE jobs SET state = $to, message = $message, {time} = $now WHERE id = $id AND state = $from",
-                ("$to", to.ToString()), ("$message", message), ("$now", Text(_time.GetUtcNow())), ("$id", id),
+            return Run($"UPDATE jobs SET state = $to, message = $message, heat = $heat, {time} = $now WHERE id = $id AND state = $from",
+                ("$to", to.ToString()), ("$message", message), ("$heat", highestHeat), ("$now", Text(_time.GetUtcNow())), ("$id", id),
                 ("$from", from.ToString())) == 1;
         }
     }
@@ -176,7 +178,7 @@ public sealed class JobStore : IDisposable
     }
 
     private List<Job> Jobs(string where, params (string, object?)[] values) =>
-        Read("SELECT id, kind, module, input, created, state, started, finished, message FROM jobs " + where, r =>
+        Read("SELECT id, kind, module, input, created, state, started, finished, message, heat FROM jobs " + where, r =>
             new Job(r.GetString(0), Enum.Parse<JobKind>(r.GetString(1)), r.GetString(2),
                 JsonSerializer.Deserialize<Dictionary<string, string>>(r.GetString(3)) ?? [], Time(r.GetString(4)))
             {
@@ -184,6 +186,7 @@ public sealed class JobStore : IDisposable
                 StartedUtc = r.IsDBNull(6) ? null : Time(r.GetString(6)),
                 FinishedUtc = r.IsDBNull(7) ? null : Time(r.GetString(7)),
                 Message = r.IsDBNull(8) ? null : r.GetString(8),
+                HighestHeat = r.IsDBNull(9) ? null : r.GetInt32(9),
             }, values);
 
     private List<StoredFile> Files(string where, string id) =>

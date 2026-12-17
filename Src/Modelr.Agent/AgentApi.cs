@@ -26,8 +26,12 @@ internal static class AgentApi
         web.UseRouting();
 
         web.MapGet("/status", async (CancellationToken cancellationToken) => new StatusView(
-            AgentHost.Version, agent.Engine.Queue(), agent.Engine.Heat, agent.Settings.Current.HeatLimit,
+            agent.Updates.View(), agent.Engine.Queue(), agent.Engine.Heat, agent.Settings.Current.HeatLimit,
             agent.Machine.FreeBytes(agent.Folders.Root), await agent.LanguageModels.LoadedAsync(cancellationToken)));
+        web.MapGet("/update", () => agent.Updates.View());
+        web.MapPost("/update", () => agent.Updates.Update());
+        web.MapPost("/update/check", (CancellationToken cancellationToken) => agent.Updates.CheckAsync(cancellationToken));
+        web.MapGet("/health", () => agent.Health.Recent());
         web.MapGet("/modules", async (CancellationToken cancellationToken) =>
             await Task.WhenAll(agent.Modules.Entries.Select(entry => agent.Checks.ViewAsync(entry, cancellationToken))));
         web.MapGet("/modules/{id}/setup", async (string id, CancellationToken cancellationToken) =>
@@ -58,7 +62,7 @@ internal static class AgentApi
         });
 
         web.MapGet("/events", (CancellationToken cancellationToken) => TypedResults.ServerSentEvents(agent.Events.ListenAsync(
-            () => new AgentEvent { Queue = agent.Engine.Queue(), Heat = agent.Engine.Heat }, cancellationToken)));
+            () => new AgentEvent { Queue = agent.Engine.Queue() }, cancellationToken)));
 
         web.MapPost("/files", (string name, HttpContext http) => ReceiveAsync(agent, name, http));
         web.MapGet("/files/{id}", (string id) => SendFile(agent, id));

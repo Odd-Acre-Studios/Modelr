@@ -44,3 +44,31 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet test --solution Modelr.slnx --configuration Release
+
+  # The package is built on Linux, as release.yml does, and then really installed and updated on a Mac.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: |
+          ./Scripts/publish-agent.sh packages/0.0.1 0.0.1
+          ./Scripts/publish-agent.sh packages/0.0.2 0.0.2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: packages
+          retention-days: 1
+
+  install-on-a-mac:
+    needs: package
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      - run: ./Tests/install-test.sh packages
