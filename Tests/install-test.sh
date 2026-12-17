@@ -22,6 +22,13 @@ fail() {
 }
 offer() { mkdir -p "$site/v$1"; cp "$2" "$site/v$1/$package"; (cd "$site/v$1" && shasum -a 256 "$package" > "$package.sha256"); latest "$1"; }
 latest() { printf '{"tag_name":"v%s"}' "$1" > "$site/latest.json"; }
+up() {  # wait until it answers: macOS can take 10 seconds to start something again
+    local n=0
+    until curl -fs -o /dev/null "http://127.0.0.1:$MODELR_PORT/update"; do
+        n=$((n + 1)); [ "$n" -lt 60 ] || fail "it isn't answering"
+        sleep 1
+    done
+}
 expect() {  # expect command text
     local said
     said="$("$root/modelr" "$1")" || fail "modelr $1 didn't work: $said"
@@ -33,6 +40,7 @@ expect() {  # expect command text
 trap 'kill %1' EXIT
 mkdir -p "$site/latest/download"
 cp "$releases/0.0.1/$package" "$releases/0.0.1/$package.sha256" "$site/latest/download/"
+until curl -fs -o /dev/null "$MODELR_RELEASES/latest/download/$package.sha256"; do sleep 0.2; done
 
 step "Install 0.0.1"
 echo no | bash "$releases/0.0.1/install.sh"
@@ -45,7 +53,8 @@ lsof -nP -iTCP:5290 -sTCP:LISTEN | tail -n +2 | grep -v '127.0.0.1:5290' && fail
 latest 0.0.1
 echo "http://127.0.0.1:5291" > "$root/releases"
 sudo launchctl kickstart -k system/com.oddacrestudios.modelr
-sleep 8
+sleep 2
+up
 "$root/modelr" check
 expect status "Version   0.0.1"
 
@@ -68,7 +77,7 @@ printf '#!/bin/bash\n[ "$1" = version ] && echo 0.0.3 && exit 0\nexit 1\n' > "$s
 tar -czf "$site/broken.tar.gz" -C "$site/broken" .
 offer 0.0.3 "$site/broken.tar.gz"
 "$root/modelr" update && fail "this update should not work"
-sleep 5
+up
 expect status "Version   0.0.2"
 expect status "0.0.3 didn't start properly"
 
@@ -80,7 +89,8 @@ expect status "the download was damaged"
 
 step "Back after a crash, as after a restart of the Mac"
 pkill -KILL -f 'modelr-agent --data'
-sleep 25
+sleep 2
+up
 expect status "Version   0.0.2"
 
 step "Installing again keeps what is there"

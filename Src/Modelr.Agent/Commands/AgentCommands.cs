@@ -99,7 +99,9 @@ internal sealed class AgentCommands(HttpClient http, TextWriter output)
         while (true)
         {
             // A holdup that ends it is said at the end, not here too.
-            string? now = UpdateText.State(update) is { } state ? state + (update.Holdup is { } holdup ? ". " + holdup : "") : null;
+            string? now = UpdateText.State(update);
+            if (update.State == UpdateState.WaitingForJob && update.Holdup is { } holdup)
+                now += ". " + holdup;
             if (now is not null && now != said)
                 await output.WriteLineAsync(said = now);
             if (update.State == UpdateState.Restarting)

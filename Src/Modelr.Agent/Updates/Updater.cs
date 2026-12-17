@@ -96,7 +96,8 @@ public sealed class Updater(
             return $"Job {job} is running. It goes in when that finishes, or cancel the job.";
         if ((_updateProblem ?? _checkProblem) is { } problem)
             return problem;
-        return install.Failed is { } failed
+        // Once there is a newer one than the one that failed, that is no longer in the way.
+        return install.Failed is { } failed && (_latest is null || _latest == failed)
             ? $"{failed} didn't start properly, so the Mac went back to {current}. The reason is in the log. Updating tries again."
             : null;
     }

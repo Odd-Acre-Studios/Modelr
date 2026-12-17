@@ -52,6 +52,18 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task AVersionThatFailedIsMentionedOnlyUntilThereIsANewerOne()
+    {
+        Install(AgentHost.Version);
+        File.WriteAllText(Path.Combine(_root, "failed"), Newer);
+        _releases.Latest = Newer;
+        await using TestAgent agent = await StartAsync();
+        (await CheckAsync(agent)).Holdup.Should().StartWith(Newer + " didn't start properly");
+        _releases.Latest = "9.9.10";
+        (await CheckAsync(agent)).Holdup.Should().BeNull();
+    }
+
+    [Fact]
     public async Task AnUpdateWaitsForTheRunningJobAndSaysSo()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The stand-in for a new version is a shell script.");
