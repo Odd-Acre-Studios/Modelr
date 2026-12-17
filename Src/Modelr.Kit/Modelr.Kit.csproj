@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- What modules share for setting themselves up: downloads, uv and Python tools, each pinned to a version. -->
   <ItemGroup>
+    <InternalsVisibleTo Include="Modelr.Agent.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
   </ItemGroup>
 </Project>

@@ -1,14 +1,14 @@
 # Progress
 
-**Now:** 0.3.0: Make, Queue and Results, and the first real module, Image. Next: a layout and design session (Matt: it looks like a
-mainframe; it should feel like an app for a creative process), then the other modules.
+**Now:** 0.4.0 adds Sound. Next: 3D model, Game-ready, Video. The design session comes once they are in, so there is real
+content to design around (Matt, 2026-12-17: it looks like a mainframe; it should feel like an app for a creative process).
 
 | Phase | | Status |
 |---|---|---|
 | 1 | Agent and queue, with a fake module | Done, 2026-12-17 |
 | 2 | Install and update on the Mac, real heat and health | Done, 2026-12-17 (0.1.0 on the real Mac) |
 | 3 | The app and its connection | Done, 2026-12-17 (0.2.0, 0.3.0). Design still to do |
-| 4 | Image, Sound, 3D model, Game-ready, Video | Image built, not yet tried on the real Mac |
+| 4 | Image, Sound, 3D model, Game-ready, Video | Image and Sound built, not yet tried on the real Mac |
 | 5 | Overnight runs | |
 
 ## Releasing
@@ -25,6 +25,12 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - Unloading Ollama's models, with the first module that needs the memory.
 - That the AI tools can use the graphics when started at boot with nobody signed in: the first picture shows it.
 - Image downloads its 15 GB model on the first picture, not during setup, as the old script did.
+
+## How modules pin what they install
+
+- Source code at an exact commit, Python packages from a lock file with hashes, model files by revision with checksums.
+- Sound's packages are locked as they were on the day of its pinned commit (2026-11-25), so they match what the old script ran.
+  Its model is Stability AI's, under their community license.
 
 ## Left for later
 

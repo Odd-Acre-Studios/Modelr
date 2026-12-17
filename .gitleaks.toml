@@ -29,6 +29,7 @@ keywords = ["http", "ws"]
     '''(?i)^(.+\.)?velopack\.io$''',
     '''(?i)^(.+\.)?w3\.org$''',
     '''^www\.apple\.com$''',
+    '''^huggingface\.co$''',
   ]
 
 [[rules]]

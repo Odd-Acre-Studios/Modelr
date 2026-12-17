@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/Src/Modules/">
     <Project Path="Src/Modules/Modelr.Modules.Image/Modelr.Modules.Image.csproj" />
+    <Project Path="Src/Modules/Modelr.Modules.Sound/Modelr.Modules.Sound.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/Modelr.Core.Tests/Modelr.Core.Tests.csproj" />
