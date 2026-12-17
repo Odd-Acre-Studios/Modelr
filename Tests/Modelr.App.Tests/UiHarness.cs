@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -65,7 +66,8 @@ internal sealed class UiHarness : IAsyncDisposable
         var store = new MemoryStore { Saved = saved ?? new AppSettings() };
         var sink = new MemorySink();
         var host = new AppHost(sink, store, _ => ssh, _ => agent is null ? Refused() : new DirectTunnel(agent.Port),
-            updater ?? new FakeUpdater(), TimeProvider.System, action => Dispatcher.UIThread.Post(action), devCopy: true);
+            updater ?? new FakeUpdater(), TimeProvider.System, action => Dispatcher.UIThread.Post(action), devCopy: true,
+            new ResultFiles(Path.Combine(Path.GetTempPath(), "Modelr.Tests", Guid.NewGuid().ToString("N"), "results.json")), new FakeShell());
         var window = new MainWindow(host) { DataContext = new MainWindowViewModel(host) };
         window.Show();
         host.Start();
@@ -73,8 +75,24 @@ internal sealed class UiHarness : IAsyncDisposable
         return new UiHarness(host, window, ssh, store, sink);
     }
 
+    /// <summary>By its name, or for a module's own inputs, by their id.</summary>
     public T Named<T>(string name) where T : Control =>
-        Window.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name) ?? throw new InvalidOperationException("Not shown: " + name);
+        Window.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name || AutomationProperties.GetAutomationId(c) == name)
+        ?? throw new InvalidOperationException("Not shown: " + name);
+
+    public FakeShell Shell => (FakeShell)Host.Shell;
+
+    /// <summary>Several lines, with Enter between them, as a person types them.</summary>
+    public void TypeLines(string name, params string[] lines)
+    {
+        Type(name, lines[0]);
+        foreach (string line in lines.Skip(1))
+        {
+            Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Window.KeyTextInput(line);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
 
     public string Text(string name) => Named<TextBlock>(name).Text ?? "";
 
@@ -163,6 +181,15 @@ internal sealed class FakeUpdater : IUpdater
     public void ApplyOnExit()
     {
     }
+}
+
+internal sealed class FakeShell : IShell
+{
+    public List<string> Opened { get; } = [];
+
+    public void Open(string path) => Opened.Add("open " + path);
+
+    public void ShowInFolder(string path) => Opened.Add("show " + path);
 }
 
 internal sealed class FakeSsh : ISshTools

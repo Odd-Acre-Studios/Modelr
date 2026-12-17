@@ -16,8 +16,10 @@ public sealed class AppHost : IAsyncDisposable
 
     /// <param name="post">Runs something on the UI thread.</param>
     public AppHost(IDiagSink sink, IAppSettingsStore store, Func<DiagLog, ISshTools> ssh, Func<ConnectionSettings, ITunnel> open,
-        IUpdater updater, TimeProvider time, Action<Action> post, bool devCopy)
+        IUpdater updater, TimeProvider time, Action<Action> post, bool devCopy, ResultFiles results, IShell shell)
     {
+        Results = results;
+        Shell = shell;
         _store = store;
         _sink = sink as IDisposable;
         Post = post;
@@ -45,13 +47,17 @@ public sealed class AppHost : IAsyncDisposable
 
     public AgentLink Link { get; }
 
+    public ResultFiles Results { get; }
+
+    public IShell Shell { get; }
+
     public UpdateService Updates { get; }
 
     public static AppHost CreateReal(Action<Action> post, bool devCopy)
     {
         AppPaths paths = AppPaths.ForCurrentUser(devCopy);
         return new AppHost(new FileDiagSink(paths.Logs, "modelr"), new AppSettingsFile(paths.Settings), log => new SshTools(log),
-            SshTunnel.Open, new VelopackUpdater(), TimeProvider.System, post, devCopy);
+            SshTunnel.Open, new VelopackUpdater(), TimeProvider.System, post, devCopy, new ResultFiles(paths.Results), new WindowsShell());
     }
 
     public void Start()

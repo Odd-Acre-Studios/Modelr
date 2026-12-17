@@ -153,6 +153,7 @@ public sealed class MainWindowTests
     {
         await using LocalAgent agent = await LocalAgent.StartAsync();
         await using UiHarness ui = UiHarness.Start(new AppSettings { Connection = UiHarness.Details }, agent);
+        ui.Click("HealthTab");
         await ui.UntilAsync(() => ui.Named<Control>("GaugeStrip").IsEffectivelyVisible, "the gauges are live");
         double top = ui.Named<Control>("Tabs").Bounds.Y;
         await agent.StopAsync();

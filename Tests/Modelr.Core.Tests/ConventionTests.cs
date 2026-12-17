@@ -31,12 +31,26 @@ public sealed partial class ConventionTests
 
     /// <summary>What keeps one module from breaking another: it can't see them, or the agent.</summary>
     [Fact]
-    public void AModuleReferencesOnlyCore()
+    public void AModuleReferencesOnlyCoreAndTheKit()
     {
         foreach (string project in Directory.EnumerateFiles(RepositoryPaths.Resolve("Src/Modules"), "*.csproj", SearchOption.AllDirectories))
         {
             Reference().Matches(File.ReadAllText(project)).Select(m => Path.GetFileName(m.Groups[1].Value.Replace('\\', '/')))
-                .Should().Equal(["Modelr.Core.csproj"], Path.GetFileName(project) + " must work without any other project");
+                .Should().BeSubsetOf(["Modelr.Core.csproj", "Modelr.Kit.csproj"], Path.GetFileName(project) + " must work without any other project");
+        }
+    }
+
+    /// <summary>A module that is in one solution and not the other would be built for the PC but never for the Mac.</summary>
+    [Fact]
+    public void EveryModuleIsInBothSolutions()
+    {
+        string all = File.ReadAllText(RepositoryPaths.Resolve("Modelr.slnx"));
+        string agent = File.ReadAllText(RepositoryPaths.Resolve("Modelr.Agent.slnx"));
+        foreach (string project in Directory.EnumerateFiles(RepositoryPaths.Resolve("Src/Modules"), "*.csproj", SearchOption.AllDirectories))
+        {
+            string path = Path.GetRelativePath(RepositoryPaths.Root, project).Replace('\\', '/');
+            all.Should().Contain(path);
+            agent.Should().Contain(path);
         }
     }
 
@@ -74,7 +88,8 @@ public sealed partial class ConventionTests
             {
                 string name = ButtonName().Match(button.Value).Groups[1].Value;
                 name.Should().NotBeEmpty("a test needs a name to click it by: " + button.Value);
-                tests.Should().Contain($"Click(\"{name}\")", "every button is clicked by a test");
+                // Click("Name"), or a button on one row of a list, found by its name and clicked.
+                tests.Should().Match(t => t.Contains($"Click(\"{name}\")") || t.Contains($"\"{name}\"));"), name + " is clicked by a test");
             }
         }
     }

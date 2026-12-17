@@ -2,11 +2,14 @@
   <Folder Name="/Src/">
     <Project Path="Src/Modelr.Core/Modelr.Core.csproj" />
     <Project Path="Src/Modelr.Files/Modelr.Files.csproj" />
+    <Project Path="Src/Modelr.Kit/Modelr.Kit.csproj" />
     <Project Path="Src/Modelr.Agent/Modelr.Agent.csproj" />
     <Project Path="Src/Modelr.Platform/Modelr.Platform.csproj" />
     <Project Path="Src/Modelr.App/Modelr.App.csproj" />
   </Folder>
-  <Folder Name="/Src/Modules/" />
+  <Folder Name="/Src/Modules/">
+    <Project Path="Src/Modules/Modelr.Modules.Image/Modelr.Modules.Image.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/Modelr.Core.Tests/Modelr.Core.Tests.csproj" />
     <Project Path="Tests/Modelr.Agent.Tests/Modelr.Agent.Tests.csproj" />

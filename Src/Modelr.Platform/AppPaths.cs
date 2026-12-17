@@ -17,6 +17,9 @@ public sealed class AppPaths(string root)
     public string Settings { get; } = Path.Combine(root, "settings.json");
 
     public string Logs { get; } = Path.Combine(root, "logs");
+
+    /// <summary>Which results have been saved to this PC, and where.</summary>
+    public string Results { get; } = Path.Combine(root, "results.json");
 }
 
 public sealed class AppSettingsFile(string path) : IAppSettingsStore

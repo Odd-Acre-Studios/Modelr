@@ -1,0 +1,222 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Modelr.App.Services;
+using Modelr.Core.Api;
+using Modelr.Core.Jobs;
+using Modelr.Core.Modules;
+using Modelr.Platform;
+
+namespace Modelr.App.ViewModels;
+
+/// <summary>A module in the list, and whether it can be used.</summary>
+public sealed class ModuleItemViewModel(ModuleView module)
+{
+    public ModuleView Module { get; } = module;
+
+    public string Name => Module.Description?.Name ?? Module.Id;
+
+    public string State => Module.State switch
+    {
+        ModuleState.Ready => "Ready",
+        ModuleState.NeedsSetup => "Needs setting up",
+        _ => "Unavailable",
+    };
+}
+
+/// <summary>One input of a module's form, built from its description. The module decides what it asks for.</summary>
+public partial class InputViewModel(InputDescription input) : ObservableObject
+{
+    public InputDescription Input { get; } = input;
+
+    public string Label => Input.Label + (Input.Required ? "" : " (optional)");
+
+    [ObservableProperty]
+    public partial string Value { get; set; } = input.Default ?? "";
+
+    [ObservableProperty]
+    public partial string? Problem { get; set; }
+}
+
+/// <summary>Text. The first one is the prompt, which can be several, one per line.</summary>
+public sealed class TextInputViewModel(InputDescription input, bool isPrompt) : InputViewModel(input)
+{
+    public bool IsPrompt { get; } = isPrompt;
+
+    public string Hint => IsPrompt ? "One per line, for several" : "";
+}
+
+public sealed class ChoiceInputViewModel(InputDescription input) : InputViewModel(input)
+{
+    public IReadOnlyList<string> Choices => Input.Choices;
+}
+
+/// <summary>A file: one of the results already on the Mac, of a type it takes.</summary>
+public sealed partial class FileInputViewModel(InputDescription input, IReadOnlyList<FileView> files) : InputViewModel(input)
+{
+    public IReadOnlyList<FileView> Files { get; } =
+        [.. files.Where(f => input.Accepts.Contains(Path.GetExtension(f.Name).TrimStart('.'), StringComparer.OrdinalIgnoreCase))];
+
+    [ObservableProperty]
+    public partial FileView? Chosen { get; set; }
+
+    partial void OnChosenChanged(FileView? value) => Value = value?.Id ?? "";
+}
+
+/// <summary>Choosing a module, filling in its form, and queuing it, or setting it up first.</summary>
+public sealed partial class MakeViewModel(AppHost host) : ObservableObject
+{
+    private IReadOnlyList<FileView> _files = [];
+
+    public ObservableCollection<ModuleItemViewModel> Modules { get; } = [];
+
+    [ObservableProperty]
+    public partial ModuleItemViewModel? Selected { get; set; }
+
+    public ObservableCollection<InputViewModel> Inputs { get; } = [];
+
+    [ObservableProperty]
+    public partial string HowMany { get; set; } = "1";
+
+    [ObservableProperty]
+    public partial string Message { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsProblem { get; private set; }
+
+    public bool IsReady => Selected?.Module.State == ModuleState.Ready;
+
+    public bool NeedsSetup => Selected?.Module.State == ModuleState.NeedsSetup;
+
+    /// <summary>What setting it up does, and roughly how much it downloads.</summary>
+    public string SetupPlan => Selected?.Module switch
+    {
+        { State: ModuleState.NeedsSetup } module => string.Join("\n", module.Missing.Select(r => "- " + r.Plan))
+            + string.Create(CultureInfo.InvariantCulture, $"\n\nAbout {module.Missing.Sum(r => r.DownloadBytes) / 1e9:0.#} GB in all."),
+        { State: ModuleState.Unavailable } module => "It can't be used: " + module.Problem,
+        _ => "",
+    };
+
+    public string Title => Selected?.Name ?? "";
+
+    public void Show(IReadOnlyList<ModuleView> modules, IReadOnlyList<FileView> files)
+    {
+        _files = files;
+        string? selected = Selected?.Module.Id;
+        Modules.Clear();
+        foreach (ModuleView module in modules.OrderBy(m => m.State == ModuleState.Unavailable).ThenBy(m => m.Description?.Name ?? m.Id))
+            Modules.Add(new ModuleItemViewModel(module));
+        // Keep what was being filled in, if the module is still there.
+        ModuleItemViewModel? again = Modules.FirstOrDefault(m => m.Module.Id == selected);
+        if (again is not null && Selected is not null && again.Module.Description == Selected.Module.Description)
+        {
+            Selected = again;
+            Refresh(keepInputs: true);
+        }
+        else
+        {
+            Selected = again ?? Modules.FirstOrDefault();
+        }
+    }
+
+    partial void OnSelectedChanged(ModuleItemViewModel? value) => Refresh(keepInputs: false);
+
+    private void Refresh(bool keepInputs)
+    {
+        if (!keepInputs)
+        {
+            Inputs.Clear();
+            Message = "";
+            bool first = true;
+            foreach (InputDescription input in Selected?.Module.Description?.Inputs ?? [])
+            {
+                Inputs.Add(input.Type switch
+                {
+                    InputType.Text => new TextInputViewModel(input, isPrompt: first),
+                    InputType.Choice => new ChoiceInputViewModel(input),
+                    InputType.File => new FileInputViewModel(input, _files),
+                    _ => new InputViewModel(input),
+                });
+                first &= input.Type != InputType.Text;
+            }
+        }
+        OnPropertyChanged(nameof(IsReady));
+        OnPropertyChanged(nameof(NeedsSetup));
+        OnPropertyChanged(nameof(SetupPlan));
+        OnPropertyChanged(nameof(Title));
+    }
+
+    [RelayCommand]
+    private async Task Queue()
+    {
+        if (Selected?.Module.Description is not { } module || host.Link.Client is not { } client)
+            return;
+        foreach (InputViewModel input in Inputs)
+            input.Problem = null;
+        if (!int.TryParse(HowMany.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int times) || times is < 1 or > JobRules.MostAtOnce)
+        {
+            Say($"How many should be from 1 to {JobRules.MostAtOnce}.", problem: true);
+            return;
+        }
+        InputViewModel? promptInput = Inputs.OfType<TextInputViewModel>().FirstOrDefault(i => i.IsPrompt);
+        IReadOnlyList<string> prompts = promptInput is null ? [""] : Prompts.Split(promptInput.Value) is { Count: > 0 } lines ? lines : [""];
+        List<Dictionary<string, string>> jobs = [.. prompts.Select(prompt => Inputs.ToDictionary(i => i.Input.Id, i => i == promptInput ? prompt : i.Value.Trim()))];
+
+        // Checked here first, by the same rules as on the Mac, so a mistake shows at once and nothing is half queued.
+        CheckedValues check = ValueRules.Check(module, jobs[0]);
+        if (check.Problems.Count > 0)
+        {
+            Show(check.Problems);
+            return;
+        }
+        host.Log.UserAction($"queue {jobs.Count * times} {module.Id} job(s)");
+        int queued = 0;
+        try
+        {
+            foreach (Dictionary<string, string> values in jobs)
+            {
+                (IReadOnlyList<JobView> added, ApiProblem? problem) = await client.QueueAsync(new NewJob(module.Id) { Values = values, Times = times }, CancellationToken.None);
+                if (problem is not null)
+                {
+                    Show(problem.Fields ?? new Dictionary<string, string>());
+                    Say((queued > 0 ? $"{queued} queued, then: " : "") + problem.Message, problem: true);
+                    return;
+                }
+                queued += added.Count;
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
+        {
+            Say((queued > 0 ? $"{queued} queued before the connection was lost." : "The connection was lost. Nothing was queued."), problem: true);
+            return;
+        }
+        Say(queued == 1 ? "Queued." : $"Queued {queued}.");
+    }
+
+    [RelayCommand]
+    private async Task SetUp()
+    {
+        if (Selected is not { } module || host.Link.Client is not { } client)
+            return;
+        host.Log.UserAction("set up " + module.Module.Id);
+        try
+        {
+            (_, ApiProblem? problem) = await client.QueueAsync(new NewJob(module.Module.Id) { Kind = JobKind.Setup }, CancellationToken.None);
+            Say(problem?.Message ?? "Setting it up. The Queue page shows how it goes.", problem is not null);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
+        {
+            Say("The connection was lost. Try again once it's back.", problem: true);
+        }
+    }
+
+    private void Show(IReadOnlyDictionary<string, string> problems)
+    {
+        foreach (InputViewModel input in Inputs)
+            input.Problem = problems.GetValueOrDefault(input.Input.Id);
+        Say("Some of the values need attention.", problem: true);
+    }
+
+    private void Say(string message, bool problem = false) => (Message, IsProblem) = (message, problem);
+}

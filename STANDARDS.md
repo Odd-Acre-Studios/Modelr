@@ -24,7 +24,7 @@ agent, all equally good references. Where this is silent, do what they do. `BRIE
 A module is one tool, complete in its own folder: what it takes and makes, what it needs installed, how it runs, its own
 files, its tests.
 
-- It references `Modelr.Core` and nothing else, never another module. It implements `IModule`.
+- It references `Modelr.Core` and `Modelr.Kit` (shared ways to install things), never another module. It implements `IModule`.
 - The agent finds modules by itself. Adding one touches only its folders and the
   two solution files. The app has no code for any
   module: it builds forms and setup pages from the description.

@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:api="using:Modelr.Core.Api"
+             xmlns:vm="using:Modelr.App.ViewModels"
+             x:Class="Modelr.App.Views.MakeView"
+             x:DataType="vm:MakeViewModel">
+    <Grid ColumnDefinitions="240,*">
+        <ListBox x:Name="ModuleList" ItemsSource="{Binding Modules}" SelectedItem="{Binding Selected}" Margin="16,16,0,16">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ModuleItemViewModel">
+                    <StackPanel Margin="4,6">
+                        <TextBlock Text="{Binding Name}" FontSize="15" />
+                        <TextBlock Text="{Binding State}" Classes="quiet" FontSize="12" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <ScrollViewer Grid.Column="1">
+            <StackPanel Margin="22" Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
+                <TextBlock Classes="heading" Text="{Binding Title}" FontSize="22" />
+
+                <Border Classes="card" IsVisible="{Binding !IsReady}">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="SetupPlan" Text="{Binding SetupPlan}" TextWrapping="Wrap" />
+                        <Button x:Name="SetUpButton" Content="Set it up" Command="{Binding SetUpCommand}" Classes="accent" IsVisible="{Binding NeedsSetup}"
+                                ToolTip.Tip="Runs as a job on the Mac. The Queue page shows how it goes." />
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl x:Name="Form" ItemsSource="{Binding Inputs}" IsVisible="{Binding IsReady}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="14" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate x:DataType="vm:TextInputViewModel">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding Label}" />
+                                <TextBox AutomationProperties.AutomationId="{Binding Input.Id}" Text="{Binding Value}" AcceptsReturn="{Binding IsPrompt}" TextWrapping="Wrap"
+                                         MinHeight="{Binding IsPrompt, Converter={x:Static vm:Sizes.PromptHeight}}" PlaceholderText="{Binding Hint}" />
+                                <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                        <DataTemplate x:DataType="vm:ChoiceInputViewModel">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding Label}" />
+                                <ComboBox AutomationProperties.AutomationId="{Binding Input.Id}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Value}" MinWidth="200" />
+                                <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                        <DataTemplate x:DataType="vm:FileInputViewModel">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding Label}" />
+                                <ComboBox AutomationProperties.AutomationId="{Binding Input.Id}" ItemsSource="{Binding Files}" SelectedItem="{Binding Chosen}" MinWidth="300"
+                                          PlaceholderText="One of the results already on the Mac">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="api:FileView">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                        <DataTemplate x:DataType="vm:InputViewModel">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding Label}" />
+                                <TextBox AutomationProperties.AutomationId="{Binding Input.Id}" Text="{Binding Value}" MaxWidth="300" HorizontalAlignment="Left" MinWidth="200" />
+                                <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                </ItemsControl>
+
+                <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsReady}">
+                    <TextBlock Text="How many of each" VerticalAlignment="Center" />
+                    <TextBox x:Name="HowManyBox" Text="{Binding HowMany}" Width="70" />
+                    <Button x:Name="QueueButton" Content="Queue" Command="{Binding QueueCommand}" Classes="accent" />
+                </StackPanel>
+                <TextBlock x:Name="MakeMessage" Text="{Binding Message}" TextWrapping="Wrap" Classes.problem="{Binding IsProblem}" FontSize="14" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

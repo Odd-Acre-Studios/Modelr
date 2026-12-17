@@ -52,6 +52,27 @@ public sealed class ModuleTests
         Directory.EnumerateFiles(agent.Host.Folders.Tools).Should().BeEmpty();
     }
 
+    /// <summary>
+    /// The Image module's setup for real: uv and mflux downloaded and installed, on a Mac. Only in CI's Mac job
+    /// (MODELR_REAL_SETUP), because it takes a few minutes and about 1 GB.
+    /// </summary>
+    [Fact]
+    public async Task TheImageModuleSetsItselfUpOnAMac()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("MODELR_REAL_SETUP") == "1", "Only on CI's Mac.");
+        await using TestAgent agent = await TestAgent.StartAsync();
+        (await agent.GetAsync<List<ModuleView>>("/modules")).Single(m => m.Id == "image").State.Should().Be(ModuleState.NeedsSetup);
+
+        string id = (await agent.QueueAsync(new NewJob("image") { Kind = JobKind.Setup })).Single().Job.Id;
+        JobDetailView setup = null!;
+        for (int minutes = 0; minutes < 15 && (setup = await agent.JobAsync(id)).Job.State is JobState.Queued or JobState.Running; minutes++)
+            await Task.Delay(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+
+        setup.Job.State.Should().Be(JobState.Succeeded, string.Join("\n", setup.Lines.TakeLast(30)) + "\n" + setup.Job.Message);
+        (await agent.GetAsync<List<ModuleView>>("/modules")).Single(m => m.Id == "image").State.Should().Be(ModuleState.Ready);
+        (await agent.RunAsync(new NewJob("image") { Kind = JobKind.Setup })).Lines.Should().Equal("Everything was already in place.");
+    }
+
     /// <summary>Runs against every module the agent finds, so a new one is covered without writing this again.</summary>
     [Fact]
     public async Task EveryRealModuleLoadsWithAUsableDescription()

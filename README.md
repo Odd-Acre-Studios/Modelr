@@ -3,8 +3,8 @@
 A Windows app that runs AI tools on your Mac: pictures, sound, 3D models and video. An agent on the Mac does the work and
 keeps the queue, so it carries on when the PC is off. Each tool is a separate module.
 
-**Status:** early development. The app connects to the Mac, shows its health and keeps the agent up to date. There are no AI
-tools yet.
+**Status:** early development. The app connects to the Mac, shows its health, keeps the agent up to date, and makes pictures.
+Sound, 3D models and video are next.
 
 ## The app
 

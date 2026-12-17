@@ -27,5 +27,7 @@
     <ProjectReference Include="..\..\Src\Modelr.App\Modelr.App.csproj" />
     <!-- The real agent, for the connection to talk to. -->
     <ProjectReference Include="..\..\Src\Modelr.Agent\Modelr.Agent.csproj" />
+    <!-- The agent finds it beside itself, like any module. -->
+    <ProjectReference Include="..\Modelr.Modules.Fake\Modelr.Modules.Fake.csproj" />
   </ItemGroup>
 </Project>

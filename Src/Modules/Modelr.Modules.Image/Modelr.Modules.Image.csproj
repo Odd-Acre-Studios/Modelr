@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pictures from a prompt, with mflux on the Mac's graphics. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\..\Modelr.Kit\Modelr.Kit.csproj" />
+  </ItemGroup>
+</Project>

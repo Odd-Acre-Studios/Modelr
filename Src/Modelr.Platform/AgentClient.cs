@@ -22,6 +22,47 @@ public sealed class AgentClient(int port) : IDisposable
 
     public Task<UpdateView> InstallUpdateAsync(CancellationToken cancellationToken) => PostAsync<UpdateView>("/update", cancellationToken);
 
+    public Task<List<ModuleView>> ModulesAsync(CancellationToken cancellationToken) => GetAsync<List<ModuleView>>("/modules", cancellationToken);
+
+    public Task<JobsView> JobsAsync(CancellationToken cancellationToken) => GetAsync<JobsView>("/jobs", cancellationToken);
+
+    public Task<JobDetailView> JobAsync(string id, CancellationToken cancellationToken) => GetAsync<JobDetailView>("/jobs/" + id, cancellationToken);
+
+    /// <summary>Queues a job. Problems with its values come back by input, to show beside each.</summary>
+    public async Task<(IReadOnlyList<JobView> Queued, ApiProblem? Problem)> QueueAsync(NewJob job, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync("/jobs", job, ApiJson.Options, cancellationToken).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+            return ((await response.Content.ReadFromJsonAsync<List<JobView>>(ApiJson.Options, cancellationToken).ConfigureAwait(false))!, null);
+        return ([], await response.Content.ReadFromJsonAsync<ApiProblem>(ApiJson.Options, cancellationToken).ConfigureAwait(false));
+    }
+
+    public Task CancelAsync(string id, CancellationToken cancellationToken) => _http.PostAsync($"/jobs/{id}/cancel", null, cancellationToken);
+
+    public Task MoveAsync(string id, int to, CancellationToken cancellationToken) =>
+        _http.PostAsJsonAsync($"/jobs/{id}/move", new MoveJob(to), ApiJson.Options, cancellationToken);
+
+    public Task PauseAsync(bool paused, CancellationToken cancellationToken) =>
+        _http.PostAsync(paused ? "/queue/pause" : "/queue/resume", null, cancellationToken);
+
+    /// <summary>Saves a file from the Mac, to a temporary name first, so a half-downloaded one never looks finished.</summary>
+    public async Task DownloadAsync(string id, string to, CancellationToken cancellationToken)
+    {
+        string partial = to + ".download";
+        try
+        {
+            await using (Stream from = await _http.GetStreamAsync("/files/" + id, cancellationToken).ConfigureAwait(false))
+            await using (FileStream file = File.Create(partial))
+                await from.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
+            // Not overwrite: something else may have taken the name meanwhile, and nothing is ever overwritten.
+            File.Move(partial, to, overwrite: false);
+        }
+        finally
+        {
+            File.Delete(partial);
+        }
+    }
+
     /// <summary>Live updates, until the connection ends.</summary>
     public async IAsyncEnumerable<AgentEvent> EventsAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {

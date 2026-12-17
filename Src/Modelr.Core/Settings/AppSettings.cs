@@ -7,9 +7,12 @@ public sealed record AppSettings
 {
     public ConnectionSettings Connection { get; init; } = new();
 
+    /// <summary>Where results are saved on this PC. Empty until chosen: nothing is downloaded until then.</summary>
+    public string ResultsFolder { get; init; } = "";
+
     public WindowPlacement? Window { get; init; }
 
-    public AppSettings Valid() => this with { Connection = Connection ?? new(), Window = WindowPlacementRules.Normalize(Window) };
+    public AppSettings Valid() => this with { Connection = Connection ?? new(), ResultsFolder = ResultsFolder ?? "", Window = WindowPlacementRules.Normalize(Window) };
 }
 
 /// <summary>Where the app's settings live: a file in the app, memory in tests.</summary>

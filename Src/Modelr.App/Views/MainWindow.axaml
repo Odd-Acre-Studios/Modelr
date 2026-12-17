@@ -58,6 +58,15 @@
         </Border>
 
         <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" Padding="0">
+            <TabItem x:Name="MakeTab" Header="Make">
+                <v:MakeView DataContext="{Binding Make}" />
+            </TabItem>
+            <TabItem x:Name="QueueTab" Header="Queue">
+                <v:QueueView DataContext="{Binding Queue}" />
+            </TabItem>
+            <TabItem x:Name="ResultsTab" Header="Results">
+                <v:ResultsView DataContext="{Binding Results}" />
+            </TabItem>
             <TabItem x:Name="HealthTab" Header="Health">
                 <v:HealthView DataContext="{Binding Health}" />
             </TabItem>

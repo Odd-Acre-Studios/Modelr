@@ -12,17 +12,26 @@ namespace Modelr.App.ViewModels;
 /// <summary>The window: the connection, the agent's version and the pages.</summary>
 public sealed partial class MainWindowViewModel : ObservableObject
 {
-    public const int HealthTab = 0;
-    public const int SettingsTab = 1;
+    public const int MakeTab = 0;
+    public const int QueueTab = 1;
+    public const int ResultsTab = 2;
+    public const int HealthTab = 3;
+    public const int SettingsTab = 4;
 
     private readonly AppHost _host;
     private bool _following;
+    private bool _jobsAsked;
+    private bool _modulesChanged;
+    private Dictionary<string, string> _names = [];
 
     public MainWindowViewModel(AppHost host)
     {
         _host = host;
         Health = new HealthViewModel();
         Settings = new SettingsViewModel(host);
+        Make = new MakeViewModel(host);
+        Queue = new QueueViewModel(host);
+        Results = new ResultsViewModel(host);
         host.Link.StateChanged += state => host.Post(() => ShowLink(state));
         host.Link.Received += update => host.Post(() => Receive(update));
         host.Updates.StateChanged += ShowAppUpdate;
@@ -37,6 +46,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public HealthViewModel Health { get; }
 
     public SettingsViewModel Settings { get; }
+
+    public MakeViewModel Make { get; }
+
+    public QueueViewModel Queue { get; }
+
+    public ResultsViewModel Results { get; }
 
     [ObservableProperty]
     public partial int SelectedTab { get; set; }
@@ -113,6 +128,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ShowAgent(status.Update);
         ShowQueue(status.Queue);
         Health.Start(await client.HealthAsync(CancellationToken.None), status.HeatLimit);
+        List<ModuleView> modules = await client.ModulesAsync(CancellationToken.None);
+        _names = modules.ToDictionary(m => m.Id, m => m.Description?.Name ?? m.Id);
+        JobsView jobs = await client.JobsAsync(CancellationToken.None);
+        Make.Show(modules, [.. jobs.Finished.SelectMany(j => j.Results)]);
+        await ShowJobsAsync(jobs);
         if (status.Update.State != UpdateState.Idle)
             await FollowAsync();
     });
@@ -157,7 +177,37 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Health.Add(reading);
         if (update.Queue is { } queue)
             ShowQueue(queue);
+        if (update is { LineOf: { } job, Line: { } line })
+            Queue.AddLine(job, line);
+        if (update.Job is { } changed)
+            _ = JobsChangedAsync(changed);
     }
+
+    /// <summary>Jobs change in bursts (queued, started, progress, finished): ask for the list once for each burst.</summary>
+    private async Task JobsChangedAsync(JobView changed)
+    {
+        // A setup that finished changes what its module can do. Noted before anything else, so a burst can't hide it.
+        _modulesChanged |= changed.Job is { Kind: Core.Jobs.JobKind.Setup, State: not (Core.Jobs.JobState.Queued or Core.Jobs.JobState.Running) };
+        if (_jobsAsked)
+            return;
+        _jobsAsked = true;
+        await Task.Delay(TimeSpan.FromMilliseconds(250));
+        _jobsAsked = false;
+        await AskAsync(async client => await ShowJobsAsync(await client.JobsAsync(CancellationToken.None)));
+        if (_modulesChanged)
+        {
+            _modulesChanged = false;
+            await AskAsync(async client => Make.Show(await client.ModulesAsync(CancellationToken.None), [.. Results.Results.Select(r => r.File)]));
+        }
+    }
+
+    private async Task ShowJobsAsync(JobsView jobs)
+    {
+        await Queue.ShowAsync(jobs, Name);
+        Results.Show(jobs, Name);
+    }
+
+    private string Name(string module) => _names.GetValueOrDefault(module) ?? module;
 
     private void ShowAgent(UpdateView update)
     {
@@ -165,7 +215,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         AgentText = string.Join("\n", UpdateText.Lines(update, DateTimeOffset.UtcNow));
     }
 
-    private void ShowQueue(QueueView queue) => QueueText = queue switch
+    private void ShowQueue(QueueView queue)
+    {
+        Queue.ShowQueue(queue);
+        QueueText = QueueLine(queue);
+    }
+
+    private static string QueueLine(QueueView queue) => queue switch
     {
         { Paused: true } => "Queue paused. " + queue.Reason,
         { Reason: { } reason } => reason,

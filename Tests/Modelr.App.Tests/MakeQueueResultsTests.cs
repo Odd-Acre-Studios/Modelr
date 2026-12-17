@@ -1,0 +1,165 @@
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Modelr.App.ViewModels;
+using Modelr.Core.Jobs;
+using Modelr.Core.Settings;
+using Modelr.TestSupport;
+
+namespace Modelr.App.Tests;
+
+/// <summary>Making things, watching them in the queue, and getting them back, through the real window and the real agent.</summary>
+public sealed class MakeQueueResultsTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "Modelr.Tests", Guid.NewGuid().ToString("N"), "results");
+
+    [Fact]
+    public Task SeveralPromptsBecomeSeveralJobsAndTheirResultsReachThisPc() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent);
+        Choose(ui, "Fake");
+        ui.TypeLines("prompt", "a red fox", "a \"blue\" $fox");
+        ui.Type("name", "fox");
+        ui.Click("QueueButton");
+        ui.Text("MakeMessage").Should().Be("Queued 2.");
+
+        ui.Click("ResultsTab");
+        ui.Text("NoFolder").Should().Contain("Choose a folder");
+        Results(ui).AskForFolder = () => Task.FromResult<string?>(_folder);
+        ui.Click("ChooseFolderButton");
+        await ui.UntilAsync(() => Results(ui).Results.Count(r => r.IsSaved) == 2, "both are saved here");
+
+        string[] saved = [.. Results(ui).Results.Select(r => File.ReadAllText(r.LocalPath!))];
+        saved.Should().BeEquivalentTo("a red fox", "a \"blue\" $fox");
+        Results(ui).Results.Select(r => r.Name).Should().BeEquivalentTo("fox.txt", "fox-2.txt");
+        ui.Store.Saved.ResultsFolder.Should().Be(_folder);
+
+        ui.Click("OpenResultButton");
+        ui.Click("ShowResultButton");
+        ui.Click("OpenFolderButton");
+        ui.Shell.Opened.Should().Equal("open " + Results(ui).Results[0].LocalPath, "show " + Results(ui).Results[0].LocalPath, "open " + _folder);
+        ui.Picture("results");
+    });
+
+    [Fact]
+    public Task AFileOnThePcIsNeverOverwrittenAndNothingIsSavedTwice() => TestApp.Run(async () =>
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "fox.txt"), "mine");
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using (UiHarness ui = await ConnectedAsync(agent, folder: _folder))
+        {
+            Choose(ui, "Fake");
+            ui.Type("prompt", "a fox");
+            ui.Type("name", "fox");
+            ui.Click("QueueButton");
+            ui.Click("ResultsTab");
+            await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "it is saved");
+        }
+        File.ReadAllText(Path.Combine(_folder, "fox.txt")).Should().Be("mine");
+        File.ReadAllText(Path.Combine(_folder, "fox-2.txt")).Should().Be("a fox");
+        Directory.GetFiles(_folder).Should().HaveCount(2, "nothing half downloaded is left");
+    });
+
+    [Fact]
+    public Task ValuesThatCantBeUsedAreShownBesideTheirInput() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent);
+        Choose(ui, "Fake");
+        ui.Type("name", "../escape");
+        ui.Type("count", "9");
+        ui.Click("QueueButton");
+
+        ui.Text("MakeMessage").Should().Contain("need attention");
+        Make(ui).Inputs.Where(i => i.Problem is not null).Select(i => i.Input.Id).Should().BeEquivalentTo("prompt", "name", "count");
+        ui.Window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("problem") && t.IsEffectivelyVisible)
+            .Select(t => t.Text).Should().Contain("Use up to 80 letters, digits, - and _.");
+        (await agent.Client().JobsAsync(CancellationToken.None)).Queued.Should().BeEmpty();
+        ui.Picture("make");
+    });
+
+    [Fact]
+    public Task AModuleIsSetUpFromHereAndThenItsFormAppears() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent);
+        Choose(ui, "Needs setting up");
+        ui.Text("SetupPlan").Should().Contain("- Put first-1.0 in place").And.Contain("GB in all");
+        ui.Named<Control>("QueueButton").IsEffectivelyVisible.Should().BeFalse();
+
+        ui.Click("SetUpButton");
+
+        await ui.UntilAsync(() => ui.Named<Control>("QueueButton").IsEffectivelyVisible, "it is ready");
+        ui.Named<Control>("SetUpButton").IsEffectivelyVisible.Should().BeFalse();
+    });
+
+    [Fact]
+    public Task TheQueueCanBePausedReorderedAndCanceledAndShowsWhatIsRunning() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent);
+        ui.Click("QueueTab");
+        ui.Click("PauseButton");
+        await ui.UntilAsync(() => Queue(ui).IsPaused, "it pauses");
+        Choose(ui, "Fake");
+        ui.TypeLines("prompt", "first", "second", "third");
+        ui.Type("name", "fox");
+        ui.Named<ComboBox>("do").SelectedItem = "sleep"; // setup only: what the job does, not what is being tried
+        ui.Click("QueueButton");
+
+        ui.Click("QueueTab");
+        await ui.UntilAsync(() => Queue(ui).Waiting.Count == 3, "they wait");
+        ui.Click(Button(ui, "first", "MoveDownButton"));
+        await ui.UntilAsync(() => Titles(ui).SequenceEqual(["second", "first", "third"]), "the first moved down");
+        ui.Click(Button(ui, "first", "MoveUpButton"));
+        await ui.UntilAsync(() => Titles(ui).SequenceEqual(["first", "second", "third"]), "it moved back");
+        ui.Click(Button(ui, "first", "CancelWaitingButton"));
+        await ui.UntilAsync(() => Titles(ui).SequenceEqual(["second", "third"]), "the first is canceled");
+
+        ui.Click("PauseButton");
+        await ui.UntilAsync(() => Queue(ui).Lines.Any(l => l.StartsWith("sleeping", StringComparison.Ordinal)), "its output shows as it runs");
+        ui.Text("RunningTitle").Should().Contain("second");
+        ui.Picture("queue");
+        ui.Click("CancelRunningButton");
+        await ui.UntilAsync(() => Queue(ui).Finished.Any(f => f.View.Job.State == JobState.Canceled && f.Title.Contains("second", StringComparison.Ordinal)),
+            "it is canceled");
+    });
+
+    public void Dispose()
+    {
+        string root = Path.GetDirectoryName(_folder)!;
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
+    }
+
+    private static async Task<UiHarness> ConnectedAsync(LocalAgent agent, string folder = "")
+    {
+        UiHarness ui = UiHarness.Start(new AppSettings { Connection = UiHarness.Details, ResultsFolder = folder }, agent);
+        await ui.UntilAsync(() => ui.Text("LinkText") == "Connected to the Mac" && Make(ui).Modules.Count > 0, "it connects");
+        ui.Click("MakeTab");
+        return ui;
+    }
+
+    private static void Choose(UiHarness ui, string module)
+    {
+        ui.Click("MakeTab");
+        ListBox list = ui.Named<ListBox>("ModuleList");
+        ui.Click(list.GetVisualDescendants().OfType<ListBoxItem>().First(i => ((ModuleItemViewModel)i.DataContext!).Name == module));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static MakeViewModel Make(UiHarness ui) => ((MainWindowViewModel)ui.Window.DataContext!).Make;
+
+    private static QueueViewModel Queue(UiHarness ui) => ((MainWindowViewModel)ui.Window.DataContext!).Queue;
+
+    private static ResultsViewModel Results(UiHarness ui) => ((MainWindowViewModel)ui.Window.DataContext!).Results;
+
+    /// <summary>A button on one job's row.</summary>
+    private static Button Button(UiHarness ui, string job, string name) =>
+        ui.Named<ItemsControl>("WaitingList").GetVisualDescendants().OfType<Button>()
+            .First(b => b.Name == name && ((JobRowViewModel)b.DataContext!).Title.EndsWith(job, StringComparison.Ordinal));
+
+    private static IEnumerable<string> Titles(UiHarness ui) => Queue(ui).Waiting.Select(w => w.Title.Split(": ")[1]);
+}

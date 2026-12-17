@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Modelr.App.ViewModels"
+             x:Class="Modelr.App.Views.ResultsView"
+             x:DataType="vm:ResultsViewModel">
+    <DockPanel Margin="22">
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,14">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="ChooseFolderButton" Content="Choose folder..." Command="{Binding ChooseFolderCommand}" />
+                    <Button x:Name="OpenFolderButton" Content="Open folder" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding HasFolder}" />
+                </StackPanel>
+                <TextBlock x:Name="FolderText" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Text="{Binding Folder, StringFormat='Saved to {0}'}" IsVisible="{Binding HasFolder}" />
+                <TextBlock x:Name="NoFolder" VerticalAlignment="Center" TextWrapping="Wrap" Classes="problem" FontSize="14" IsVisible="{Binding !HasFolder}"
+                           Text="Choose a folder on this PC for results. Until then they stay on the Mac." />
+            </DockPanel>
+            <TextBlock x:Name="ResultsMessage" Text="{Binding Message}" Classes="problem" IsVisible="{Binding Message.Length}" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Nothing has been made yet." Classes="quiet" IsVisible="{Binding !Results.Count}" />
+        <ScrollViewer>
+            <ItemsControl x:Name="ResultList" ItemsSource="{Binding Results}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="12" LineSpacing="12" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ResultViewModel">
+                        <Border Classes="card" Width="300" Padding="12">
+                            <StackPanel Spacing="8">
+                                <Border Height="240" Background="#1B1B1B" CornerRadius="4">
+                                    <Panel>
+                                        <Image Source="{Binding Preview}" Stretch="Uniform" />
+                                        <TextBlock Text="{Binding Name}" Classes="quiet" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNull}}" />
+                                    </Panel>
+                                </Border>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding From}" Classes="quiet" FontSize="12" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding When}" Classes="quiet" FontSize="12" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="OpenResultButton" Content="Open" Command="{Binding OpenCommand}" />
+                                    <Button x:Name="ShowResultButton" Content="Show in folder" Command="{Binding ShowInFolderCommand}" />
+                                </StackPanel>
+                                <TextBlock Text="Saving..." Classes="quiet" FontSize="12" IsVisible="{Binding !IsSaved}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

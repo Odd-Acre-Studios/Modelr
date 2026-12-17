@@ -80,6 +80,9 @@ internal sealed class LocalAgent : IAsyncDisposable
         return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 
+    /// <summary>Straight to the agent, to check what it really holds.</summary>
+    public AgentClient Client() => new(Port);
+
     public async Task StopAsync()
     {
         if (_host is not null)
