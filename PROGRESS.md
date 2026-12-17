@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** phase 2 is built. It goes out as 0.1.0 once the checks have passed on GitHub's Mac.
+**Now:** phase 2 is built and goes out as 0.1.0, to be installed on the real Mac.
 
 | Phase | | Status |
 |---|---|---|
@@ -35,4 +35,5 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - **2026-12-17:** modules are compiled into the agent and found by file name, so adding one changes no shared code.
 - **2026-12-17:** if a module won't stop when its job is canceled, the queue pauses rather than risk running two jobs at once.
 - **2026-12-17:** installing on the Mac comes before the app (Matt), so the app is built against the real agent.
+- **2026-12-17:** releases are tested and built on Linux and don't wait for GitHub's Macs, which are in short supply (Matt).
 - **2026-12-17:** the agent looks for updates every hour but installs one only when asked.

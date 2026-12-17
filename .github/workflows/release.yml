@@ -1,8 +1,8 @@
 name: Release
 
 # Publishes the agent when the version in Directory.Build.props is new. A push without a version change does nothing, and
-# 0.0.0 never releases. It doesn't wait for ci.yml's Macs, which can take a while to come free: an agent that won't run on
-# the Mac is caught there, before it is switched to or by going back (Deploy/start.sh).
+# 0.0.0 never releases. It builds on Linux and never waits for a Mac (mac.yml): an agent that won't run is caught on the
+# real Mac, before it is switched to or by going back (Deploy/start.sh).
 #
 # Flow: Scripts/bump-version.sh, commit, push, then "modelr update" on the Mac.
 

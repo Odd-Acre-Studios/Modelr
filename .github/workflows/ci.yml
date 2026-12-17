@@ -1,7 +1,7 @@
 name: CI
 
 # On every push and pull request: a scan of the full history for secrets and personal details, then the build and tests.
-# On a Mac too, where the agent is also really installed and updated.
+# mac.yml runs the tests on a Mac, separately, because GitHub can take a long time to find one.
 
 on:
   push:
@@ -33,45 +33,14 @@ jobs:
         run: gitleaks git . --config .gitleaks.toml --redact --no-banner --verbose
 
   dotnet:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest] # Linux handles programs and files much as macOS does
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet test --solution Modelr.slnx --configuration Release
-
-  # The package is built on Linux, as release.yml does, and then really installed and updated on a Mac.
-  package:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-      - run: |
-          ./Scripts/publish-agent.sh packages/0.0.1 0.0.1
-          ./Scripts/publish-agent.sh packages/0.0.2 0.0.2
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packages
-          path: packages
-          retention-days: 1
-
-  # Everything that needs a Mac, in one job: GitHub has few, and each can take ten minutes or more to come free.
-  mac:
-    needs: package
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-      - run: dotnet test --solution Modelr.slnx --configuration Release
-      - uses: actions/download-artifact@v8
-        if: always() # a failed test shouldn't hide how the install goes
-        with:
-          name: packages
-          path: packages
-      - run: ./Tests/install-test.sh packages
-        if: always()
