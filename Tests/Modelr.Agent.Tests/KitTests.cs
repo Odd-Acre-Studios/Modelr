@@ -181,7 +181,9 @@ public sealed class KitTests : IDisposable
         IModuleContext context = Context(Path.GetDirectoryName(module.Assembly.Location)!);
         foreach (IRequirement requirement in ((IModule)Activator.CreateInstance(module)!).Requirements.Where(r => r is not HuggingFaceFiles))
         {
-            await requirement.EnsureAsync(context, Token);
+            // As the agent does it: only what is missing. Some, like Apple's compiler, can only be checked.
+            if (!await requirement.IsMetAsync(context, Token))
+                await requirement.EnsureAsync(context, Token);
             (await requirement.IsMetAsync(context, Token)).Should().BeTrue(requirement.Id);
         }
     }

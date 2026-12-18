@@ -11,13 +11,17 @@ public sealed class FakeModule : IModule
         new("name", "File name", InputType.Name) { Required = true },
         new("do", "What to do", InputType.Choice)
         {
-            Choices = ["write", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn"],
+            Choices = ["write", "picture", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn"],
             Default = "write",
         },
         new("picture", "Picture", InputType.File) { Accepts = ["png"] },
         new("count", "How many", InputType.Integer) { Default = "1", Min = 1, Max = 5 },
     ])
-    { Makes = ["txt"], NeedsMemory = true };
+    { Makes = ["txt", "png"], NeedsMemory = true };
+
+    /// <summary>A real 1 by 1 picture.</summary>
+    public static readonly byte[] Picture = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
 
     public IReadOnlyList<IRequirement> Requirements { get; } = [];
 
@@ -26,6 +30,11 @@ public sealed class FakeModule : IModule
         string name = run.Values.Text("name");
         switch (run.Values.Text("do"))
         {
+            case "picture":
+                string picture = run.NewOutput(name, "png");
+                await File.WriteAllBytesAsync(picture, Picture, cancellationToken);
+                run.Keep(picture);
+                return;
             case "fail":
                 int exit = await ToolAsync(run, cancellationToken, "fail");
                 throw new ModuleFailedException($"The fake tool failed ({exit}).");

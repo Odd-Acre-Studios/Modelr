@@ -1,6 +1,7 @@
 # Progress
 
-**Now:** 0.5.0 has all five modules. Next: "use as input" and "send to Unity", then the design session, once there is real
+**Now:** 0.6.0: a result can go straight into another module (Use in...), and a file can be sent from the PC. Next: "send to
+Unity", then the design session, once there is real
 content to design around (Matt, 2026-12-17: it looks like a mainframe; it should feel like an app for a creative process).
 
 | Phase | | Status |
@@ -8,7 +9,7 @@ content to design around (Matt, 2026-12-17: it looks like a mainframe; it should
 | 1 | Agent and queue, with a fake module | Done, 2026-12-17 |
 | 2 | Install and update on the Mac, real heat and health | Done, 2026-12-17 (0.1.0 on the real Mac) |
 | 3 | The app and its connection | Done, 2026-12-17 (0.2.0, 0.3.0). Design still to do |
-| 4 | Image, Sound, 3D model, Game-ready, Video | All built, 2026-12-17. None tried on the real Mac yet. Next: use as input, send to Unity |
+| 4 | Image, Sound, 3D model, Game-ready, Video | All built, 2026-12-17, with use as input. None tried on the real Mac yet. Next: send to Unity |
 | 5 | Overnight runs | |
 
 ## Releasing

@@ -53,14 +53,18 @@
                         <DataTemplate x:DataType="vm:FileInputViewModel">
                             <StackPanel Spacing="4">
                                 <TextBlock Text="{Binding Label}" />
-                                <ComboBox AutomationProperties.AutomationId="{Binding Input.Id}" ItemsSource="{Binding Files}" SelectedItem="{Binding Chosen}" MinWidth="300"
-                                          PlaceholderText="One of the results already on the Mac">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="api:FileView">
-                                            <TextBlock Text="{Binding Name}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <ComboBox AutomationProperties.AutomationId="{Binding Input.Id}" ItemsSource="{Binding Files}" SelectedItem="{Binding Chosen}" MinWidth="300"
+                                              PlaceholderText="A result already on the Mac">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="api:FileView">
+                                                <TextBlock Text="{Binding Name}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Button x:Name="SendFromPcButton" Content="From this PC..." Command="{Binding SendFromPcCommand}"
+                                            ToolTip.Tip="Sends a file from this PC to the Mac, and uses it" />
+                                </StackPanel>
                                 <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             </StackPanel>
                         </DataTemplate>

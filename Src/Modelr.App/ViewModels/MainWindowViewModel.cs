@@ -31,7 +31,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Settings = new SettingsViewModel(host);
         Make = new MakeViewModel(host);
         Queue = new QueueViewModel(host);
-        Results = new ResultsViewModel(host);
+        Results = new ResultsViewModel(host)
+        {
+            Takers = Make.ThatTake,
+            Use = (module, file) =>
+            {
+                Make.Use(module, file);
+                SelectedTab = MakeTab;
+            },
+        };
         host.Link.StateChanged += state => host.Post(() => ShowLink(state));
         host.Link.Received += update => host.Post(() => Receive(update));
         host.Updates.StateChanged += ShowAppUpdate;

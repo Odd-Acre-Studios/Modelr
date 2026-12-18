@@ -114,16 +114,19 @@ internal sealed class UiHarness : IAsyncDisposable
         {
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)!.Value;
-            hit = [.. (Window.InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors() ?? []];
+            at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Root(control))!.Value;
+            hit = [.. (Root(control).InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors() ?? []];
         }
         hit.Contains(control).Should().BeTrue("{0} at {1} should be under the pointer, but this is: {2}", name, at,
             string.Join(" in ", hit.Take(6).Select(v => v.GetType().Name + " " + v.Name)));
-        Window.MouseMove(at);
-        Window.MouseDown(at, MouseButton.Left);
-        Window.MouseUp(at, MouseButton.Left);
+        // On the window, or on a menu's own popup, which is a little window of its own.
+        Root(control).MouseMove(at);
+        Root(control).MouseDown(at, MouseButton.Left);
+        Root(control).MouseUp(at, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
+
+    private static TopLevel Root(Control control) => TopLevel.GetTopLevel(control) ?? throw new InvalidOperationException("It isn't showing.");
 
     public void Type(string name, string text)
     {

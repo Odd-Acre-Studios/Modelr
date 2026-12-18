@@ -43,6 +43,59 @@ public sealed class MakeQueueResultsTests : IDisposable
     });
 
     [Fact]
+    public Task AResultCanBeUsedInAnotherModuleStraightFromResults() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.Type("prompt", "a fox");
+        ui.Type("name", "fox");
+        ui.Named<ComboBox>("do").SelectedItem = "picture"; // setup: what the job makes
+        ui.Click("QueueButton");
+        ui.Click("ResultsTab");
+        await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved && r.Preview is not null), "the picture is here, with its preview");
+
+        ui.Click("UseResultButton");
+        MenuItem fake = await OpenedItemAsync(ui, "UseResultButton", "Fake");
+        ui.Click(fake);
+
+        ui.Named<TabControl>("Tabs").SelectedIndex.Should().Be(MainWindowViewModel.MakeTab);
+        Make(ui).Selected!.Name.Should().Be("Fake");
+        ui.Named<ComboBox>("picture").SelectedItem.Should().BeOfType<Core.Api.FileView>().Which.Name.Should().Be("fox.png");
+        ui.Type("prompt", "now from the picture");
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Finished.Count(f => f.View.Job.State == JobState.Succeeded) == 2, "it ran with the picture");
+        (await agent.Client().JobsAsync(CancellationToken.None)).Finished[0].Job.Values["picture"]
+            .Should().Be(Results(ui).Results.Single(r => r.Name == "fox.png").File.Id);
+    });
+
+    [Fact]
+    public Task AFileFromThePcIsSentToTheMacAndUsed() => TestApp.Run(async () =>
+    {
+        Directory.CreateDirectory(_folder);
+        string mine = Path.Combine(_folder, "mine.png"), wrong = Path.Combine(_folder, "notes.txt");
+        File.WriteAllBytes(mine, Modelr.Modules.Fake.FakeModule.Picture);
+        File.WriteAllText(wrong, "x");
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent);
+        Choose(ui, "Fake");
+        string answer = wrong;
+        Make(ui).AskForFile = _ => Task.FromResult<string?>(answer);
+
+        ui.Click("SendFromPcButton");
+        Make(ui).Inputs.Single(i => i.Input.Id == "picture").Problem.Should().Be("This takes png files.");
+
+        answer = mine;
+        ui.Click("SendFromPcButton");
+        await ui.UntilAsync(() => ui.Text("MakeMessage") == "Sent mine.png.", "it is sent");
+        ui.Named<ComboBox>("picture").SelectedItem.Should().BeOfType<Core.Api.FileView>().Which.Name.Should().Be("mine.png");
+        ui.Type("prompt", "from my picture");
+        ui.Type("name", "mine");
+        ui.Click("QueueButton");
+        ui.Text("MakeMessage").Should().Be("Queued.");
+    });
+
+    [Fact]
     public Task AFileOnThePcIsNeverOverwrittenAndNothingIsSavedTwice() => TestApp.Run(async () =>
     {
         Directory.CreateDirectory(_folder);
@@ -148,6 +201,19 @@ public sealed class MakeQueueResultsTests : IDisposable
         ListBox list = ui.Named<ListBox>("ModuleList");
         ui.Click(list.GetVisualDescendants().OfType<ListBoxItem>().First(i => ((ModuleItemViewModel)i.DataContext!).Name == module));
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>An item of the menu a button opened, once it is showing. A menu is drawn in a little window of its own.</summary>
+    private static async Task<MenuItem> OpenedItemAsync(UiHarness ui, string button, string header)
+    {
+        // Its popup isn't public: read it as Avalonia's own diagnostics do.
+        var flyout = (Avalonia.Controls.Primitives.PopupFlyoutBase)ui.Named<Button>(button).Flyout!;
+        var popup = (Avalonia.Controls.Primitives.Popup)typeof(Avalonia.Controls.Primitives.PopupFlyoutBase).GetProperty("Popup",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(flyout)!;
+        MenuItem? item = null;
+        await ui.UntilAsync(() => (item = popup.Child?.GetVisualDescendants().OfType<MenuItem>()
+            .FirstOrDefault(m => (string?)m.Header == header && m.IsEffectivelyVisible)) is not null, "the menu shows " + header);
+        return item!;
     }
 
     private static MakeViewModel Make(UiHarness ui) => ((MainWindowViewModel)ui.Window.DataContext!).Make;

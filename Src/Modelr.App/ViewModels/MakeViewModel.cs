@@ -52,16 +52,31 @@ public sealed class ChoiceInputViewModel(InputDescription input) : InputViewMode
     public IReadOnlyList<string> Choices => Input.Choices;
 }
 
-/// <summary>A file: one of the results already on the Mac, of a type it takes.</summary>
-public sealed partial class FileInputViewModel(InputDescription input, IReadOnlyList<FileView> files) : InputViewModel(input)
+/// <summary>A file: one of the results already on the Mac, or one sent from this PC, of a type it takes.</summary>
+public sealed partial class FileInputViewModel(InputDescription input, IReadOnlyList<FileView> files, MakeViewModel make) : InputViewModel(input)
 {
-    public IReadOnlyList<FileView> Files { get; } =
-        [.. files.Where(f => input.Accepts.Contains(Path.GetExtension(f.Name).TrimStart('.'), StringComparer.OrdinalIgnoreCase))];
+    public ObservableCollection<FileView> Files { get; } = [.. files.Where(f => Takes(input, f))];
 
     [ObservableProperty]
     public partial FileView? Chosen { get; set; }
 
+    public string Takes() => string.Join(", ", Input.Accepts);
+
+    public static bool Takes(InputDescription input, FileView file) =>
+        input.Accepts.Contains(Path.GetExtension(file.Name).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Chooses this file, adding it to the list if it is new.</summary>
+    public void Choose(FileView file)
+    {
+        if (Files.FirstOrDefault(f => f.Id == file.Id) is not { } known)
+            Files.Insert(0, known = file);
+        Chosen = known;
+    }
+
     partial void OnChosenChanged(FileView? value) => Value = value?.Id ?? "";
+
+    [RelayCommand]
+    private Task SendFromPc() => make.SendFromPcAsync(this);
 }
 
 /// <summary>Choosing a module, filling in its form, and queuing it, or setting it up first.</summary>
@@ -75,6 +90,46 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     public partial ModuleItemViewModel? Selected { get; set; }
 
     public ObservableCollection<InputViewModel> Inputs { get; } = [];
+
+    /// <summary>Picks a file on this PC, given what it should be. The view sets it; tests answer in its place.</summary>
+    public Func<FileInputViewModel, Task<string?>>? AskForFile { get; set; }
+
+    /// <summary>The modules that take a file of this type, by id and name, for "Use in".</summary>
+    public IReadOnlyList<ModuleItemViewModel> ThatTake(FileView file) => [.. Modules.Where(m => m.Module.State != ModuleState.Unavailable
+        && (m.Module.Description?.Inputs.Any(i => i.Type == InputType.File && FileInputViewModel.Takes(i, file)) ?? false))];
+
+    /// <summary>Opens a module with this file as its input, ready to fill in the rest.</summary>
+    public void Use(ModuleItemViewModel module, FileView file)
+    {
+        host.Log.UserAction($"use a result in {module.Module.Id}");
+        Selected = module;
+        if (Inputs.OfType<FileInputViewModel>().FirstOrDefault(i => FileInputViewModel.Takes(i.Input, file)) is { } input)
+            input.Choose(file);
+        Say($"Using {file.Name}.");
+    }
+
+    public async Task SendFromPcAsync(FileInputViewModel input)
+    {
+        if (AskForFile is null || await AskForFile(input) is not { } path || host.Link.Client is not { } client)
+            return;
+        if (!input.Input.Accepts.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase))
+        {
+            input.Problem = $"This takes {input.Takes()} files.";
+            return;
+        }
+        host.Log.UserAction("send a file from this PC");
+        Say("Sending it to the Mac...");
+        try
+        {
+            input.Choose(await Task.Run(() => client.UploadAsync(path, CancellationToken.None)));
+            input.Problem = null;
+            Say($"Sent {Path.GetFileName(path)}.");
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            Say("It couldn't be sent: " + exception.Message, problem: true);
+        }
+    }
 
     [ObservableProperty]
     public partial string HowMany { get; set; } = "1";
@@ -135,7 +190,7 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
                 {
                     InputType.Text => new TextInputViewModel(input, isPrompt: first),
                     InputType.Choice => new ChoiceInputViewModel(input),
-                    InputType.File => new FileInputViewModel(input, _files),
+                    InputType.File => new FileInputViewModel(input, _files, this),
                     _ => new InputViewModel(input),
                 });
                 first &= input.Type != InputType.Text;

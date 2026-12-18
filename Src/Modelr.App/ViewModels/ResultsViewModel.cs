@@ -31,6 +31,11 @@ public sealed partial class ResultViewModel(FileView file, string from, ResultsV
 
     public bool IsSaved => LocalPath is not null;
 
+    /// <summary>The modules this can go into, as "Use in" offers them.</summary>
+    public IReadOnlyList<UseInViewModel> UseIn => results.UseIn(this);
+
+    public bool CanUse => UseIn.Count > 0;
+
     public void Saved(string path)
     {
         LocalPath = path;
@@ -55,6 +60,15 @@ public sealed partial class ResultViewModel(FileView file, string from, ResultsV
     private void ShowInFolder() => results.ShowInFolder(this);
 }
 
+/// <summary>One module a result can go into.</summary>
+public sealed partial class UseInViewModel(ModuleItemViewModel module, Action use)
+{
+    public string Name => module.Name;
+
+    [RelayCommand]
+    private void Use() => use();
+}
+
 /// <summary>Everything the Mac has made, newest first, saved to the results folder on this PC as it comes.</summary>
 public sealed partial class ResultsViewModel(AppHost host) : ObservableObject
 {
@@ -68,6 +82,15 @@ public sealed partial class ResultsViewModel(AppHost host) : ObservableObject
 
     [ObservableProperty]
     public partial string Message { get; private set; } = "";
+
+    /// <summary>Opens a module with a result as its input. The window sets it.</summary>
+    public Action<ModuleItemViewModel, FileView>? Use { get; set; }
+
+    /// <summary>Which modules take a file. The window sets it.</summary>
+    public Func<FileView, IReadOnlyList<ModuleItemViewModel>>? Takers { get; set; }
+
+    public IReadOnlyList<UseInViewModel> UseIn(ResultViewModel result) =>
+        [.. (Takers?.Invoke(result.File) ?? []).Select(module => new UseInViewModel(module, () => Use?.Invoke(module, result.File)))];
 
     /// <summary>Picks a folder. The view sets it; tests answer in its place.</summary>
     public Func<Task<string?>>? AskForFolder { get; set; }

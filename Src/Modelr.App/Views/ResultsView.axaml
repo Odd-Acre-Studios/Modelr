@@ -42,6 +42,19 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button x:Name="OpenResultButton" Content="Open" Command="{Binding OpenCommand}" />
                                     <Button x:Name="ShowResultButton" Content="Show in folder" Command="{Binding ShowInFolderCommand}" />
+                                    <Button x:Name="UseResultButton" Content="Use in..." IsEnabled="{Binding CanUse}"
+                                            ToolTip.Tip="Makes something from it with another module">
+                                        <Button.Flyout>
+                                            <MenuFlyout ItemsSource="{Binding UseIn}">
+                                                <MenuFlyout.ItemContainerTheme>
+                                                    <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:UseInViewModel">
+                                                        <Setter Property="Header" Value="{Binding Name}" />
+                                                        <Setter Property="Command" Value="{Binding UseCommand}" />
+                                                    </ControlTheme>
+                                                </MenuFlyout.ItemContainerTheme>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
                                 </StackPanel>
                                 <TextBlock Text="Saving..." Classes="quiet" FontSize="12" IsVisible="{Binding !IsSaved}" />
                             </StackPanel>

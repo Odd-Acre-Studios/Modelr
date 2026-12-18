@@ -45,6 +45,19 @@ public sealed class AgentClient(int port) : IDisposable
     public Task PauseAsync(bool paused, CancellationToken cancellationToken) =>
         _http.PostAsync(paused ? "/queue/pause" : "/queue/resume", null, cancellationToken);
 
+    /// <summary>Sends a file from this PC to the Mac, where it can be a module's input. Only its name's type is used there.</summary>
+    public async Task<FileView> UploadAsync(string path, CancellationToken cancellationToken)
+    {
+        await using FileStream file = File.OpenRead(path);
+        using var content = new StreamContent(file);
+        using HttpResponseMessage response = await _http.PostAsync("/files?name=" + Uri.EscapeDataString(Path.GetFileName(path)), content, cancellationToken)
+            .ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw new IOException((await response.Content.ReadFromJsonAsync<ApiProblem>(ApiJson.Options, cancellationToken).ConfigureAwait(false))?.Message
+                ?? "The Mac didn't take the file.");
+        return (await response.Content.ReadFromJsonAsync<FileView>(ApiJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
     /// <summary>Saves a file from the Mac, to a temporary name first, so a half-downloaded one never looks finished.</summary>
     public async Task DownloadAsync(string id, string to, CancellationToken cancellationToken)
     {
