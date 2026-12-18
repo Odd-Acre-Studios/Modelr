@@ -137,6 +137,27 @@ public sealed class MainWindowTests
     });
 
     [Fact]
+    public Task AHuggingFaceTokenGoesToTheMacAndIsNeverShownAgain() => TestApp.Run(async () =>
+    {
+        const string Token = "hf_notarealtoken";
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = UiHarness.Start(new AppSettings { Connection = UiHarness.Details }, agent);
+        ui.Click("SettingsTab");
+        await ui.UntilAsync(() => ui.Text("TokenText").Contains("need a free", StringComparison.Ordinal), "it says none is saved");
+        ui.Type("TokenBox", Token);
+        ui.Click("SaveTokenButton");
+
+        await ui.UntilAsync(() => ui.Text("TokenText").StartsWith("A token is saved", StringComparison.Ordinal), "it is saved");
+        (await agent.Client().SecretsAsync(CancellationToken.None)).Should().Equal("huggingface");
+        ui.Named<TextBox>("TokenBox").Text.Should().BeEmpty("it isn't kept here");
+        ui.Sink.Text.Should().NotContain(Token);
+        System.Text.Json.JsonSerializer.Serialize(ui.Store.Saved).Should().NotContain(Token);
+
+        ui.Click("RemoveTokenButton");
+        await ui.UntilAsync(() => ui.Text("TokenText").Contains("need a free", StringComparison.Ordinal), "it is gone");
+    });
+
+    [Fact]
     public Task TheAppOffersItsOwnUpdateAndRestartsIntoIt() => TestApp.Run(async () =>
     {
         var updater = new FakeUpdater { Offered = "9.9.9" };

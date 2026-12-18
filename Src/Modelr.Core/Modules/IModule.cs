@@ -49,6 +49,12 @@ public interface IModuleContext
     /// <summary>An empty folder for this job, deleted afterwards.</summary>
     string WorkFolder { get; }
 
+    /// <summary>
+    /// A secret saved on the Mac, such as a Hugging Face token, or null. Only for where it is needed: never show it, log
+    /// it or put it on a command line.
+    /// </summary>
+    string? Secret(string name);
+
     /// <summary>Shows a line in the job's live output.</summary>
     void Say(string line);
 

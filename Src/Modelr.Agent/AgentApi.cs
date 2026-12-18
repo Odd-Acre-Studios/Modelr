@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Modelr.Agent.Jobs;
 using Modelr.Agent.Modules;
+using Modelr.Agent.Storage;
 using Modelr.Core.Api;
 using Modelr.Core.Jobs;
 using Modelr.Core.Modules;
@@ -67,6 +68,24 @@ internal static class AgentApi
         web.MapPost("/files", (string name, HttpContext http) => ReceiveAsync(agent, name, http));
         web.MapGet("/files/{id}", (string id) => SendFile(agent, id));
 
+        // Which secrets are saved, by name. Their values never leave the Mac.
+        web.MapGet("/secrets", () => agent.Secrets.Names());
+        web.MapPut("/secrets/{name}", (string name, SecretValue secret) =>
+        {
+            if (!SecretStore.IsName(name))
+                return NotFound("secret");
+            if (SecretStore.Problem(secret.Value) is { } problem)
+                return Problem(HttpStatusCode.BadRequest, problem);
+            agent.Secrets.Save(name, secret.Value!);
+            agent.Log.SecretSaved(name);
+            return Results.Ok(agent.Secrets.Names());
+        });
+        web.MapDelete("/secrets/{name}", (string name) =>
+        {
+            if (SecretStore.IsName(name))
+                agent.Secrets.Remove(name);
+            return Results.Ok(agent.Secrets.Names());
+        });
         web.MapGet("/settings", () => agent.Settings.Current);
         web.MapPut("/settings", (AgentSettings settings) => agent.Settings.Save(settings));
     }

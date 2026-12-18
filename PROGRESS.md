@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** 0.4.0 adds Sound. Next: 3D model, Game-ready, Video. The design session comes once they are in, so there is real
+**Now:** 0.5.0 has all five modules. Next: "use as input" and "send to Unity", then the design session, once there is real
 content to design around (Matt, 2026-12-17: it looks like a mainframe; it should feel like an app for a creative process).
 
 | Phase | | Status |
@@ -8,7 +8,7 @@ content to design around (Matt, 2026-12-17: it looks like a mainframe; it should
 | 1 | Agent and queue, with a fake module | Done, 2026-12-17 |
 | 2 | Install and update on the Mac, real heat and health | Done, 2026-12-17 (0.1.0 on the real Mac) |
 | 3 | The app and its connection | Done, 2026-12-17 (0.2.0, 0.3.0). Design still to do |
-| 4 | Image, Sound, 3D model, Game-ready, Video | Image and Sound built, not yet tried on the real Mac |
+| 4 | Image, Sound, 3D model, Game-ready, Video | All built, 2026-12-17. None tried on the real Mac yet. Next: use as input, send to Unity |
 | 5 | Overnight runs | |
 
 ## Releasing
@@ -31,6 +31,11 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - Source code at an exact commit, Python packages from a lock file with hashes, model files by revision with checksums.
 - Sound's packages are locked as they were on the day of its pinned commit (2026-11-25), so they match what the old script ran.
   Its model is Stability AI's, under their community license.
+- 3D model builds pixal3d.cpp from source. Its models are MIT, apart from the image encoder (Meta's DINOv3 license).
+- Game-ready runs the old script's own Blender script, lifted out unchanged apart from spelling. Tried here with Blender 5.2 on
+  an existing model: 87 MB to 3.7 MB in 48 s. It asks for Blender 5.3 or newer, as the script did.
+- Video's model (75 GB) needs a Hugging Face account that has agreed to Lightricks' license. Its checksums are only shown to
+  such an account, so they are read at setup from the pinned version. A stopped download carries on where it was.
 
 ## Left for later
 
@@ -39,7 +44,8 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - Downloads, Homebrew, `uv` and pinned source code as ready-made requirements, and the Hugging Face token: with the first
   module that needs them.
 
-- Secrets in Windows Credential Manager: nothing secret is kept on the PC yet. With the Hugging Face token.
+- Secrets in Windows Credential Manager: still nothing secret is kept on the PC. The Hugging Face token goes straight to the
+  Mac, typed into the app once.
 
 ## Decisions
 

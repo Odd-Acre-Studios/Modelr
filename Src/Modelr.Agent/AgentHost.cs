@@ -37,7 +37,8 @@ public sealed class AgentHost : IAsyncDisposable
         var programs = new ProgramRunner(Log);
         Modules = ModuleCatalog.Load([AppContext.BaseDirectory, .. options.ModuleFolders], Log);
         Checks = new ModuleChecks(Folders, programs);
-        Engine = new JobEngine(Store, Modules, Folders, Settings, programs, machine, LanguageModels, Events, Log, redactor, options);
+        Secrets = new SecretStore(Path.Combine(options.DataFolder, "secrets"));
+        Engine = new JobEngine(Store, Modules, Folders, Settings, programs, machine, LanguageModels, Events, Log, redactor, options, Secrets);
         Health = new HealthMonitor(machine, Folders, Engine, Events, Log, options);
         var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("modelr-agent"); // GitHub wants a name, and gets nothing else
@@ -68,6 +69,8 @@ public sealed class AgentHost : IAsyncDisposable
     public ModuleChecks Checks { get; }
 
     public JobEngine Engine { get; }
+
+    public SecretStore Secrets { get; }
 
     public HealthMonitor Health { get; }
 

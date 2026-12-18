@@ -56,6 +56,9 @@ public sealed record NewJob(string Module)
     public int Times { get; init; } = 1;
 }
 
+/// <summary>A secret to save on the Mac. Sent once; nothing ever sends it back.</summary>
+public sealed record SecretValue(string? Value);
+
 /// <param name="To">The new place in the queue, counted from 0.</param>
 public sealed record MoveJob(int To);
 

@@ -87,6 +87,17 @@
                         </Border>
                         <Border Classes="card">
                             <StackPanel Spacing="10">
+                                <TextBlock Classes="heading" Text="Hugging Face" />
+                                <TextBlock x:Name="TokenText" Classes="quiet" Text="{Binding TokenText}" />
+                                <TextBox x:Name="TokenBox" Text="{Binding Token}" PasswordChar="*" PlaceholderText="hf_..." IsEnabled="{Binding IsConnected}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="SaveTokenButton" Content="Save on the Mac" Command="{Binding SaveTokenCommand}" />
+                                    <Button x:Name="RemoveTokenButton" Content="Remove" Command="{Binding RemoveTokenCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
                                 <TextBlock Classes="heading" Text="This app" />
                                 <TextBlock Text="{Binding Title}" />
                                 <TextBlock x:Name="AppUpdateText" Classes="quiet" Text="{Binding AppUpdate.Text}" />

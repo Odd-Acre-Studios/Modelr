@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A short clip from a prompt, and optionally a starting picture, with LTX-2.5 through ltx-2-mlx. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\..\Modelr.Kit\Modelr.Kit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Modelr.Agent.Tests" />
+  </ItemGroup>
+</Project>

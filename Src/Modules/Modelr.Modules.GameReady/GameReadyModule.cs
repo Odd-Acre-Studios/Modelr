@@ -1,0 +1,106 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Modelr.Core.Modules;
+using Modelr.Kit;
+
+namespace Modelr.Modules.GameReady;
+
+/// <summary>
+/// A light copy of a 3D model for a game: fewer triangles, a new texture layout with the original's look baked onto it,
+/// facing forward with its feet at the origin. Blender does it, with the old script's own Blender script.
+/// </summary>
+public sealed class GameReadyModule : IModule
+{
+    private const string Ours = "[game-ready]";
+    private const int LinesKeptForAProblem = 15;
+
+    public ModuleDescription Description { get; } = new("game-ready", "Make 3D model game-ready",
+    [
+        new("model", "3D model", InputType.File) { Required = true, Accepts = ["glb"] },
+        new("name", "File name", InputType.Name) { Required = true },
+        new("triangles", "Triangles", InputType.Integer) { Default = "30000", Min = 500, Max = 500_000 },
+        new("height", "Height in meters (0 leaves the size alone)", InputType.Number) { Default = "0", Min = 0, Max = 1000 },
+    ])
+    { Makes = ["glb"] };
+
+    public IReadOnlyList<IRequirement> Requirements { get; } = [Blender.Instance];
+
+    public async Task RunAsync(IModuleRun run, CancellationToken cancellationToken)
+    {
+        long triangles = run.Values.Integer("triangles");
+        string output = run.NewOutput(run.Values.Text("name"), "glb");
+        var lastLines = new Queue<string>();
+        int exit = await run.RunProgramAsync(new ProgramStart(Blender.Instance.Program,
+        [
+            "-b", "--factory-startup", "--python-exit-code", "1", "--python", Path.Combine(run.ModuleFolder, "Modelr.Modules.GameReady.py"), "--",
+            run.Values.FilePath("model")!, output, $"{triangles}", triangles < 10_000 ? "1024" : "2048",
+            run.Values.Number("height").ToString(CultureInfo.InvariantCulture),
+        ])
+        {
+            Environment = new Dictionary<string, string?> { ["PYTHONPATH"] = null, ["PYTHONHOME"] = null },
+        }, cancellationToken, line =>
+        {
+            // Blender says a great deal. Show the script's own lines, and keep the rest in case it fails.
+            if (line.StartsWith(Ours, StringComparison.Ordinal))
+                run.Say(line[Ours.Length..].Trim());
+            lastLines.Enqueue(line);
+            if (lastLines.Count > LinesKeptForAProblem)
+                lastLines.Dequeue();
+        }).ConfigureAwait(false);
+        if (exit != 0 || !File.Exists(output))
+        {
+            foreach (string line in lastLines)
+                run.Say(line);
+            throw new ModuleFailedException(exit != 0 ? $"Blender couldn't do it (it ended with {exit}). The lines above say why." : "It finished, but made no model.");
+        }
+        run.Keep(output);
+    }
+}
+
+/// <summary>Blender 5.3 or newer, which the script was tried with. Installed with Homebrew, into Applications.</summary>
+internal sealed partial class Blender : IRequirement
+{
+    public static readonly Blender Instance = new();
+
+    private static readonly Version Oldest = new(5, 3);
+
+    public string Program => Path.Combine("/Applications", "Blender.app", "Contents", "MacOS", "Blender");
+
+    public string Id => "blender";
+
+    public string Plan => "Install Blender 5.3 or newer with Homebrew, into Applications, if it isn't there already (about 2 GB)";
+
+    public long DownloadBytes => 2_000_000_000;
+
+    public async Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) =>
+        File.Exists(Program) && await VersionAsync(context, cancellationToken).ConfigureAwait(false) >= Oldest;
+
+    public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
+    {
+        if (File.Exists(Program))
+            throw new ModuleFailedException($"Blender {await VersionAsync(context, cancellationToken).ConfigureAwait(false)} is already here, and this needs "
+                + $"{Oldest} or newer. Update it the way it was installed.");
+        string brew = new[] { "/opt/homebrew/bin/brew", "/usr/local/bin/brew" }.FirstOrDefault(File.Exists)
+            ?? throw new ModuleFailedException("Blender comes from Homebrew, which isn't on this Mac. Install it from brew.sh, then try again.");
+        int exit = await context.RunProgramAsync(new ProgramStart(brew, ["install", "--cask", "blender"])
+        {
+            Environment = new Dictionary<string, string?> { ["HOMEBREW_NO_AUTO_UPDATE"] = "1", ["HOMEBREW_NO_ANALYTICS"] = "1" },
+        }, cancellationToken).ConfigureAwait(false);
+        if (exit != 0)
+            throw new ModuleFailedException($"Homebrew couldn't install Blender (it ended with {exit}).");
+    }
+
+    private async Task<Version?> VersionAsync(IModuleContext context, CancellationToken cancellationToken)
+    {
+        Version? found = null;
+        await context.RunProgramAsync(new ProgramStart(Program, ["--version"]), cancellationToken, line => found ??= Parse(line)).ConfigureAwait(false);
+        return found;
+    }
+
+    /// <summary>From "Blender 5.3.1" or "Blender 5.3".</summary>
+    internal static Version? Parse(string line) =>
+        Named().Match(line) is { Success: true } match && Version.TryParse(match.Groups[1].Value, out Version? version) ? version : null;
+
+    [GeneratedRegex(@"^Blender (\d+\.\d+(?:\.\d+)?)")]
+    private static partial Regex Named();
+}

@@ -50,6 +50,30 @@ public sealed class SafetyTests
     }
 
     [Fact]
+    public async Task ASecretCanBeSavedAndRemovedButNeverReadBack()
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        const string Token = "hf_notarealtoken";
+        using HttpResponseMessage saved = await agent.Http.PutAsJsonAsync("/secrets/huggingface", new SecretValue(Token), ApiJson.Options, TestContext.Current.CancellationToken);
+        saved.EnsureSuccessStatusCode();
+
+        (await agent.GetAsync<List<string>>("/secrets")).Should().Equal("huggingface");
+        agent.Host.Secrets.Read("huggingface").Should().Be(Token);
+        string everything = (await saved.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)) + await agent.Http.GetStringAsync("/secrets", TestContext.Current.CancellationToken)
+            + await agent.Http.GetStringAsync("/status", TestContext.Current.CancellationToken) + agent.Sink.Text;
+        everything.Should().NotContain(Token);
+        if (!OperatingSystem.IsWindows())
+            File.GetUnixFileMode(Path.Combine(agent.Folder, "secrets", "huggingface")).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        (await agent.Http.PutAsJsonAsync("/secrets/huggingface", new SecretValue("two words"), ApiJson.Options, TestContext.Current.CancellationToken))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await agent.Http.PutAsJsonAsync("/secrets/..%2Fescape", new SecretValue(Token), ApiJson.Options, TestContext.Current.CancellationToken))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await agent.Http.DeleteAsync("/secrets/huggingface", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        (await agent.GetAsync<List<string>>("/secrets")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task BadValuesAreRefusedWithAReasonForEach()
     {
         await using TestAgent agent = await TestAgent.StartAsync();

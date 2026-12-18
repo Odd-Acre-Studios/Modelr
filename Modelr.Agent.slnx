@@ -9,6 +9,9 @@
   <Folder Name="/Src/Modules/">
     <Project Path="Src/Modules/Modelr.Modules.Image/Modelr.Modules.Image.csproj" />
     <Project Path="Src/Modules/Modelr.Modules.Sound/Modelr.Modules.Sound.csproj" />
+    <Project Path="Src/Modules/Modelr.Modules.Model/Modelr.Modules.Model.csproj" />
+    <Project Path="Src/Modules/Modelr.Modules.GameReady/Modelr.Modules.GameReady.csproj" />
+    <Project Path="Src/Modules/Modelr.Modules.Video/Modelr.Modules.Video.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/Modelr.Core.Tests/Modelr.Core.Tests.csproj" />

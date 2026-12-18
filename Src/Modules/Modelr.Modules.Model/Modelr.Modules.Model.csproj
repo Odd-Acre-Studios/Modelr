@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A textured 3D model from a picture, with pixal3d.cpp on the Mac's graphics. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\..\Modelr.Kit\Modelr.Kit.csproj" />
+  </ItemGroup>
+</Project>

@@ -12,7 +12,7 @@ namespace Modelr.Agent.Jobs;
 /// <summary>Runs the queue, one job at a time: every module shares one GPU and one pool of memory.</summary>
 public sealed class JobEngine(
     JobStore store, ModuleCatalog modules, AgentFolders folders, SettingsFile settings, ProgramRunner programs, IMachine machine,
-    ILanguageModels languageModels, EventHub events, DiagLog log, LogRedactor redactor, AgentOptions options) : IAsyncDisposable
+    ILanguageModels languageModels, EventHub events, DiagLog log, LogRedactor redactor, AgentOptions options, SecretStore secrets) : IAsyncDisposable
 {
     private const string PausedFact = "paused";
     private const int LongestLine = 2000;
@@ -294,7 +294,7 @@ public sealed class JobEngine(
         try
         {
             var context = new ModuleContext(entry.Folder, folders.Tools, work, programs,
-                line => Say(running, line), percent => Progress(running, percent));
+                line => Say(running, line), percent => Progress(running, percent), secrets.Read);
             IReadOnlyList<IRequirement> missing = await context.MissingAsync(module, cancellationToken).ConfigureAwait(false);
             if (job.Kind == JobKind.Setup)
             {

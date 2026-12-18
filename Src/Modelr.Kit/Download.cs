@@ -1,28 +1,46 @@
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Modelr.Core.Modules;
 
 namespace Modelr.Kit;
 
-/// <summary>Downloads a file and checks it against its known checksum. A file that doesn't match is never kept.</summary>
+/// <summary>
+/// Downloads a file and checks it before keeping it. A download that stops carries on from where it was, next time: some
+/// model files are 20 GB.
+/// </summary>
 public static class Download
 {
     private static readonly HttpClient Http = CreateClient();
 
-    public static async Task FileAsync(IModuleContext context, Uri from, string to, string sha256, CancellationToken cancellationToken)
+    /// <param name="check">Says whether the finished file is the right one; it is deleted if not.</param>
+    /// <param name="token">Sent to the site to show who is asking, if it needs that.</param>
+    public static async Task FileAsync(IModuleContext context, Uri from, string to, Func<string, Task<bool>> check, CancellationToken cancellationToken,
+        string? token = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         string partial = to + ".partial";
         try
         {
-            using HttpResponseMessage response = await Http.GetAsync(from, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, from);
+            long have = File.Exists(partial) ? new FileInfo(partial).Length : 0;
+            if (have > 0)
+                request.Headers.Range = new RangeHeaderValue(have, null);
+            if (token is not null)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                throw new AccessDeniedException(response.StatusCode);
             if (!response.IsSuccessStatusCode)
                 throw new ModuleFailedException($"The download from {from.Host} failed ({(int)response.StatusCode}). Try again later.");
-            long? size = response.Content.Headers.ContentLength;
+            // The site may not carry on where it stopped; then it starts again.
+            bool resuming = response.StatusCode == HttpStatusCode.PartialContent;
+            long done = resuming ? have : 0;
+            long? size = response.Content.Headers.ContentLength + done;
             await using (Stream source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-            await using (FileStream file = File.Create(partial))
+            await using (var file = new FileStream(partial, resuming ? FileMode.Append : FileMode.Create))
             {
                 byte[] buffer = new byte[1 << 20];
-                long done = 0;
                 int read;
                 while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                 {
@@ -32,22 +50,27 @@ public static class Download
                         context.Progress((int)(100 * done / size.Value));
                 }
             }
-            await using (FileStream file = File.OpenRead(partial))
+            if (!await check(partial).ConfigureAwait(false))
             {
-                string actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken).ConfigureAwait(false));
-                if (!actual.Equals(sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new ModuleFailedException($"The download from {from.Host} was damaged or has changed. Nothing was installed.");
+                File.Delete(partial);
+                throw new ModuleFailedException($"The download from {from.Host} was damaged or has changed. Nothing was kept.");
             }
             File.Move(partial, to, overwrite: true);
         }
         catch (HttpRequestException exception)
         {
-            throw new ModuleFailedException($"The download from {from.Host} failed: {exception.Message}");
+            throw new ModuleFailedException($"The download from {from.Host} stopped: {exception.Message}. Set it up again to carry on.");
         }
-        finally
-        {
-            File.Delete(partial);
-        }
+    }
+
+    public static Task FileAsync(IModuleContext context, Uri from, string to, string sha256, CancellationToken cancellationToken) =>
+        FileAsync(context, from, to, path => HasSha256Async(path, sha256, cancellationToken), cancellationToken);
+
+    public static async Task<bool> HasSha256Async(string path, string sha256, CancellationToken cancellationToken)
+    {
+        await using FileStream file = File.OpenRead(path);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken).ConfigureAwait(false))
+            .Equals(sha256, StringComparison.OrdinalIgnoreCase);
     }
 
     private static HttpClient CreateClient()
@@ -57,3 +80,6 @@ public static class Download
         return http;
     }
 }
+
+/// <summary>The site wants to know who is asking, or that account may not have this.</summary>
+public sealed class AccessDeniedException(HttpStatusCode status) : Exception($"Access denied ({(int)status}).");

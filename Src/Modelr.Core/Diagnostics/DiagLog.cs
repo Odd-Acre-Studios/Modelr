@@ -41,6 +41,8 @@ public sealed class DiagLog(IDiagSink sink, LogRedactor redactor)
     public void HeatChanged(int? from, int? to) =>
         Info("Health", $"heat level went from {from?.ToString() ?? "unknown"} to {to?.ToString() ?? "unknown"}");
 
+    public void SecretSaved(string name) => Info("Secrets", $"saved the {name} secret");
+
     public void UpdateStarted(string version) => Info("Update", "downloading v" + version);
 
     public void UpdateReady(string version) => Info("Update", $"v{version} is ready; restarting into it");

@@ -63,6 +63,21 @@ public sealed class AgentClient(int port) : IDisposable
         }
     }
 
+    /// <summary>The names of the secrets saved on the Mac. Never their values.</summary>
+    public Task<List<string>> SecretsAsync(CancellationToken cancellationToken) => GetAsync<List<string>>("/secrets", cancellationToken);
+
+    /// <summary>Saves a secret on the Mac. Returns why not, or null.</summary>
+    public async Task<string?> SaveSecretAsync(string name, string value, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync("/secrets/" + name, new SecretValue(value), ApiJson.Options, cancellationToken)
+            .ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? null
+            : (await response.Content.ReadFromJsonAsync<ApiProblem>(ApiJson.Options, cancellationToken).ConfigureAwait(false))?.Message ?? "It wasn't saved.";
+    }
+
+    public Task RemoveSecretAsync(string name, CancellationToken cancellationToken) => _http.DeleteAsync("/secrets/" + name, cancellationToken);
+
     /// <summary>Live updates, until the connection ends.</summary>
     public async IAsyncEnumerable<AgentEvent> EventsAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {

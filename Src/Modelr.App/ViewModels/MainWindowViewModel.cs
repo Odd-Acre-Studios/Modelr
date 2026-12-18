@@ -74,6 +74,18 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial string QueueText { get; private set; } = "";
 
+    /// <summary>Typed here, sent to the Mac, then cleared. Never kept on this PC or shown again.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveTokenCommand))]
+    public partial string Token { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string TokenText { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveTokenCommand))]
+    public partial bool HasToken { get; private set; }
+
     [ObservableProperty]
     public partial UpdateBanner? Banner { get; private set; }
 
@@ -99,6 +111,40 @@ public sealed partial class MainWindowViewModel : ObservableObject
         await FollowAsync();
     }
 
+    private bool CanSaveToken => IsConnected && Token.Trim().Length > 0;
+
+    [RelayCommand(CanExecute = nameof(CanSaveToken))]
+    private Task SaveToken() => AskAsync(async client =>
+    {
+        _host.Log.UserAction("save the Hugging Face token");
+        string value = Token.Trim();
+        Token = "";
+        string? problem = await client.SaveSecretAsync(HuggingFace, value, CancellationToken.None);
+        ShowSecrets(await client.SecretsAsync(CancellationToken.None));
+        if (problem is not null)
+            TokenText = problem;
+    });
+
+    private bool CanRemoveToken => IsConnected && HasToken;
+
+    [RelayCommand(CanExecute = nameof(CanRemoveToken))]
+    private Task RemoveToken() => AskAsync(async client =>
+    {
+        _host.Log.UserAction("remove the Hugging Face token");
+        await client.RemoveSecretAsync(HuggingFace, CancellationToken.None);
+        ShowSecrets(await client.SecretsAsync(CancellationToken.None));
+    });
+
+    private const string HuggingFace = "huggingface";
+
+    private void ShowSecrets(IReadOnlyList<string> names)
+    {
+        HasToken = names.Contains(HuggingFace);
+        TokenText = HasToken
+            ? "A token is saved on the Mac, readable only there. It is used only to download models."
+            : "Some models need a free Hugging Face account. Make a read token at huggingface.co, under Settings > Access Tokens.";
+    }
+
     [RelayCommand]
     private Task CheckApp()
     {
@@ -117,6 +163,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         Link = state;
         IsConnected = state.Status == LinkStatus.Connected;
+        SaveTokenCommand.NotifyCanExecuteChanged();
+        RemoveTokenCommand.NotifyCanExecuteChanged();
         Health.ShowConnected(IsConnected);
         if (IsConnected)
             _ = RefreshAsync();
@@ -127,6 +175,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StatusView status = await client.StatusAsync(CancellationToken.None);
         ShowAgent(status.Update);
         ShowQueue(status.Queue);
+        ShowSecrets(await client.SecretsAsync(CancellationToken.None));
         Health.Start(await client.HealthAsync(CancellationToken.None), status.HeatLimit);
         List<ModuleView> modules = await client.ModulesAsync(CancellationToken.None);
         _names = modules.ToDictionary(m => m.Id, m => m.Description?.Name ?? m.Id);

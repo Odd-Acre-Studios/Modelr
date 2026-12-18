@@ -74,8 +74,9 @@ files, its tests.
   settings. `gitleaks` checks before each commit and in CI.
 - **On the PC:** settings and logs in `%APPDATA%\Modelr\App` (`\Dev` for a dev copy), secrets in Windows Credential Manager.
   Nothing in `%LOCALAPPDATA%\Modelr`: Velopack owns and deletes it.
-- **On the Mac:** the agent may hold a Hugging Face token and use it for downloads. It never logs it, returns it or puts it
-  on a command line.
+- **On the Mac:** the agent keeps secrets, such as a Hugging Face token, in `data/secrets`, readable only by its user. The app
+  sends one once and can remove it; nothing reads one back. Modules get it through `IModuleContext.Secret`, only to
+  download, and never log it or put it on a command line.
 
 ## Releases
 

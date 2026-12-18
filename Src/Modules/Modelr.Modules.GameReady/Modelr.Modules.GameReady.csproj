@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A light copy of a 3D model for a game, made in Blender. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\..\Modelr.Kit\Modelr.Kit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Runs inside Blender. Named after the module, because every module's files share one folder. -->
+    <None Include="Modelr.Modules.GameReady.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="Modelr.Agent.Tests" />
+  </ItemGroup>
+</Project>

@@ -55,6 +55,9 @@ internal sealed class UiHarness : IAsyncDisposable
 
     public MemorySink Sink { get; }
 
+    /// <summary>Where a harness keeps its own files: nowhere it would leave anything behind.</summary>
+    private static string Scratch { get; } = Path.Combine(Path.GetTempPath(), "Modelr.Tests", "ui-" + Environment.ProcessId);
+
     public static ConnectionSettings Details { get; } = new()
     {
         Address = "192.0.2.10", User = "someone", Alias = "my-mac", SshProgram = @"C:\ssh\ssh.exe", SshConfig = @"C:\ssh\config",
@@ -67,7 +70,7 @@ internal sealed class UiHarness : IAsyncDisposable
         var sink = new MemorySink();
         var host = new AppHost(sink, store, _ => ssh, _ => agent is null ? Refused() : new DirectTunnel(agent.Port),
             updater ?? new FakeUpdater(), TimeProvider.System, action => Dispatcher.UIThread.Post(action), devCopy: true,
-            new ResultFiles(Path.Combine(Path.GetTempPath(), "Modelr.Tests", Guid.NewGuid().ToString("N"), "results.json")), new FakeShell());
+            new ResultFiles(Path.Combine(Scratch, "results.json")), new FakeShell());
         var window = new MainWindow(host) { DataContext = new MainWindowViewModel(host) };
         window.Show();
         host.Start();
@@ -153,6 +156,8 @@ internal sealed class UiHarness : IAsyncDisposable
     {
         Window.Close();
         await Task.Run(async () => await Host.DisposeAsync());
+        if (Directory.Exists(Scratch))
+            Directory.Delete(Scratch, recursive: true);
     }
 
     private static DirectTunnel Refused()
