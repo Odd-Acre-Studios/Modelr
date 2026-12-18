@@ -9,7 +9,7 @@ using Modelr.Core.Jobs;
 namespace Modelr.App.ViewModels;
 
 /// <summary>One result, and where it is on this PC once saved.</summary>
-public sealed partial class ResultViewModel(FileView file, string from, ResultsViewModel results) : ObservableObject
+public sealed partial class ResultViewModel(FileView file, string from, string module, ResultsViewModel results) : ObservableObject
 {
     private static readonly string[] Pictures = [".png", ".jpg", ".jpeg", ".webp"];
 
@@ -18,6 +18,12 @@ public sealed partial class ResultViewModel(FileView file, string from, ResultsV
     public string Name => File.Name;
 
     public string From { get; } = from;
+
+    /// <summary>The module that made it, for its color.</summary>
+    public string Module { get; } = module;
+
+    /// <summary>What kind of file, to show on it: PNG, WAV, GLB.</summary>
+    public string Kind => Path.GetExtension(File.Name).TrimStart('.').ToUpperInvariant();
 
     public string When => File.CreatedUtc.ToLocalTime().ToString("d MMM HH:mm", System.Globalization.CultureInfo.CurrentCulture);
 
@@ -70,11 +76,29 @@ public sealed partial class UseInViewModel(ModuleItemViewModel module, Action us
 }
 
 /// <summary>Everything the Mac has made, newest first, saved to the results folder on this PC as it comes.</summary>
-public sealed partial class ResultsViewModel(AppHost host) : ObservableObject
+public sealed partial class ResultsViewModel : ObservableObject
 {
+    private readonly AppHost host;
+
+    public ResultsViewModel(AppHost host)
+    {
+        this.host = host;
+        Results.CollectionChanged += (_, _) => ShowRecent();
+    }
+
     private bool _saving;
 
     public ObservableCollection<ResultViewModel> Results { get; } = [];
+
+    /// <summary>The newest few, to show beside Make.</summary>
+    public ObservableCollection<ResultViewModel> Recent { get; } = [];
+
+    private void ShowRecent()
+    {
+        Recent.Clear();
+        foreach (ResultViewModel result in Results.Take(6))
+            Recent.Add(result);
+    }
 
     public string Folder => host.Settings.ResultsFolder;
 
@@ -101,7 +125,7 @@ public sealed partial class ResultsViewModel(AppHost host) : ObservableObject
         IEnumerable<ResultViewModel> all = jobs.Finished.Where(j => j.Job.State == JobState.Succeeded)
             .SelectMany(job => job.Results.Select(file => (file, job)))
             .OrderByDescending(r => r.file.CreatedUtc)
-            .Select(r => known.GetValueOrDefault(r.file.Id) ?? Create(r.file, JobText.Title(r.job.Job, moduleName(r.job.Job.Module))));
+            .Select(r => known.GetValueOrDefault(r.file.Id) ?? Create(r.file, JobText.Title(r.job.Job, moduleName(r.job.Job.Module)), r.job.Job.Module));
         List<ResultViewModel> now = [.. all];
         Results.Clear();
         foreach (ResultViewModel result in now)
@@ -140,9 +164,9 @@ public sealed partial class ResultsViewModel(AppHost host) : ObservableObject
             host.Shell.ShowInFolder(path);
     }
 
-    private ResultViewModel Create(FileView file, string from)
+    private ResultViewModel Create(FileView file, string from, string module)
     {
-        var result = new ResultViewModel(file, from, this);
+        var result = new ResultViewModel(file, from, module, this);
         if (host.Results.PathOf(file.Id) is { } path)
             result.Saved(path);
         return result;

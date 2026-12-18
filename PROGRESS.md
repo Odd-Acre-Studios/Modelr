@@ -1,14 +1,13 @@
 # Progress
 
-**Now:** 0.7.0: the tools the old script installed are found and used, a download speed limit, settings like Klakr's, and an
-older agent can't crash the app. Next: the design session (Matt, 2026-12-17: it looks like a mainframe; it should feel like an
-app for a creative process). "Send to Unity" is skipped for now.
+**Now:** 0.8.0: the new look, Darkroom, agreed in the design session. Next: try the modules for real on the Mac. "Send to
+Unity" is skipped for now.
 
 | Phase | | Status |
 |---|---|---|
 | 1 | Agent and queue, with a fake module | Done, 2026-12-17 |
 | 2 | Install and update on the Mac, real heat and health | Done, 2026-12-17 (0.1.0 on the real Mac) |
-| 3 | The app and its connection | Done, 2026-12-17 (0.2.0, 0.3.0). Design still to do |
+| 3 | The app and its connection | Done, 2026-12-17 (0.2.0, 0.3.0). New look in 0.8.0 |
 | 4 | Image, Sound, 3D model, Game-ready, Video | All built, 2026-12-17, with use as input, using what the old script installed. None tried on the real Mac yet |
 | 5 | Overnight runs | |
 
@@ -57,6 +56,19 @@ Programs it starts (Homebrew, git, uv, Python packages, the tools' own model dow
 that slows them to it; it only passes encrypted web connections, and listens on the Mac itself only. Tried with real curl and
 git through it: 1.99 MB/s against a limit of 2.
 
+## The look: Darkroom
+
+Agreed with Matt on 2026-12-17, from the mock-ups on the design canvas, with blue in place of their amber.
+
+- A dark studio where the work is the brightest thing on screen. One blue (#2563EB) for actions and where you are.
+- Each module has a small color of its own (`ModuleTint`), on its results, jobs and in the rail. A module it doesn't know is
+  gray, so a new one needs nothing there.
+- A side rail instead of tabs: the pages, the tools, and the Mac in short (connection, heat, graphics, memory). Beside Make:
+  what is being made, what is next, and the newest results.
+- Inter for text (the Avalonia.Fonts.Inter package) and Space Grotesk for titles (in Assets/Fonts, with its license). Both are
+  under the SIL Open Font License.
+- `EveryPageShowsWithSomethingOnIt` saves a picture of each page when MODELR_SCREENSHOTS names a folder.
+
 ## Left for later
 
 - Temperatures, fan speed and power on the gauges: macOS only gives these to an administrator through its own tool. Look for
@@ -80,3 +92,4 @@ git through it: 1.99 MB/s against a limit of 2.
 - **2026-12-17:** an agent that doesn't know a request gets a message in the app, never a crash (Matt). Anything unexpected in
   a screen is logged and shown, and the app carries on.
 - **2026-12-17:** a download speed limit for everything, set in the app (Matt: the Mac is first behind the firewall).
+- **2026-12-17:** the window always comes back where it was, at the size it was: not a setting (Matt).

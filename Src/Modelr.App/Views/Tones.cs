@@ -34,3 +34,33 @@ public static class BannerTone
     public static readonly FuncValueConverter<UpdateBanner?, bool> Ready = new(b => b?.Tone == UpdateBannerTone.Ready);
     public static readonly FuncValueConverter<UpdateBanner?, bool> Warn = new(b => b?.Tone == UpdateBannerTone.Warn);
 }
+
+/// <summary>
+/// Each module's own color, so its results and jobs can be told apart at a glance. One it doesn't know is gray: a new
+/// module needs nothing here to work.
+/// </summary>
+public sealed class ModuleTint : IValueConverter
+{
+    public static readonly ModuleTint Instance = new();
+
+    public static readonly FuncValueConverter<bool, IBrush?> Attention = new(on => on ? Notice : Quiet);
+
+    private static readonly IBrush Notice = new SolidColorBrush(Color.Parse("#8DB2FF"));
+    private static readonly IBrush Quiet = new SolidColorBrush(Color.Parse("#A3A19C"));
+
+    private static readonly Dictionary<string, IBrush> Tints = new()
+    {
+        ["image"] = new SolidColorBrush(Color.Parse("#FF8A6B")),
+        ["sound"] = new SolidColorBrush(Color.Parse("#4FD1C5")),
+        ["model"] = new SolidColorBrush(Color.Parse("#A78BFA")),
+        ["game-ready"] = new SolidColorBrush(Color.Parse("#B7E36B")),
+        ["video"] = new SolidColorBrush(Color.Parse("#F2B84B")),
+    };
+
+    private static readonly IBrush Other = new SolidColorBrush(Color.Parse("#8E8C88"));
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string id && Tints.TryGetValue(id, out IBrush? tint) ? tint : Other;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}

@@ -2,19 +2,66 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Modelr.App.App"
              RequestedThemeVariant="Dark">
+    <!--
+        Darkroom: a dark studio where the work is the brightest thing on screen. One blue for actions and where you are; each
+        module keeps a small color of its own (ModuleTint). Agreed with Matt, 2026-12-17.
+    -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <Color x:Key="SystemAccentColor">#2563EB</Color>
+                    <Color x:Key="SystemAccentColorLight1">#3B76F0</Color>
+                    <Color x:Key="SystemAccentColorLight2">#6E9CF5</Color>
+                    <Color x:Key="SystemAccentColorLight3">#A3C1FA</Color>
+                    <Color x:Key="SystemAccentColorDark1">#1D4FC4</Color>
+                    <Color x:Key="SystemAccentColorDark2">#173FA0</Color>
+                    <Color x:Key="SystemAccentColorDark3">#11307B</Color>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <SolidColorBrush x:Key="Ground" Color="#111214" />
+            <SolidColorBrush x:Key="Rail" Color="#16171A" />
+            <SolidColorBrush x:Key="Panel" Color="#1A1B1F" />
+            <SolidColorBrush x:Key="Raised" Color="#24262B" />
+            <SolidColorBrush x:Key="Line" Color="#2A2C31" />
+            <SolidColorBrush x:Key="Ink" Color="#ECEAE6" />
+            <SolidColorBrush x:Key="Muted" Color="#A3A19C" />
+            <SolidColorBrush x:Key="Accent" Color="#2563EB" />
+            <SolidColorBrush x:Key="AccentText" Color="#8DB2FF" />
+            <FontFamily x:Key="Display">avares://Modelr/Assets/Fonts#Space Grotesk</FontFamily>
+            <SolidColorBrush x:Key="TextControlBackground" Color="#111214" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#15161A" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#111214" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#33353B" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#45474E" />
+        </ResourceDictionary>
+    </Application.Resources>
     <Application.Styles>
         <FluentTheme />
-        <Style Selector="Border.card">
-            <Setter Property="Background" Value="#252525" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="16" />
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{StaticResource Ground}" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        </Style>
+
+        <!-- Type -->
+        <Style Selector="TextBlock.title">
+            <Setter Property="FontFamily" Value="{StaticResource Display}" />
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="LetterSpacing" Value="-0.4" />
         </Style>
         <Style Selector="TextBlock.heading">
-            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="0.8" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        </Style>
         <Style Selector="TextBlock.quiet">
-            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="TextBlock.problem">
@@ -22,17 +69,70 @@
             <Setter Property="FontSize" Value="12" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-        <Style Selector="TextBlock.mono">
+        <Style Selector="TextBlock.mono, SelectableTextBlock.mono">
             <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
         </Style>
+
+        <!-- Surfaces -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{StaticResource Panel}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+        <Style Selector="Border.well">
+            <Setter Property="Background" Value="{StaticResource Rail}" />
+            <Setter Property="BorderBrush" Value="#24262B" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+        </Style>
+        <Style Selector="Border.swatch">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
         <Style Selector="Border.info">
-            <Setter Property="Background" Value="#1F4E79" />
+            <Setter Property="Background" Value="#16284A" />
         </Style>
         <Style Selector="Border.ready">
-            <Setter Property="Background" Value="#2E6B30" />
+            <Setter Property="Background" Value="#183A26" />
         </Style>
         <Style Selector="Border.warn">
-            <Setter Property="Background" Value="#7A5A12" />
+            <Setter Property="Background" Value="#3A2A12" />
+        </Style>
+
+        <!-- Controls -->
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="#3A3C42" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="22,0" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.plain">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
+        <Style Selector="TextBox, ComboBox">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="MinHeight" Value="36" />
+        </Style>
+        <Style Selector="ProgressBar">
+            <Setter Property="CornerRadius" Value="99" />
+            <Setter Property="Background" Value="{StaticResource Line}" />
+        </Style>
+        <Style Selector="Expander">
+            <Setter Property="CornerRadius" Value="12" />
         </Style>
     </Application.Styles>
 </Application>

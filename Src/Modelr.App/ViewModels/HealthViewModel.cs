@@ -47,6 +47,9 @@ public sealed partial class HealthViewModel : ObservableObject
 
     public IReadOnlyList<GaugeViewModel> Gauges { get; }
 
+    /// <summary>The few that say most, for the rail.</summary>
+    public IReadOnlyList<GaugeViewModel> Brief => [.. Gauges.Where(g => g.Name is "Heat" or "Graphics" or "Memory")];
+
     /// <summary>Whether the gauges are live. Old readings must never pass for new ones.</summary>
     [ObservableProperty]
     public partial bool IsLive { get; private set; }

@@ -14,6 +14,13 @@ public sealed partial class MainWindow : Window
     // For the designer.
     public MainWindow() => InitializeComponent();
 
+    /// <summary>A tool picked in the rail opens it on Make.</summary>
+    private void ToolTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (DataContext is ViewModels.MainWindowViewModel model)
+            model.SelectedTab = ViewModels.MainWindowViewModel.MakeTab;
+    }
+
     public MainWindow(AppHost host) : this()
     {
         _host = host;

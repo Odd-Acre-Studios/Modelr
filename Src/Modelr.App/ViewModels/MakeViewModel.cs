@@ -23,6 +23,16 @@ public sealed class ModuleItemViewModel(ModuleView module)
         ModuleState.NeedsSetup => "Needs setting up",
         _ => "Unavailable",
     };
+
+    /// <summary>Beside it in the rail: nothing when it is ready, so only what needs you stands out.</summary>
+    public string Badge => Module.State switch
+    {
+        ModuleState.Ready => "",
+        ModuleState.NeedsSetup => "Set up",
+        _ => "Problem",
+    };
+
+    public bool NeedsAttention => Module.State != ModuleState.Ready;
 }
 
 /// <summary>One input of a module's form, built from its description. The module decides what it asks for.</summary>

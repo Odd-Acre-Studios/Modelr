@@ -4,27 +4,32 @@
              xmlns:vm="using:Modelr.App.ViewModels"
              x:Class="Modelr.App.Views.HealthView"
              x:DataType="vm:HealthViewModel">
-    <Panel>
+    <DockPanel Margin="48,40,48,0">
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,24">
+            <TextBlock Classes="title" Text="The Mac" />
+            <TextBlock Classes="quiet" Text="How hard it is working, over the last ten minutes. Jobs wait if it gets too warm." />
+        </StackPanel>
+        <Panel>
         <TextBlock x:Name="NoReadings" Classes="quiet" Text="The gauges show here once the Mac is connected."
-                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !IsLive}" />
+                   HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding !IsLive}" />
         <ScrollViewer IsVisible="{Binding IsLive}">
-            <ItemsControl x:Name="GaugeList" ItemsSource="{Binding Gauges}" Margin="16">
+            <ItemsControl x:Name="GaugeList" ItemsSource="{Binding Gauges}" Margin="0,0,0,40" VerticalAlignment="Top">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid Columns="2" />
+                        <UniformGrid Columns="3" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:GaugeViewModel">
-                        <Border Classes="card" Margin="6">
-                            <StackPanel Spacing="8">
+                        <Border Classes="card" Margin="0,0,16,16">
+                            <StackPanel Spacing="10">
                                 <DockPanel>
-                                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center"
+                                    <Ellipse DockPanel.Dock="Right" Width="8" Height="8" VerticalAlignment="Center"
                                              Fill="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}" />
-                                    <TextBlock Classes="heading" Text="{Binding Name}" />
+                                    <TextBlock Text="{Binding Name}" Classes="quiet" FontSize="13" />
                                 </DockPanel>
-                                <TextBlock Text="{Binding Text}" FontSize="15" />
-                                <ProgressBar Height="8" MinWidth="0" Maximum="100" Value="{Binding Percent}" IsVisible="{Binding HasBar}"
+                                <TextBlock Text="{Binding Text}" FontFamily="{StaticResource Display}" FontSize="22" FontWeight="Medium" TextWrapping="Wrap" />
+                                <ProgressBar Height="4" MinHeight="4" MinWidth="0" Maximum="100" Value="{Binding Percent}" IsVisible="{Binding HasBar}"
                                              Foreground="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}" />
                                 <v:Sparkline Height="56" Values="{Binding History}" IsVisible="{Binding HasBar}"
                                              Stroke="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}"
@@ -35,5 +40,6 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
-    </Panel>
+        </Panel>
+    </DockPanel>
 </UserControl>

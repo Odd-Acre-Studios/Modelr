@@ -1,26 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:api="using:Modelr.Core.Api"
+             xmlns:v="using:Modelr.App.Views"
              xmlns:vm="using:Modelr.App.ViewModels"
              x:Class="Modelr.App.Views.MakeView"
              x:DataType="vm:MakeViewModel">
-    <Grid ColumnDefinitions="240,*">
-        <ListBox x:Name="ModuleList" ItemsSource="{Binding Modules}" SelectedItem="{Binding Selected}" Margin="16,16,0,16">
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:ModuleItemViewModel">
-                    <StackPanel Margin="4,6">
-                        <TextBlock Text="{Binding Name}" FontSize="15" />
-                        <TextBlock Text="{Binding State}" Classes="quiet" FontSize="12" />
+    <Panel>
+        <ScrollViewer>
+            <StackPanel Margin="48,40" Spacing="22" MaxWidth="820" HorizontalAlignment="Left">
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border Classes="swatch" Width="12" Height="12" Background="{Binding Selected.Module.Id, Converter={x:Static v:ModuleTint.Instance}, FallbackValue=Transparent}" />
+                        <TextBlock Text="MAKE" Classes="label" VerticalAlignment="Center" />
                     </StackPanel>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+                    <TextBlock Classes="title" Text="{Binding Title}" TextWrapping="Wrap" />
+                </StackPanel>
 
-        <ScrollViewer Grid.Column="1">
-            <StackPanel Margin="22" Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
-                <TextBlock Classes="heading" Text="{Binding Title}" FontSize="22" />
-
-                <Border Classes="card" IsVisible="{Binding !IsReady}">
+                <Border Classes="card" Padding="22" IsVisible="{Binding !IsReady}">
                     <StackPanel Spacing="12">
                         <TextBlock x:Name="SetupPlan" Text="{Binding SetupPlan}" TextWrapping="Wrap" />
                         <Button x:Name="SetUpButton" Content="Set it up" Command="{Binding SetUpCommand}" Classes="accent" IsVisible="{Binding NeedsSetup}"
@@ -28,7 +24,9 @@
                     </StackPanel>
                 </Border>
 
-                <ItemsControl x:Name="Form" ItemsSource="{Binding Inputs}" IsVisible="{Binding IsReady}">
+                <Border Classes="card" Padding="22" IsVisible="{Binding IsReady}">
+                <StackPanel Spacing="18">
+                <ItemsControl x:Name="Form" ItemsSource="{Binding Inputs}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="14" />
@@ -37,7 +35,7 @@
                     <ItemsControl.DataTemplates>
                         <DataTemplate x:DataType="vm:TextInputViewModel">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="{Binding Label}" />
+                                <TextBlock Text="{Binding Label}" Classes="quiet" FontSize="13" />
                                 <TextBox AutomationProperties.AutomationId="{Binding Input.Id}" Text="{Binding Value}" AcceptsReturn="{Binding IsPrompt}" TextWrapping="Wrap"
                                          MinHeight="{Binding IsPrompt, Converter={x:Static vm:Sizes.PromptHeight}}" PlaceholderText="{Binding Hint}" />
                                 <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -45,14 +43,14 @@
                         </DataTemplate>
                         <DataTemplate x:DataType="vm:ChoiceInputViewModel">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="{Binding Label}" />
+                                <TextBlock Text="{Binding Label}" Classes="quiet" FontSize="13" />
                                 <ComboBox AutomationProperties.AutomationId="{Binding Input.Id}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Value}" MinWidth="200" />
                                 <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             </StackPanel>
                         </DataTemplate>
                         <DataTemplate x:DataType="vm:FileInputViewModel">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="{Binding Label}" />
+                                <TextBlock Text="{Binding Label}" Classes="quiet" FontSize="13" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <ComboBox AutomationProperties.AutomationId="{Binding Input.Id}" ItemsSource="{Binding Files}" SelectedItem="{Binding Chosen}" MinWidth="300"
                                               PlaceholderText="A result already on the Mac">
@@ -70,7 +68,7 @@
                         </DataTemplate>
                         <DataTemplate x:DataType="vm:InputViewModel">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="{Binding Label}" />
+                                <TextBlock Text="{Binding Label}" Classes="quiet" FontSize="13" />
                                 <TextBox AutomationProperties.AutomationId="{Binding Input.Id}" Text="{Binding Value}" MaxWidth="300" HorizontalAlignment="Left" MinWidth="200" />
                                 <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             </StackPanel>
@@ -78,13 +76,20 @@
                     </ItemsControl.DataTemplates>
                 </ItemsControl>
 
-                <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsReady}">
-                    <TextBlock Text="How many of each" VerticalAlignment="Center" />
-                    <TextBox x:Name="HowManyBox" Text="{Binding HowMany}" Width="70" />
-                    <Button x:Name="QueueButton" Content="Queue" Command="{Binding QueueCommand}" Classes="accent" />
+                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,18,0,0">
+                    <DockPanel>
+                        <Button x:Name="QueueButton" DockPanel.Dock="Right" Content="Make it" Command="{Binding QueueCommand}" Classes="accent"
+                                ToolTip.Tip="Adds it to the queue on the Mac" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock Text="How many of each" VerticalAlignment="Center" Classes="quiet" />
+                            <TextBox x:Name="HowManyBox" Text="{Binding HowMany}" Width="64" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 </StackPanel>
+                </Border>
                 <TextBlock x:Name="MakeMessage" Text="{Binding Message}" TextWrapping="Wrap" Classes.problem="{Binding IsProblem}" FontSize="14" />
             </StackPanel>
         </ScrollViewer>
-    </Grid>
+    </Panel>
 </UserControl>

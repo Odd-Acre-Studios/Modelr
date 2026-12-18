@@ -6,83 +6,205 @@
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding Title}"
         Icon="avares://Modelr/Assets/icon.ico"
-        Width="1100" Height="820" MinWidth="720" MinHeight="480"
+        Width="1280" Height="860" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterScreen">
-    <DockPanel>
-        <!-- An update to this app: hidden unless there is something to say. -->
-        <Border x:Name="UpdateBanner" DockPanel.Dock="Top" Padding="12,6"
-                IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}"
-                Classes.info="{Binding Banner, Converter={x:Static v:BannerTone.Info}}"
-                Classes.ready="{Binding Banner, Converter={x:Static v:BannerTone.Ready}}"
-                Classes.warn="{Binding Banner, Converter={x:Static v:BannerTone.Warn}}">
-            <DockPanel>
-                <Button x:Name="InstallAppButton" DockPanel.Dock="Right" Content="Restart &amp; install"
-                        IsVisible="{Binding Banner.ShowInstall, FallbackValue=False}" Command="{Binding InstallAppCommand}" />
-                <TextBlock Text="{Binding Banner.Text, FallbackValue=''}" VerticalAlignment="Center" />
-            </DockPanel>
-        </Border>
+    <Window.Styles>
+        <Style Selector="Path.icon">
+            <Setter Property="Stroke" Value="{Binding $parent[TabItem].Foreground}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="TabItem.rail">
+            <Setter Property="Foreground" Value="#C9C7C2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <!-- Not the theme's part names, so its own colors stay off. -->
+                    <Border Name="Pill" Background="{TemplateBinding Background}" CornerRadius="10" Height="44" Padding="12,0" Margin="0,0,0,4">
+                        <ContentPresenter Name="Label" Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabItem.rail:pointerover">
+            <Setter Property="Background" Value="{StaticResource Raised}" />
+        </Style>
+        <Style Selector="TabItem.rail:selected">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="ListBox#ModuleList > ListBoxItem">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+        </Style>
+    </Window.Styles>
 
-        <!-- What went wrong, until dismissed. -->
-        <Border x:Name="ProblemBar" DockPanel.Dock="Top" Padding="12,6" Classes="warn"
-                IsVisible="{Binding ProblemText, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <DockPanel>
-                <Button x:Name="DismissProblemButton" DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissProblemCommand}" />
-                <TextBlock x:Name="ProblemText" Text="{Binding ProblemText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            </DockPanel>
-        </Border>
+    <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" Padding="0">
+        <TabControl.Template>
+            <ControlTemplate TargetType="TabControl">
+                <DockPanel>
+                    <!-- The rail: where you are, the tools, and the Mac in short. -->
+                    <Border DockPanel.Dock="Left" Width="248" Background="{StaticResource Rail}" BorderBrush="#24262B" BorderThickness="0,0,1,0">
+                        <DockPanel Margin="16,22,16,16" x:DataType="vm:MainWindowViewModel">
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="8,0,0,24">
+                                <Viewbox Width="26" Height="26"><Canvas Width="26" Height="26">
+                                    <Path Data="M4 20 L13 4 L22 20 Z" Stroke="{StaticResource Accent}" StrokeThickness="2" StrokeJoin="Round" />
+                                    <Ellipse Canvas.Left="10" Canvas.Top="12" Width="6" Height="6" Fill="{StaticResource Accent}" />
+                                </Canvas></Viewbox>
+                                <TextBlock Text="Modelr" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
 
-        <!-- The connection, always in view. The second line keeps its place when empty, so nothing below jumps as it changes. -->
-        <Border DockPanel.Dock="Top" Padding="22,12" Background="#1F1F1F">
-            <DockPanel>
-                <TextBlock x:Name="QueueText" DockPanel.Dock="Right" Text="{Binding QueueText}" Classes="quiet" IsVisible="{Binding IsConnected}"
-                           VerticalAlignment="Center" />
-                <Ellipse DockPanel.Dock="Left" Width="12" Height="12" Margin="0,0,10,0" VerticalAlignment="Center"
-                         Fill="{Binding Link.Status, Converter={x:Static v:ToneBrush.Instance}}" />
-                <StackPanel>
-                    <TextBlock x:Name="LinkText" Text="{Binding Link.Text}" FontSize="15" />
-                    <TextBlock x:Name="LinkDetail" Text="{Binding Link.Detail, TargetNullValue=''}" Classes="quiet" MinHeight="19" MaxLines="2"
-                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Link.Detail}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
+                            <!-- The Mac in short, whichever page is open. -->
+                            <Border DockPanel.Dock="Bottom" Classes="card" Padding="14" CornerRadius="12">
+                                <StackPanel Spacing="10">
+                                    <DockPanel>
+                                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,6,8,0" VerticalAlignment="Top"
+                                                 Fill="{Binding Link.Status, Converter={x:Static v:ToneBrush.Instance}}" />
+                                        <StackPanel>
+                                            <TextBlock x:Name="LinkText" Text="{Binding Link.Text}" FontWeight="Medium" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="LinkDetail" Text="{Binding Link.Detail, TargetNullValue=''}" Classes="quiet" FontSize="12" MaxLines="3"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Link.Detail}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ItemsControl x:Name="GaugeStrip" ItemsSource="{Binding Health.Brief}" IsVisible="{Binding Health.IsLive}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="8" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GaugeViewModel">
+                                                <StackPanel Spacing="4">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Text}" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="130" />
+                                                        <TextBlock Text="{Binding Name}" FontSize="12" Classes="quiet" />
+                                                    </DockPanel>
+                                                    <ProgressBar Height="4" MinHeight="4" MinWidth="0" Maximum="100" Value="{Binding Percent}" IsVisible="{Binding HasBar}"
+                                                                 Foreground="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock x:Name="QueueText" Text="{Binding QueueText}" Classes="quiet" FontSize="12" IsVisible="{Binding IsConnected}" />
+                                </StackPanel>
+                            </Border>
 
-        <!-- The gauges in short, whichever page is open. -->
-        <Border DockPanel.Dock="Bottom" Padding="22,8" Background="#1F1F1F" IsVisible="{Binding Health.IsLive}">
-            <ItemsControl x:Name="GaugeStrip" ItemsSource="{Binding Health.Gauges}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel ItemSpacing="22" LineSpacing="4" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:GaugeViewModel">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding Tone, Converter={x:Static v:ToneBrush.Instance}}" />
-                            <TextBlock Text="{Binding Name}" Opacity="0.7" FontSize="12" />
-                            <TextBlock Text="{Binding Text}" FontSize="12" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </Border>
+                            <ScrollViewer Margin="0,0,0,12" VerticalScrollBarVisibility="Hidden">
+                            <StackPanel>
+                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                <TextBlock Classes="label" Text="TOOLS" Margin="12,20,0,8" IsVisible="{Binding Make.Modules.Count}" />
+                                <ListBox x:Name="ModuleList" ItemsSource="{Binding Make.Modules}" SelectedItem="{Binding Make.Selected}" Background="Transparent"
+                                         Tapped="ToolTapped">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ModuleItemViewModel">
+                                            <DockPanel>
+                                                <Border Classes="swatch" DockPanel.Dock="Left" Margin="0,0,12,0" Background="{Binding Module.Id, Converter={x:Static v:ModuleTint.Instance}}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                           Foreground="{Binding NeedsAttention, Converter={x:Static v:ModuleTint.Attention}}" />
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding State}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
 
-        <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" Padding="0">
-            <TabItem x:Name="MakeTab" Header="Make">
-                <v:MakeView DataContext="{Binding Make}" />
+                    <!-- What needs saying, above whichever page is open. -->
+                    <StackPanel DockPanel.Dock="Top" x:DataType="vm:MainWindowViewModel">
+                        <Border x:Name="UpdateBanner" Padding="20,10"
+                                IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Classes.info="{Binding Banner, Converter={x:Static v:BannerTone.Info}}"
+                                Classes.ready="{Binding Banner, Converter={x:Static v:BannerTone.Ready}}"
+                                Classes.warn="{Binding Banner, Converter={x:Static v:BannerTone.Warn}}">
+                            <DockPanel>
+                                <Button x:Name="InstallAppButton" DockPanel.Dock="Right" Content="Restart and install" Classes="accent" MinHeight="36"
+                                        IsVisible="{Binding Banner.ShowInstall, FallbackValue=False}" Command="{Binding InstallAppCommand}" />
+                                <TextBlock Text="{Binding Banner.Text, FallbackValue=''}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                        </Border>
+                        <Border x:Name="ProblemBar" Padding="20,10" Classes="warn"
+                                IsVisible="{Binding ProblemText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <DockPanel>
+                                <Button x:Name="DismissProblemButton" DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissProblemCommand}" />
+                                <TextBlock x:Name="ProblemText" Text="{Binding ProblemText}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F5D9A8" />
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <ContentPresenter Name="PART_SelectedContentHost" Content="{TemplateBinding SelectedContent}"
+                                      ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+                </DockPanel>
+            </ControlTemplate>
+        </TabControl.Template>
+        <TabControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel />
+            </ItemsPanelTemplate>
+        </TabControl.ItemsPanel>
+
+            <TabItem x:Name="MakeTab" Classes="rail">
+                <TabItem.Header>
+                    <DockPanel>
+                        <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24"><Path Classes="icon" Data="M12 5v14M5 12h14" /></Canvas></Viewbox>
+                        <TextBlock Text="Make" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                </TabItem.Header>
+                <DockPanel>
+                    <v:NowMakingView DockPanel.Dock="Right" Width="320" />
+                    <v:MakeView DataContext="{Binding Make}" />
+                </DockPanel>
             </TabItem>
-            <TabItem x:Name="QueueTab" Header="Queue">
+            <TabItem x:Name="QueueTab" Classes="rail">
+                <TabItem.Header>
+                    <DockPanel>
+                        <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24"><Path Classes="icon" Data="M4 6h16M4 12h16M4 18h10" /></Canvas></Viewbox>
+                        <TextBlock Text="Queue" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                </TabItem.Header>
                 <v:QueueView DataContext="{Binding Queue}" />
             </TabItem>
-            <TabItem x:Name="ResultsTab" Header="Results">
+            <TabItem x:Name="ResultsTab" Classes="rail">
+                <TabItem.Header>
+                    <DockPanel>
+                        <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24"><Path Classes="icon" Data="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></Canvas></Viewbox>
+                        <TextBlock Text="Results" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                </TabItem.Header>
                 <v:ResultsView DataContext="{Binding Results}" />
             </TabItem>
-            <TabItem x:Name="HealthTab" Header="Health">
+            <TabItem x:Name="HealthTab" Classes="rail">
+                <TabItem.Header>
+                    <DockPanel>
+                        <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24"><Path Classes="icon" Data="M3 12h4l3-8 4 16 3-8h4" /></Canvas></Viewbox>
+                        <TextBlock Text="The Mac" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                </TabItem.Header>
                 <v:HealthView DataContext="{Binding Health}" />
             </TabItem>
-            <TabItem x:Name="SettingsTab" Header="Settings">
-                <DockPanel>
-                    <ScrollViewer DockPanel.Dock="Right" Width="352">
-                    <StackPanel Width="330" Margin="0,22,22,22" Spacing="16">
+            <TabItem x:Name="SettingsTab" Classes="rail">
+                <TabItem.Header>
+                    <DockPanel>
+                        <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24"><Path Classes="icon" Data="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></Canvas></Viewbox>
+                        <TextBlock Text="Settings" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                </TabItem.Header>
+                <ScrollViewer>
+                    <StackPanel Margin="48,40" Spacing="24">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="title" Text="Settings" />
+                            <TextBlock Classes="quiet" Text="How this PC reaches the Mac, the agent there, and this app." />
+                        </StackPanel>
+                        <WrapPanel ItemSpacing="24" LineSpacing="24">
+                            <v:SettingsView DataContext="{Binding Settings}" Width="560" />
+                            <StackPanel Width="340" Spacing="16">
                         <Border Classes="card">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="heading" Text="Agent on the Mac" />
@@ -131,10 +253,10 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    </ScrollViewer>
-                    <v:SettingsView DataContext="{Binding Settings}" />
-                </DockPanel>
+                    
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
-        </TabControl>
-    </DockPanel>
+    </TabControl>
 </Window>

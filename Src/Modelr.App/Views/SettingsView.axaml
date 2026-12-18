@@ -4,8 +4,8 @@
              xmlns:vm="using:Modelr.App.ViewModels"
              x:Class="Modelr.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
-    <ScrollViewer>
-        <StackPanel Margin="22" Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+    <Panel>
+        <StackPanel Spacing="16">
             <Border Classes="card">
                 <StackPanel Spacing="12">
                     <TextBlock Classes="heading" Text="Your Mac" />
@@ -120,5 +120,5 @@
                 </StackPanel>
             </Border>
         </StackPanel>
-    </ScrollViewer>
+    </Panel>
 </UserControl>

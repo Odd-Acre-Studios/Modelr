@@ -1,17 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views"
              xmlns:vm="using:Modelr.App.ViewModels"
              x:Class="Modelr.App.Views.ResultsView"
              x:DataType="vm:ResultsViewModel">
-    <DockPanel Margin="22">
-        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,14">
+    <DockPanel Margin="48,40,48,0">
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,24">
+            <TextBlock Classes="title" Text="Results" />
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
                     <Button x:Name="ChooseFolderButton" Content="Choose folder..." Command="{Binding ChooseFolderCommand}" />
                     <Button x:Name="OpenFolderButton" Content="Open folder" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding HasFolder}" />
                 </StackPanel>
-                <TextBlock x:Name="FolderText" VerticalAlignment="Center" TextWrapping="Wrap"
-                           Text="{Binding Folder, StringFormat='Saved to {0}'}" IsVisible="{Binding HasFolder}" />
+                <DockPanel IsVisible="{Binding HasFolder}" Margin="0,0,16,0">
+                    <TextBlock DockPanel.Dock="Left" Text="Saved to" Classes="quiet" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBlock x:Name="FolderText" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="PrefixCharacterEllipsis"
+                               ToolTip.Tip="{Binding Folder}" Text="{Binding Folder}" />
+                </DockPanel>
                 <TextBlock x:Name="NoFolder" VerticalAlignment="Center" TextWrapping="Wrap" Classes="problem" FontSize="14" IsVisible="{Binding !HasFolder}"
                            Text="Choose a folder on this PC for results. Until then they stay on the Mac." />
             </DockPanel>
@@ -22,27 +27,38 @@
             <ItemsControl x:Name="ResultList" ItemsSource="{Binding Results}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel ItemSpacing="12" LineSpacing="12" />
+                        <WrapPanel ItemSpacing="16" LineSpacing="16" Margin="0,0,0,40" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ResultViewModel">
-                        <Border Classes="card" Width="300" Padding="12">
-                            <StackPanel Spacing="8">
-                                <Border Height="240" Background="#1B1B1B" CornerRadius="4">
+                        <Border Classes="card" Width="260" Padding="0" ClipToBounds="True">
+                            <StackPanel>
+                                <Border Height="195" Background="{StaticResource Raised}">
                                     <Panel>
-                                        <Image Source="{Binding Preview}" Stretch="Uniform" />
-                                        <TextBlock Text="{Binding Name}" Classes="quiet" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        <Image Source="{Binding Preview}" Stretch="UniformToFill" />
+                                        <TextBlock Text="{Binding Kind}" FontFamily="{StaticResource Display}" FontSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{Binding Module, Converter={x:Static v:ModuleTint.Instance}}"
                                                    IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNull}}" />
+                                        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" Padding="7,3" CornerRadius="6" Background="#CC111214">
+                                            <TextBlock Text="{Binding Kind}" FontSize="11" />
+                                        </Border>
                                     </Panel>
                                 </Border>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding From}" Classes="quiet" FontSize="12" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding When}" Classes="quiet" FontSize="12" />
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button x:Name="OpenResultButton" Content="Open" Command="{Binding OpenCommand}" />
-                                    <Button x:Name="ShowResultButton" Content="Show in folder" Command="{Binding ShowInFolderCommand}" />
-                                    <Button x:Name="UseResultButton" Content="Use in..." IsEnabled="{Binding CanUse}"
+                                <StackPanel Spacing="4" Margin="14,12,14,6">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <DockPanel>
+                                        <Border Classes="swatch" DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,8,0"
+                                                Background="{Binding Module, Converter={x:Static v:ModuleTint.Instance}}" />
+                                        <TextBlock Text="{Binding When}" Classes="quiet" FontSize="12" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding From}" Classes="quiet" FontSize="12" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding From}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="2" Margin="6,0,6,10">
+                                    <Button x:Name="OpenResultButton" Classes="plain" Content="Open" Command="{Binding OpenCommand}" />
+                                    <Button x:Name="ShowResultButton" Classes="plain" Content="Show" Command="{Binding ShowInFolderCommand}"
+                                            ToolTip.Tip="Shows it in its folder" />
+                                    <Button x:Name="UseResultButton" Classes="plain" Content="Use in..." IsEnabled="{Binding CanUse}" Foreground="{StaticResource AccentText}"
                                             ToolTip.Tip="Makes something from it with another module">
                                         <Button.Flyout>
                                             <MenuFlyout ItemsSource="{Binding UseIn}">
@@ -56,7 +72,7 @@
                                         </Button.Flyout>
                                     </Button>
                                 </StackPanel>
-                                <TextBlock Text="Saving..." Classes="quiet" FontSize="12" IsVisible="{Binding !IsSaved}" />
+                                <TextBlock Text="Saving..." Classes="quiet" FontSize="12" Margin="14,0,14,10" IsVisible="{Binding !IsSaved}" />
                             </StackPanel>
                         </Border>
                     </DataTemplate>

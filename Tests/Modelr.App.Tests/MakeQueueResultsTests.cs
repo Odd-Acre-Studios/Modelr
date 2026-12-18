@@ -180,6 +180,40 @@ public sealed class MakeQueueResultsTests : IDisposable
             "it is canceled");
     });
 
+    /// <summary>
+    /// Every page with something on it, for looking at the design: pictures are saved only when MODELR_SCREENSHOTS names a
+    /// folder. Clicks through them as a person would.
+    /// </summary>
+    [Fact]
+    public Task EveryPageShowsWithSomethingOnIt() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.TypeLines("prompt", "a red fox", "a blue fox", "a green fox");
+        ui.Type("name", "fox");
+        ui.Named<ComboBox>("do").SelectedItem = "picture";
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Results(ui).Results.Count(r => r.Preview is not null) == 3, "three pictures");
+        ui.Named<ComboBox>("do").SelectedItem = "sleep";
+        ui.TypeLines("prompt", "a slow fox", "a waiting fox", "another waiting fox");
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Running is not null && Queue(ui).Waiting.Count == 2, "one running, two waiting");
+        ui.Picture("make");
+        foreach (string page in (string[])["QueueTab", "ResultsTab", "HealthTab", "SettingsTab"])
+        {
+            ui.Click(page);
+            Dispatcher.UIThread.RunJobs();
+            ui.Picture(page.Replace("Tab", "", StringComparison.Ordinal).ToLowerInvariant());
+        }
+
+        // What is being made can be stopped from beside Make too.
+        ui.Click("MakeTab");
+        string running = Queue(ui).Running!.View.Job.Id;
+        ui.Click("CancelNowButton");
+        await ui.UntilAsync(() => Queue(ui).Finished.Any(f => f.View.Job.Id == running && f.View.Job.State == JobState.Canceled), "it is canceled");
+    });
+
     public void Dispose()
     {
         string root = Path.GetDirectoryName(_folder)!;

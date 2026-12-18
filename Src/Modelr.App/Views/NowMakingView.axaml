@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views"
+             xmlns:vm="using:Modelr.App.ViewModels"
+             x:Class="Modelr.App.Views.NowMakingView"
+             x:DataType="vm:MainWindowViewModel">
+    <!-- Beside Make: what the Mac is making, what's next, and what came out last. -->
+    <Border BorderBrush="#24262B" BorderThickness="1,0,0,0">
+        <ScrollViewer>
+            <StackPanel Margin="28,40" Spacing="22">
+                <TextBlock Classes="heading" Text="Now making" />
+                <Border Classes="card" Padding="16" IsVisible="{Binding Queue.Running, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <StackPanel Spacing="10">
+                        <DockPanel>
+                            <Border Classes="swatch" DockPanel.Dock="Left" Margin="0,0,10,0"
+                                    Background="{Binding Queue.Running.View.Job.Module, Converter={x:Static v:ModuleTint.Instance}, FallbackValue=Transparent}" />
+                            <TextBlock x:Name="NowTitle" Text="{Binding Queue.Running.Title, FallbackValue=''}" FontWeight="Medium" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding Queue.Running.State, FallbackValue=''}" Classes="quiet" FontSize="12" />
+                        <ProgressBar Height="6" MinHeight="6" Maximum="100" Value="{Binding Queue.Running.Percent, FallbackValue=0}" />
+                        <Button x:Name="CancelNowButton" Content="Cancel" HorizontalAlignment="Left"
+                                Command="{Binding Queue.Running.CancelCommand, FallbackValue={x:Null}}" ToolTip.Tip="Stops it, and everything it started" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Classes="quiet" Text="Nothing is being made. What you make starts here."
+                           IsVisible="{Binding Queue.Running, Converter={x:Static ObjectConverters.IsNull}}" />
+
+                <StackPanel Spacing="2" IsVisible="{Binding Queue.Waiting.Count}">
+                    <TextBlock Classes="label" Text="UP NEXT" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Queue.Waiting}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:JobRowViewModel">
+                                <Border BorderBrush="#24262B" BorderThickness="0,1,0,0" Padding="0,10">
+                                    <DockPanel>
+                                        <Border Classes="swatch" DockPanel.Dock="Left" Margin="0,0,10,0"
+                                                Background="{Binding View.Job.Module, Converter={x:Static v:ModuleTint.Instance}}" />
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="13" />
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <StackPanel Spacing="10" IsVisible="{Binding Results.Recent.Count}">
+                    <TextBlock Classes="label" Text="RECENT" />
+                    <ItemsControl ItemsSource="{Binding Results.Recent}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ResultViewModel">
+                                <Border Margin="0,0,8,8" Height="78" CornerRadius="10" ClipToBounds="True" Background="{StaticResource Raised}"
+                                        ToolTip.Tip="{Binding Name}">
+                                    <Panel>
+                                        <Image Source="{Binding Preview}" Stretch="UniformToFill" />
+                                        <TextBlock Text="{Binding Kind}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{Binding Module, Converter={x:Static v:ModuleTint.Instance}}"
+                                                   IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNull}}" />
+                                    </Panel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>
