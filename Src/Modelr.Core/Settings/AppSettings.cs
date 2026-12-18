@@ -12,9 +12,6 @@ public sealed record AppSettings
 
     public WindowPlacement? Window { get; init; }
 
-    /// <summary>Whether the window comes back where it was, at the size it was.</summary>
-    public bool RememberWindow { get; init; } = true;
-
     public bool StartWithWindows { get; init; }
 
     public AppSettings Valid() => this with { Connection = Connection ?? new(), ResultsFolder = ResultsFolder ?? "", Window = WindowPlacementRules.Normalize(Window) };

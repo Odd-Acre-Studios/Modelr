@@ -30,21 +30,6 @@ public sealed class SettingsTests
     });
 
     [Fact]
-    public Task WithRememberingOffItOpensAsNew() => TestApp.Run(async () =>
-    {
-        var store = new MemoryStore { Saved = new AppSettings { Window = new WindowPlacement(140, 90, 980, 700) } };
-        await using (UiHarness first = UiHarness.Start(store: store))
-        {
-            first.Click("SettingsTab");
-            first.Click("RememberWindowBox");
-        }
-        store.Saved.RememberWindow.Should().BeFalse();
-        store.Saved.Window.Should().BeNull("it is forgotten, not kept for later");
-        await using UiHarness again = UiHarness.Start(store: store);
-        again.Window.Width.Should().Be(1100, "its usual size");
-    });
-
-    [Fact]
     public Task StartWithWindowsIsSetFromHere() => TestApp.Run(async () =>
     {
         await using UiHarness ui = UiHarness.Start();

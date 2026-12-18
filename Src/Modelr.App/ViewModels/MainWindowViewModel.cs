@@ -69,15 +69,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public bool RememberWindow
-    {
-        get => _host.Settings.RememberWindow;
-        set
-        {
-            ProblemText = _host.Change(s => s with { RememberWindow = value, Window = value ? s.Window : null }) ?? ProblemText;
-            OnPropertyChanged();
-        }
-    }
 
     public HealthViewModel Health { get; }
 

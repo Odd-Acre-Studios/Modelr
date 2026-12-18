@@ -124,7 +124,6 @@
                                 <CheckBox x:Name="StartWithWindowsBox" Content="Start with Windows" IsChecked="{Binding StartWithWindows}"
                                           IsEnabled="{Binding CanStartWithWindows}" />
                                 <TextBlock Classes="quiet" FontSize="12" Text="{Binding StartWithWindowsNote}" IsVisible="{Binding !CanStartWithWindows}" />
-                                <CheckBox x:Name="RememberWindowBox" Content="Remember the window's size and position" IsChecked="{Binding RememberWindow}" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button x:Name="OpenLogsButton" Content="Open log folder" Command="{Binding OpenLogsCommand}" />
                                     <Button x:Name="OpenSettingsFolderButton" Content="Open settings folder" Command="{Binding OpenSettingsFolderCommand}" />
