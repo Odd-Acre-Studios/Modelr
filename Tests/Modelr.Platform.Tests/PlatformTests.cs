@@ -81,6 +81,25 @@ public sealed class PlatformTests : IDisposable
     }
 
     [Fact]
+    public void StartWithWindowsPointsAtTheProgramAndCanBeTurnedOff()
+    {
+        // A key of the test's own, never the real Run key.
+        string key = @"Software\Modelr.Tests\" + Guid.NewGuid().ToString("N");
+        var autoStart = new AutoStart(key);
+        try
+        {
+            autoStart.Apply(true, @"C:\Program Files\Modelr\Modelr.exe");
+            (autoStart.IsEnabled, autoStart.Command).Should().Be((true, "\"C:\\Program Files\\Modelr\\Modelr.exe\""));
+            autoStart.Apply(false, "");
+            autoStart.IsEnabled.Should().BeFalse();
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Modelr.Tests", throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
     public void ASecondCopyIsTurnedAway()
     {
         string name = Guid.NewGuid().ToString("N");

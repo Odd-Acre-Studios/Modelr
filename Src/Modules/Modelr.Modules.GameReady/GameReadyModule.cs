@@ -70,6 +70,9 @@ internal sealed partial class Blender : IRequirement
 
     public string Plan => "Install Blender 5.3 or newer with Homebrew, into Applications, if it isn't there already (about 2 GB)";
 
+    public string Describe(IModuleContext context) =>
+        File.Exists(Program) ? $"Update Blender to {Oldest} or newer, with Homebrew if that is how it was installed" : Plan;
+
     public long DownloadBytes => 2_000_000_000;
 
     public async Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) =>
@@ -77,18 +80,24 @@ internal sealed partial class Blender : IRequirement
 
     public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
     {
-        if (File.Exists(Program))
+        string? brew = new[] { "/opt/homebrew/bin/brew", "/usr/local/bin/brew" }.FirstOrDefault(File.Exists);
+        bool there = File.Exists(Program);
+        // One that is already here is updated the way it came: with Homebrew if Homebrew installed it.
+        if (there && (brew is null || await BrewAsync(context, brew, ["list", "--cask", "blender"], cancellationToken).ConfigureAwait(false) != 0))
             throw new ModuleFailedException($"Blender {await VersionAsync(context, cancellationToken).ConfigureAwait(false)} is already here, and this needs "
-                + $"{Oldest} or newer. Update it the way it was installed.");
-        string brew = new[] { "/opt/homebrew/bin/brew", "/usr/local/bin/brew" }.FirstOrDefault(File.Exists)
-            ?? throw new ModuleFailedException("Blender comes from Homebrew, which isn't on this Mac. Install it from brew.sh, then try again.");
-        int exit = await context.RunProgramAsync(new ProgramStart(brew, ["install", "--cask", "blender"])
+                + $"{Oldest} or newer. It wasn't installed with Homebrew, so update it the way it was installed.");
+        if (brew is null)
+            throw new ModuleFailedException("Blender comes from Homebrew, which isn't on this Mac. Install it from brew.sh, then try again.");
+        int exit = await BrewAsync(context, brew, [there ? "upgrade" : "install", "--cask", "blender"], cancellationToken).ConfigureAwait(false);
+        if (exit != 0)
+            throw new ModuleFailedException($"Homebrew couldn't {(there ? "update" : "install")} Blender (it ended with {exit}).");
+    }
+
+    private static Task<int> BrewAsync(IModuleContext context, string brew, string[] arguments, CancellationToken cancellationToken) =>
+        context.RunProgramAsync(new ProgramStart(brew, arguments)
         {
             Environment = new Dictionary<string, string?> { ["HOMEBREW_NO_AUTO_UPDATE"] = "1", ["HOMEBREW_NO_ANALYTICS"] = "1" },
-        }, cancellationToken).ConfigureAwait(false);
-        if (exit != 0)
-            throw new ModuleFailedException($"Homebrew couldn't install Blender (it ended with {exit}).");
-    }
+        }, cancellationToken);
 
     private async Task<Version?> VersionAsync(IModuleContext context, CancellationToken cancellationToken)
     {

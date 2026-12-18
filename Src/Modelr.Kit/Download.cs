@@ -48,6 +48,7 @@ public static class Download
                     done += read;
                     if (size > 0)
                         context.Progress((int)(100 * done / size.Value));
+                    await Bandwidth.UseAsync(read, cancellationToken).ConfigureAwait(false);
                 }
             }
             if (!await check(partial).ConfigureAwait(false))

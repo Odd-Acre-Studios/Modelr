@@ -16,7 +16,7 @@ public sealed class ModelModule : IModule
     private static readonly Homebrew Ninja = new("ninja", "ninja", "Install ninja with Homebrew, if it isn't there already");
 
     private static readonly GitSource Source = new("pixal3d.cpp", "https://github.com/raven38/pixal3d.cpp.git",
-        "c89126d7c8daabcd7635c73bc826e33107bcd038", "Get pixal3d.cpp from GitHub, at the version that was checked", withSubmodules: true);
+        "c89126d7c8daabcd7635c73bc826e33107bcd038", "Get pixal3d.cpp from GitHub, at the version that was checked", withSubmodules: true, earlier: "pixal3d-cpp");
 
     private static readonly CMakeBuild Program = new(Source, "trellis-cli",
         ["-DGGML_METAL=ON", "-DGGML_METAL_EMBED_LIBRARY=ON", "-DTRELLIS_WEBP=OFF"], Cmake, Ninja, "Build pixal3d.cpp (a few minutes)");
@@ -37,11 +37,12 @@ public sealed class ModelModule : IModule
         new("shape_dec.gguf", 881_361_568, "0de7c7a675022dd8696d526a9279e5a50b2a35c8a79452f434a72dc53d40f169"),
         new("pixal3d_tex_flow_1024_sv.gguf", 1_476_813_984, "06ef23d3badafc6f8ffcecebbc2bd0297461852b6c125dc4448f80d78040ee17"),
         new("tex_dec.gguf", 881_344_576, "88b4fced46455e02f316664d5c43584a311921dd9a1cdc1b7b7d981cca9214d4"),
-    ], "Download the Pixal3D model, 8.1 GB, mostly MIT licensed; its image encoder is under Meta's DINOv3 license");
+    ], "Download the Pixal3D model, 8.1 GB, mostly MIT licensed; its image encoder is under Meta's DINOv3 license",
+        earlier: context => ToolFolders.Earlier(context, "models", "pixal3d-sv"));
 
     private static readonly HuggingFaceFiles BackgroundRemover = new("ilintar/trellis2-gguf", "a57397bd3d351599d9729fc144b3f87c3f87d65b",
         [new("q8/birefnet.gguf", 882_749_024, "10c5dd4dcac904cf81c9a16180eb66f167dd52ab55867f54a44567b0b2babbc1")],
-        "Download BiRefNet, which removes backgrounds, 0.9 GB");
+        "Download BiRefNet, which removes backgrounds, 0.9 GB", earlier: context => ToolFolders.Earlier(context, "models", "birefnet"));
 
     public ModuleDescription Description { get; } = new("model", "Picture to 3D model",
     [

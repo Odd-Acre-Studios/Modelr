@@ -134,6 +134,117 @@ public sealed class KitTests : IDisposable
         site.Stop();
     }
 
+    /// <summary>What the old script left in ~/ai-studio, laid out as it did it, at the versions Modelr pins.</summary>
+    private string OldInstall(bool sameVersions = true)
+    {
+        string old = Directory.CreateDirectory(Path.Combine(_root, "ai-studio")).FullName;
+        void Make(params string[] path) => Touch(Path.Combine([old, .. path]));
+        void Head(string folder, string commit) => Touch(Path.Combine(old, folder, ".git", "HEAD"), commit + "\n");
+        Make("bin", "uv");
+        Make("bin", "mflux-generate-flux2");
+        Directory.CreateDirectory(Path.Combine(old, "tools", "mflux", "lib", "python3.12", "site-packages", $"mflux-{(sameVersions ? "0.24.0" : "0.23.0")}.dist-info"));
+        Head("stable-audio-3", sameVersions ? "4007b6f2987bcb760626c2b4ae3e3541753984e9" : new string('1', 40));
+        Make("stable-audio-3", "optimized", "mlx", ".venv", "bin", "python");
+        foreach (string file in (string[])["dit_medium_f16.npz", "same_l_decoder_f32.npz", "t5gemma_f16.npz"])
+            Make("models", "hub", "models--stabilityai--stable-audio-3-optimized", "snapshots", "abc", "MLX", file);
+        Head("pixal3d-cpp", sameVersions ? "c89126d7c8daabcd7635c73bc826e33107bcd038" : new string('2', 40));
+        Make("pixal3d-cpp", "build", "trellis-cli");
+        foreach (string file in (string[])["pixal3d-models.json", "LICENSE.md", "MIT_LICENSE.md", "DINOV3_LICENSE.md", "dinov3.gguf", "pixal3d_naf.gguf",
+            "pixal3d_ss_flow_sv.gguf", "ss_dec.gguf", "pixal3d_shape_flow_512_sv.gguf", "pixal3d_shape_flow_1024_sv.gguf", "shape_dec.gguf",
+            "pixal3d_tex_flow_1024_sv.gguf", "tex_dec.gguf", "birefnet.gguf"])
+            Make("models", "pixal3d-sv", file);
+        Make("models", "birefnet", "q8", "birefnet.gguf");
+        Head("ltx-2-mlx", sameVersions ? "b82b97e3d000e01361f8cfcb745244b15b89a521" : new string('3', 40));
+        Make("ltx-2-mlx", ".venv", "bin", "ltx-2-mlx");
+        foreach (ModelFile file in VideoFiles())
+            Make("models", "ltx-2.5-mlx-q8", file.Path);
+        return old;
+    }
+
+    private static IEnumerable<ModelFile> VideoFiles() =>
+        new Modelr.Modules.Video.VideoModule().Requirements.OfType<HuggingFaceFiles>().Single().Files;
+
+    /// <summary>
+    /// Matt's Mac already has every tool, from the old script, and he won't install them again (2026-12-17): each module
+    /// must find and use them. Only what Modelr can't see from here (Homebrew, Apple's compiler, Blender) is left out.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(Modelr.Modules.Image.ImageModule))]
+    [InlineData(typeof(SoundModule))]
+    [InlineData(typeof(Modelr.Modules.Model.ModelModule))]
+    [InlineData(typeof(Modelr.Modules.Video.VideoModule))]
+    public async Task WhatTheOldScriptInstalledIsUsedAsItIs(Type module)
+    {
+        string old = OldInstall();
+        IModuleContext context = Context(earlier: old);
+        foreach (IRequirement requirement in Ours(module))
+            (await requirement.IsMetAsync(context, Token)).Should().BeTrue(requirement.Id + " is already in " + old);
+        Directory.EnumerateFileSystemEntries(Path.Combine(_root, "tools")).Should().BeEmpty("nothing was installed again");
+    }
+
+    [Theory]
+    [InlineData(typeof(Modelr.Modules.Image.ImageModule), "Update mflux in", "from 0.23.0 to 0.24.0")]
+    [InlineData(typeof(SoundModule), "Update stable-audio-3 in", "stable-audio-3 to the version that was checked")]
+    [InlineData(typeof(Modelr.Modules.Model.ModelModule), "Update pixal3d.cpp in", "pixal3d-cpp to the version that was checked")]
+    [InlineData(typeof(Modelr.Modules.Video.VideoModule), "Update ltx-2-mlx in", "ltx-2-mlx to the version that was checked")]
+    public async Task AnOldCopyAtAnotherVersionIsOfferedAnUpdateWhereItIs(Type module, string start, string end)
+    {
+        IModuleContext context = Context(earlier: OldInstall(sameVersions: false));
+        List<string> plans = [];
+        foreach (IRequirement requirement in Ours(module))
+        {
+            if (!await requirement.IsMetAsync(context, Token))
+                plans.Add(requirement.Describe(context));
+        }
+        plans.Should().Contain(p => p.StartsWith(start, StringComparison.Ordinal) && p.Contains(end, StringComparison.Ordinal)
+            && p.Contains(Path.Combine(_root, "ai-studio"), StringComparison.Ordinal));
+    }
+
+    /// <summary>For real, with git: the old copy is moved to the checked commit where it is, and what was built from it is built again.</summary>
+    [Fact]
+    public async Task AnOldCopyIsUpdatedWhereItIsAndWhatWasBuiltFromItIsBuiltAgain()
+    {
+        string repository = Directory.CreateDirectory(Path.Combine(_root, "repository")).FullName;
+        Git(repository, "init", "-q");
+        string first = CommitFile(repository, "first"), second = CommitFile(repository, "second");
+        Git(repository, "config", "uploadpack.allowAnySHA1InWant", "true");
+        string old = Directory.CreateDirectory(Path.Combine(_root, "ai-studio")).FullName;
+        string copy = Path.Combine(old, "thing");
+        Git(_root, "clone", "-q", repository, copy);
+        Git(copy, "-c", "advice.detachedHead=false", "checkout", "-q", first);
+        Touch(Path.Combine(copy, "build", "program"));
+        IModuleContext context = Context(earlier: old);
+        var source = new GitSource("thing", repository, second, "Get it", earlier: "thing");
+        var build = new CMakeBuild(source, "program", [], new Homebrew("cmake", "cmake", ""), new Homebrew("ninja", "ninja", ""), "Build it");
+
+        (await source.IsMetAsync(context, Token)).Should().BeFalse();
+        source.Describe(context).Should().Be($"Update thing in {copy} to the version that was checked");
+        await source.EnsureAsync(context, Token);
+
+        (await source.IsMetAsync(context, Token)).Should().BeTrue();
+        source.Folder(context).Should().Be(copy, "it stayed where it was");
+        File.ReadAllText(Path.Combine(copy, "file.txt")).Should().Be("second");
+        (await build.IsMetAsync(context, Token)).Should().BeFalse("its program was built from the old code");
+        build.Describe(context).Should().StartWith("Build program again");
+    }
+
+    private IEnumerable<IRequirement> Ours(Type module) => ((IModule)Activator.CreateInstance(module)!).Requirements
+        .Where(r => r is not Homebrew and not AppleCompiler && r.GetType().Name != "Blender");
+
+    private static string CommitFile(string repository, string text)
+    {
+        File.WriteAllText(Path.Combine(repository, "file.txt"), text);
+        Git(repository, "add", ".");
+        Git(repository, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", text);
+        return Git(repository, "rev-parse", "HEAD");
+    }
+
+    private static void Touch(string path, string text = "x")
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
     /// <summary>The same as the old script's run.sh, which was tried on the Mac.</summary>
     [Theory]
     [InlineData(true, false, 0, "[0]highpass=f=25,silenceremove=start_periods=1:start_threshold=-50dB:detection=peak,areverse,silenceremove=start_periods=1:start_threshold=-50dB:detection=peak,afade=t=in:d=0.02,areverse,aformat=channel_layouts=mono")]
@@ -196,12 +307,12 @@ public sealed class KitTests : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
-    private ModuleContext Context(string? moduleFolder = null, Func<string, string?>? secrets = null)
+    private ModuleContext Context(string? moduleFolder = null, Func<string, string?>? secrets = null, string? earlier = null)
     {
         var said = new List<string>();
         return new ModuleContext(moduleFolder ?? _root, Directory.CreateDirectory(Path.Combine(_root, "tools")).FullName,
             Directory.CreateDirectory(Path.Combine(_root, "work")).FullName, new ProgramRunner(new DiagLog(new MemorySink(), new LogRedactor())),
-            said.Add, _ => { }, secrets);
+            said.Add, _ => { }, secrets, earlier);
     }
 
     private static string Git(string folder, params string[] arguments)

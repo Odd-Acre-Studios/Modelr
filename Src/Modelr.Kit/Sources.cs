@@ -2,56 +2,94 @@ using Modelr.Core.Modules;
 
 namespace Modelr.Kit;
 
-/// <summary>Source code from a git repository, at an exact commit, checked after fetching, with any parts it brings in.</summary>
-public sealed class GitSource(string name, string url, string commit, string plan, bool withSubmodules = false) : IRequirement
+/// <summary>
+/// Source code from a git repository, at an exact commit, checked after fetching, with any parts it brings in. The old
+/// script's copy is used if it is at this commit, and moved to it, where it is, if not.
+/// </summary>
+/// <param name="earlier">Its folder in the old script's install.</param>
+public sealed class GitSource(string name, string url, string commit, string plan, bool withSubmodules = false, string? earlier = null) : IRequirement
 {
-    private const string Marker = ".modelr-commit";
+    /// <summary>Written by Modelr once it has fetched a copy, or moved the old script's one, to its commit.</summary>
+    public const string Marker = ".modelr-commit";
 
     public string Id => $"{name}-{commit[..12]}";
+
+    public string Commit => commit;
 
     public string Plan => plan;
 
     public long DownloadBytes => 200_000_000;
 
-    public string Folder(IModuleContext context) => ToolFolders.Of(context, name, commit[..12]);
+    /// <summary>The copy in use: Modelr's own, or the old script's.</summary>
+    public string Folder(IModuleContext context) => IsOurs(context) ? Ours(context) : Earlier(context) ?? Ours(context);
 
-    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken)
-    {
-        string marker = Path.Combine(Folder(context), Marker);
-        return Task.FromResult(File.Exists(marker) && File.ReadAllText(marker).Trim() == commit);
-    }
+    public string Describe(IModuleContext context) => !IsOurs(context) && Earlier(context) is { } folder && Head(folder) != commit
+        ? $"Update {name} in {folder} to the version that was checked"
+        : plan;
+
+    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) =>
+        Task.FromResult(IsOurs(context) || Earlier(context) is { } folder && Head(folder) == commit);
+
+    /// <summary>Whether the copy in use is the old script's.</summary>
+    public bool IsEarlier(IModuleContext context) => !IsOurs(context) && Earlier(context) is not null;
+
+    /// <summary>
+    /// Whether what was built or installed from this copy can be trusted to match it: it has never been moved by Modelr,
+    /// so whatever the old script made from it came from this same code.
+    /// </summary>
+    public bool Untouched(IModuleContext context) => !File.Exists(Path.Combine(Folder(context), Marker));
 
     public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
     {
-        string folder = Folder(context);
-        if (Directory.Exists(folder))
-            Directory.Delete(folder, recursive: true);
-        Directory.CreateDirectory(folder);
-        string? head = null;
-        List<string[]> steps =
-        [
-            ["init", "-q"],
-            ["fetch", "-q", "--depth", "1", url, commit],
-            ["-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"],
-            ["rev-parse", "HEAD"],
-        ];
-        if (withSubmodules)
-            steps.Add(["submodule", "update", "-q", "--init", "--recursive", "--depth", "1"]);
-        foreach (string[] step in steps)
+        string folder;
+        if (!IsOurs(context) && Earlier(context) is { } existing)
         {
-            int exit = await context.RunProgramAsync(new ProgramStart("git", step) { WorkingFolder = folder }, cancellationToken,
-                line => head = line.Trim()).ConfigureAwait(false);
-            if (exit != 0)
-                throw new ModuleFailedException($"Couldn't get {name} from {new Uri(url).Host}: git {step[0]} ended with {exit}.");
-            if (step[0] == "rev-parse" && head != commit)
-                throw new ModuleFailedException($"{name} isn't the version that was checked, so it wasn't used.");
+            folder = existing; // moved where it is, so what else uses it there keeps working
         }
+        else
+        {
+            folder = Ours(context);
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+            Directory.CreateDirectory(folder);
+            await GitAsync(context, folder, ["init", "-q"], cancellationToken).ConfigureAwait(false);
+        }
+        await GitAsync(context, folder, ["fetch", "-q", "--depth", "1", url, commit], cancellationToken).ConfigureAwait(false);
+        await GitAsync(context, folder, ["-c", "advice.detachedHead=false", "checkout", "-q", "--force", "FETCH_HEAD"], cancellationToken).ConfigureAwait(false);
+        if (Head(folder) != commit)
+            throw new ModuleFailedException($"{name} isn't the version that was checked, so it wasn't used.");
+        if (withSubmodules)
+            await GitAsync(context, folder, ["submodule", "update", "-q", "--init", "--recursive", "--depth", "1"], cancellationToken).ConfigureAwait(false);
         await File.WriteAllTextAsync(Path.Combine(folder, Marker), commit, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task GitAsync(IModuleContext context, string folder, string[] arguments, CancellationToken cancellationToken)
+    {
+        int exit = await context.RunProgramAsync(new ProgramStart("git", arguments) { WorkingFolder = folder }, cancellationToken).ConfigureAwait(false);
+        if (exit != 0)
+            throw new ModuleFailedException($"Couldn't get {name} from {new Uri(url).Host}: git {arguments[0]} ended with {exit}.");
+    }
+
+    private string Ours(IModuleContext context) => ToolFolders.Of(context, name, commit[..12]);
+
+    private bool IsOurs(IModuleContext context) =>
+        File.Exists(Path.Combine(Ours(context), Marker)) && File.ReadAllText(Path.Combine(Ours(context), Marker)).Trim() == commit;
+
+    private string? Earlier(IModuleContext context) =>
+        earlier is not null && ToolFolders.Earlier(context, earlier) is { } folder && Head(folder) is not null ? folder : null;
+
+    /// <summary>The commit checked out: git writes it in HEAD when it isn't on a branch, which is how these are fetched.</summary>
+    internal static string? Head(string folder)
+    {
+        string head = Path.Combine(folder, ".git", "HEAD");
+        return File.Exists(head) && File.ReadAllText(head).Trim() is { Length: 40 } sha && sha.All(char.IsAsciiHexDigitLower) ? sha : null;
     }
 }
 
 /// <summary>A Python of its own, with exactly the packages in a lock file, each checked by its hash.</summary>
-public sealed class PythonEnvironment(Uv uv, string name, string python, Func<IModuleContext, string> lockFile, long bytes) : IRequirement
+/// <param name="earlier">Where the old script's Python for this is, if it set one up, and whether it can be used as it is.</param>
+public sealed class PythonEnvironment(Uv uv, string name, string python, Func<IModuleContext, string> lockFile, long bytes,
+    Func<IModuleContext, (string Python, bool AsItIs)?>? earlier = null) : IRequirement
 {
     private const string Marker = ".modelr-lock";
 
@@ -63,21 +101,35 @@ public sealed class PythonEnvironment(Uv uv, string name, string python, Func<IM
 
     public string Folder(IModuleContext context) => ToolFolders.Of(context, name + "-python", python);
 
-    public string Python(IModuleContext context) => Path.Combine(Folder(context), "bin", "python");
+    public string Python(IModuleContext context) => Earlier(context) is { } found ? found.Python : Path.Combine(Folder(context), "bin", "python");
 
-    public async Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken)
+    public async Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) => Earlier(context) is { } found
+        ? found.AsItIs || await SameLockAsync(VirtualEnvironment(found.Python), context, cancellationToken).ConfigureAwait(false)
+        : File.Exists(Path.Combine(Folder(context), "bin", "python")) && await SameLockAsync(Folder(context), context, cancellationToken).ConfigureAwait(false);
+
+    public string Describe(IModuleContext context) => Earlier(context) is { } found
+        ? $"Update the packages in {VirtualEnvironment(found.Python)} to the exact versions {name} needs"
+        : Plan;
+
+    private (string Python, bool AsItIs)? Earlier(IModuleContext context) => earlier?.Invoke(context) is { } found && File.Exists(found.Python) ? found : null;
+
+    private static string VirtualEnvironment(string pythonPath) => Path.GetDirectoryName(Path.GetDirectoryName(pythonPath))!;
+
+    private async Task<bool> SameLockAsync(string folder, IModuleContext context, CancellationToken cancellationToken)
     {
-        string marker = Path.Combine(Folder(context), Marker);
+        string marker = Path.Combine(folder, Marker);
         // A changed lock file means other packages: then it is set up again.
-        return File.Exists(Python(context)) && File.Exists(marker)
+        return File.Exists(marker)
             && await File.ReadAllTextAsync(marker, cancellationToken).ConfigureAwait(false) == await File.ReadAllTextAsync(lockFile(context), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
     {
-        string folder = Folder(context);
         Dictionary<string, string?> environment = ToolFolders.PythonEnvironment(context);
-        await RunAsync(context, ["venv", "--quiet", "--clear", "--python", python, folder], environment, cancellationToken).ConfigureAwait(false);
+        // The old script's, updated where it is; otherwise a new one of its own.
+        string folder = Earlier(context) is { } found ? VirtualEnvironment(found.Python) : Folder(context);
+        if (Earlier(context) is null)
+            await RunAsync(context, ["venv", "--quiet", "--clear", "--python", python, folder], environment, cancellationToken).ConfigureAwait(false);
         environment["VIRTUAL_ENV"] = folder;
         await RunAsync(context, ["pip", "sync", "--require-hashes", lockFile(context)], environment, cancellationToken).ConfigureAwait(false);
         File.Copy(lockFile(context), Path.Combine(folder, Marker), overwrite: true);
@@ -100,7 +152,9 @@ public sealed record ModelFile(string Path, long Bytes, string? Sha256 = null);
 /// folder by repository and version, so modules that use the same ones share one copy. For a model that needs an
 /// account, the token saved on the Mac is used, and the checksums come from Hugging Face's own list at that version.
 /// </summary>
-public sealed class HuggingFaceFiles(string repository, string revision, IReadOnlyList<ModelFile> files, string plan, bool needsAccount = false)
+/// <param name="earlier">Where the old script kept these files, laid out as in the repository, if it downloaded them.</param>
+public sealed class HuggingFaceFiles(string repository, string revision, IReadOnlyList<ModelFile> files, string plan, bool needsAccount = false,
+    Func<IModuleContext, string?>? earlier = null)
     : IRequirement
 {
     public const string TokenName = "huggingface";
@@ -113,16 +167,28 @@ public sealed class HuggingFaceFiles(string repository, string revision, IReadOn
 
     public bool NeedsAccount => needsAccount;
 
+    public IReadOnlyList<ModelFile> Files => files;
+
     /// <summary>Where the files come from. Tests stand in for Hugging Face.</summary>
     internal string Site { get; init; } = "https://huggingface.co";
 
-    public string Folder(IModuleContext context) =>
-        System.IO.Path.Combine(ToolFolders.Models(context), "modelr", repository.Replace('/', System.IO.Path.DirectorySeparatorChar), revision);
+    /// <summary>Where the files are: this copy, or the old script's, if it has all of them.</summary>
+    public string Folder(IModuleContext context) => IsOurs(context) ? Ours(context) : Earlier(context) ?? Ours(context);
 
     public string PathOf(IModuleContext context, string file) => System.IO.Path.Combine(Folder(context), file);
 
     public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) =>
-        Task.FromResult(files.All(f => new FileInfo(PathOf(context, f.Path)) is { Exists: true } info && info.Length == f.Bytes));
+        Task.FromResult(IsOurs(context) || Earlier(context) is not null);
+
+    private string Ours(IModuleContext context) =>
+        System.IO.Path.Combine(ToolFolders.Models(context), "modelr", repository.Replace('/', System.IO.Path.DirectorySeparatorChar), revision);
+
+    private bool IsOurs(IModuleContext context) =>
+        files.All(f => new FileInfo(System.IO.Path.Combine(Ours(context), f.Path)) is { Exists: true } info && info.Length == f.Bytes);
+
+    // The old script checked each file as it downloaded, and may have linked them, so here being there is enough.
+    private string? Earlier(IModuleContext context) =>
+        earlier?.Invoke(context) is { } folder && files.All(f => File.Exists(System.IO.Path.Combine(folder, f.Path))) ? folder : null;
 
     public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
     {
@@ -136,7 +202,7 @@ public sealed class HuggingFaceFiles(string repository, string revision, IReadOn
                 : await ListAsync(token, cancellationToken).ConfigureAwait(false);
             foreach ((ModelFile file, int number) in files.Select((f, i) => (f, i + 1)))
             {
-                string to = PathOf(context, file.Path);
+                string to = System.IO.Path.Combine(Ours(context), file.Path);
                 if (new FileInfo(to) is { Exists: true } info && info.Length == file.Bytes)
                     continue;
                 context.Say($"Downloading {file.Path}, {file.Bytes / 1e9:0.0} GB ({number} of {files.Count})");
@@ -241,9 +307,19 @@ public sealed class UvProject(Uv uv, GitSource source, string python, string com
 
     public long DownloadBytes => bytes;
 
+    private const string Marker = ".modelr-synced";
+
     public string Program(IModuleContext context) => Path.Combine(source.Folder(context), ".venv", "bin", command);
 
-    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) => Task.FromResult(File.Exists(Program(context)));
+    /// <summary>Its packages match its code: synced by Modelr for this commit, or the old script's, from code Modelr hasn't moved.</summary>
+    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) => Task.FromResult(File.Exists(Program(context))
+        && (source.Untouched(context) || ReadMarker(context) == source.Commit));
+
+    public string Describe(IModuleContext context) =>
+        File.Exists(Program(context)) ? $"Update its Python packages in {source.Folder(context)} to match the code" : Plan;
+
+    private string? ReadMarker(IModuleContext context) =>
+        Path.Combine(source.Folder(context), ".venv", Marker) is var marker && File.Exists(marker) ? File.ReadAllText(marker).Trim() : null;
 
     public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
     {
@@ -256,5 +332,6 @@ public sealed class UvProject(Uv uv, GitSource source, string python, string com
             throw new ModuleFailedException($"Its packages didn't install (uv ended with {exit}). The lines above say why.");
         if (!File.Exists(Program(context)))
             throw new ModuleFailedException($"Its packages installed, but {command} isn't there.");
+        await File.WriteAllTextAsync(Path.Combine(source.Folder(context), ".venv", Marker), source.Commit, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -10,10 +10,19 @@ public static class ToolFolders
 {
     public static string Of(IModuleContext context, string tool, string version) => Path.Combine(context.ToolsFolder, tool, version);
 
-    /// <summary>AI models, shared: they are stored by name and exact version, so sharing is safe and saves space.</summary>
-    public static string Models(IModuleContext context) => Path.Combine(context.ToolsFolder, "models");
+    /// <summary>
+    /// AI models, shared: they are stored by name and exact version, so sharing is safe and saves space. The old script's
+    /// model folder, if there is one, so the tens of GB already downloaded are used.
+    /// </summary>
+    public static string Models(IModuleContext context) => Earlier(context, "models") ?? Path.Combine(context.ToolsFolder, "models");
 
-    public static string Cache(IModuleContext context) => Path.Combine(context.ToolsFolder, "cache");
+    public static string Cache(IModuleContext context) => Earlier(context, "cache") ?? Path.Combine(context.ToolsFolder, "cache");
+
+    /// <summary>A folder or file in the old script's install, if it is there.</summary>
+    public static string? Earlier(IModuleContext context, params string[] path) =>
+        context.EarlierInstall is { } earlier && Path.Combine([earlier, .. path]) is var found && (Directory.Exists(found) || File.Exists(found))
+            ? found
+            : null;
 
     /// <summary>
     /// For any Python tool: keep everything in the tools folder, use only Pythons installed there, send nothing home,

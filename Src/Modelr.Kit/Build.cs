@@ -48,9 +48,18 @@ public sealed class CMakeBuild(GitSource source, string target, IReadOnlyList<st
 
     public long DownloadBytes => 1_000_000_000;
 
+    private const string Marker = ".modelr-built";
+
     public string Program(IModuleContext context) => Path.Combine(source.Folder(context), "build", target);
 
-    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) => Task.FromResult(File.Exists(Program(context)));
+    /// <summary>Built from this code: by Modelr for this commit, or by the old script, from code Modelr hasn't moved.</summary>
+    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) => Task.FromResult(File.Exists(Program(context))
+        && (source.Untouched(context) || ReadMarker(context) == source.Commit));
+
+    public string Describe(IModuleContext context) => File.Exists(Program(context)) ? $"Build {target} again, in {source.Folder(context)}, from the updated code" : Plan;
+
+    private string? ReadMarker(IModuleContext context) =>
+        Path.Combine(source.Folder(context), "build", Marker) is var marker && File.Exists(marker) ? File.ReadAllText(marker).Trim() : null;
 
     public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
     {
@@ -74,5 +83,6 @@ public sealed class CMakeBuild(GitSource source, string target, IReadOnlyList<st
         }
         if (!File.Exists(Program(context)))
             throw new ModuleFailedException($"The build finished, but {target} isn't there.");
+        await File.WriteAllTextAsync(Path.Combine(source.Folder(context), "build", Marker), source.Commit, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -13,7 +13,8 @@ public sealed class ProgramsStuckException(string ids) : Exception("Couldn't sto
 /// Runs a program and makes sure nothing it started outlives it. What it starts is noted while it runs, because a
 /// process whose own parent has gone can't be traced back afterwards.
 /// </summary>
-public sealed class ProgramRunner(DiagLog log)
+/// <param name="network">What every program is told so its downloads go through the agent's speed limit.</param>
+public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, string?>>? network = null)
 {
     private static readonly TimeSpan LookEvery = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(10);
@@ -21,7 +22,11 @@ public sealed class ProgramRunner(DiagLog log)
     public async Task<int> RunAsync(ProgramStart program, Action<string> onLine, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using Process process = Start(program);
+        using Process process = Start(network is null ? program : program with
+        {
+            // The module's own settings win: one that knows better can say so.
+            Environment = new Dictionary<string, string?>(network().Concat(program.Environment).GroupBy(p => p.Key).Select(g => g.Last())),
+        });
         process.StandardInput.Close(); // nobody is there to answer a question
         Task output = Task.WhenAll(ReadAsync(process.StandardOutput, onLine), ReadAsync(process.StandardError, onLine));
         HashSet<ProcessIdentity> started = [];

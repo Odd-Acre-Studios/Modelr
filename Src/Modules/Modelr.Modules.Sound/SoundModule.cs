@@ -15,10 +15,14 @@ public sealed partial class SoundModule : IModule
     private const int Longest = 360;
 
     private static readonly GitSource Source = new("stable-audio-3", "https://github.com/Stability-AI/stable-audio-3.git", Commit,
-        "Get Stable Audio 3 from GitHub, at the version that was checked");
+        "Get Stable Audio 3 from GitHub, at the version that was checked", earlier: "stable-audio-3");
 
     private static readonly PythonEnvironment Python = new(Uv.Current, "stable-audio-3", "3.11",
-        context => Path.Combine(context.ModuleFolder, "Modelr.Modules.Sound.lock.txt"), 600_000_000);
+        context => Path.Combine(context.ModuleFolder, "Modelr.Modules.Sound.lock.txt"), 600_000_000,
+        // The old script's Python, inside its copy: as it is, unless Modelr has since moved that code to another version.
+        earlier: context => Source.IsEarlier(context)
+            ? (Path.Combine(Source.Folder(context), "optimized", "mlx", ".venv", "bin", "python"), Source.Untouched(context))
+            : null);
 
     // The model files Stable Audio 3's larger model needs to make sound, as they were on 2026-12-17.
     private static readonly HuggingFaceFiles Models = new("stabilityai/stable-audio-3-optimized", "30cb2644da54bfa63275d1bc7f1fa67fc718680f",
@@ -26,7 +30,14 @@ public sealed partial class SoundModule : IModule
         new("MLX/dit_medium_f16.npz", 2_907_300_946, "f9e5647ea3225818657d47d47ae4b34afa29c0568206ca89566c1a758944a38e"),
         new("MLX/same_l_decoder_f32.npz", 1_704_311_976, "84924be2122d3a20fce443f40b782d9cd88e8e73707476326003ac47659a2287"),
         new("MLX/t5gemma_f16.npz", 567_443_068, "8deb20489f36d9aec539f26c9c67321f99bc5fe300d470435ed6e76be4f16bbd"),
-    ], "Download Stable Audio 3's model, 5.2 GB, under Stability AI's community license");
+    ], "Download Stable Audio 3's model, 5.2 GB, under Stability AI's community license",
+        earlier: context => EarlierModels(context));
+
+    /// <summary>The old script let Hugging Face's own downloader keep these, in its cache: whichever version it has there.</summary>
+    private static string? EarlierModels(IModuleContext context) =>
+        ToolFolders.Earlier(context, "models", "hub", "models--stabilityai--stable-audio-3-optimized", "snapshots") is { } snapshots
+            ? Directory.EnumerateDirectories(snapshots).FirstOrDefault(s => File.Exists(Path.Combine(s, "MLX", "dit_medium_f16.npz")))
+            : null;
 
     private static readonly Homebrew Ffmpeg = new("ffmpeg", "ffmpeg", "Install ffmpeg with Homebrew, if it isn't there already");
 

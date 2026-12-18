@@ -19,14 +19,23 @@ public sealed partial class App : Application
         {
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             AppHost host = AppHost.CreateReal(action => Dispatcher.UIThread.Post(action), Program.IsDevCopy);
-            // Logged before the app closes, so a crash leaves its reason behind.
-            Dispatcher.UIThread.UnhandledException += (_, e) => host.Log.Crashed("UI thread", e.Exception);
+            // A mistake in a screen is logged and shown, and the app carries on: one button must never close the window.
+            Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                host.Log.Crashed("UI thread", e.Exception);
+                e.Handled = true;
+                host.Report("Something went wrong: " + host.Log.Redactor.Redact(e.Exception.Message) + " It is in the log.");
+            };
             AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             {
                 if (e.ExceptionObject is Exception error)
                     host.Log.Crashed("app", error);
             };
-            TaskScheduler.UnobservedTaskException += (_, e) => host.Log.Crashed("background task", e.Exception);
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                host.Log.Crashed("background task", e.Exception);
+                e.SetObserved();
+            };
 
             var window = new MainWindow(host) { DataContext = new MainWindowViewModel(host) };
             desktop.MainWindow = window;

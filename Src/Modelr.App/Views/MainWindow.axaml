@@ -22,6 +22,15 @@
             </DockPanel>
         </Border>
 
+        <!-- What went wrong, until dismissed. -->
+        <Border x:Name="ProblemBar" DockPanel.Dock="Top" Padding="12,6" Classes="warn"
+                IsVisible="{Binding ProblemText, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+                <Button x:Name="DismissProblemButton" DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissProblemCommand}" />
+                <TextBlock x:Name="ProblemText" Text="{Binding ProblemText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
         <!-- The connection, always in view. The second line keeps its place when empty, so nothing below jumps as it changes. -->
         <Border DockPanel.Dock="Top" Padding="22,12" Background="#1F1F1F">
             <DockPanel>
@@ -72,7 +81,8 @@
             </TabItem>
             <TabItem x:Name="SettingsTab" Header="Settings">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Width="330" Margin="0,22,22,22" Spacing="16">
+                    <ScrollViewer DockPanel.Dock="Right" Width="352">
+                    <StackPanel Width="330" Margin="0,22,22,22" Spacing="16">
                         <Border Classes="card">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="heading" Text="Agent on the Mac" />
@@ -83,6 +93,13 @@
                                     <Button x:Name="CheckAgentButton" Content="Check now" Command="{Binding CheckAgentCommand}" />
                                     <Button x:Name="UpdateAgentButton" Content="Update" Command="{Binding UpdateAgentCommand}" />
                                 </StackPanel>
+                                <TextBlock Text="Download speed limit, in megabits a second (0 for none)" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBox x:Name="DownloadLimitBox" Text="{Binding DownloadLimit}" Width="90" IsEnabled="{Binding IsConnected}" />
+                                    <Button x:Name="SaveDownloadLimitButton" Content="Save" Command="{Binding SaveDownloadLimitCommand}" />
+                                </StackPanel>
+                                <TextBlock Classes="quiet" FontSize="12" TextWrapping="Wrap"
+                                           Text="For everything the agent downloads together: models, tools, Homebrew, git and Python packages." />
                             </StackPanel>
                         </Border>
                         <Border Classes="card">
@@ -100,12 +117,22 @@
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="heading" Text="This app" />
                                 <TextBlock Text="{Binding Title}" />
+                                <TextBlock Classes="quiet" FontSize="12" Text="{Binding About}" />
                                 <TextBlock x:Name="AppUpdateText" Classes="quiet" Text="{Binding AppUpdate.Text}" />
                                 <Button x:Name="CheckAppButton" Content="Check for updates" Command="{Binding CheckAppCommand}"
                                         IsEnabled="{Binding AppUpdate.CanCheck}" />
+                                <CheckBox x:Name="StartWithWindowsBox" Content="Start with Windows" IsChecked="{Binding StartWithWindows}"
+                                          IsEnabled="{Binding CanStartWithWindows}" />
+                                <TextBlock Classes="quiet" FontSize="12" Text="{Binding StartWithWindowsNote}" IsVisible="{Binding !CanStartWithWindows}" />
+                                <CheckBox x:Name="RememberWindowBox" Content="Remember the window's size and position" IsChecked="{Binding RememberWindow}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="OpenLogsButton" Content="Open log folder" Command="{Binding OpenLogsCommand}" />
+                                    <Button x:Name="OpenSettingsFolderButton" Content="Open settings folder" Command="{Binding OpenSettingsFolderCommand}" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>
+                    </ScrollViewer>
                     <v:SettingsView DataContext="{Binding Settings}" />
                 </DockPanel>
             </TabItem>

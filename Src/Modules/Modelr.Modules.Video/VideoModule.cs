@@ -12,7 +12,7 @@ namespace Modelr.Modules.Video;
 public sealed partial class VideoModule : IModule
 {
     private static readonly GitSource Source = new("ltx-2-mlx", "https://github.com/dgrauet/ltx-2-mlx.git",
-        "b82b97e3d000e01361f8cfcb745244b15b89a521", "Get ltx-2-mlx v0.18.0 from GitHub, at the version that was checked");
+        "b82b97e3d000e01361f8cfcb745244b15b89a521", "Get ltx-2-mlx v0.18.0 from GitHub, at the version that was checked", earlier: "ltx-2-mlx");
 
     private static readonly UvProject Python = new(Uv.Current, Source, "3.12", "ltx-2-mlx", 2_000_000_000);
 
@@ -50,7 +50,7 @@ public sealed partial class VideoModule : IModule
         new("vae_encoder_conv.safetensors", 637_887_026),
         new("vocoder.safetensors", 258_315_824),
     ], "Download the LTX-2.5 model, 75 GB, under Lightricks' LTX-2 community license. It needs a free Hugging Face account that has agreed to it",
-        needsAccount: true);
+        needsAccount: true, earlier: context => ToolFolders.Earlier(context, "models", "ltx-2.5-mlx-q8"));
 
     public ModuleDescription Description { get; } = new("video", "Video",
     [

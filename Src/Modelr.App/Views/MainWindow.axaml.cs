@@ -20,7 +20,11 @@ public sealed partial class MainWindow : Window
         Opened += (_, _) => Place();
         PositionChanged += (_, _) => NoteNormal();
         SizeChanged += (_, _) => NoteNormal();
-        Closing += (_, _) => host.Change(s => s with { Window = Placement() });
+        Closing += (_, _) =>
+        {
+            if (host.Settings.RememberWindow)
+                host.Change(s => s with { Window = Placement() });
+        };
     }
 
     private List<ScreenArea> Areas() => [.. Screens.All.Select(s =>
@@ -28,7 +32,7 @@ public sealed partial class MainWindow : Window
 
     private void Place()
     {
-        if (WindowPlacementRules.Restore(_host!.Settings.Window, Areas(), MinWidth, MinHeight) is not { } place)
+        if (!_host!.Settings.RememberWindow || WindowPlacementRules.Restore(_host.Settings.Window, Areas(), MinWidth, MinHeight) is not { } place)
             return;
         Position = new PixelPoint(place.X, place.Y);
         (Width, Height) = (place.Width, place.Height);

@@ -11,6 +11,7 @@ using Modelr.Agent.Health;
 using Modelr.Agent.Jobs;
 using Modelr.Agent.Mac;
 using Modelr.Agent.Modules;
+using Modelr.Agent.Network;
 using Modelr.Agent.Programs;
 using Modelr.Agent.Storage;
 using Modelr.Agent.Updates;
@@ -34,11 +35,12 @@ public sealed class AgentHost : IAsyncDisposable
         Machine = machine;
         LanguageModels = languageModels(Settings);
         Events = new EventHub();
-        var programs = new ProgramRunner(Log);
+        Proxy = new LimitedProxy(Log);
+        var programs = new ProgramRunner(Log, () => Proxy.Environment);
         Modules = ModuleCatalog.Load([AppContext.BaseDirectory, .. options.ModuleFolders], Log);
-        Checks = new ModuleChecks(Folders, programs);
         Secrets = new SecretStore(Path.Combine(options.DataFolder, "secrets"));
         Engine = new JobEngine(Store, Modules, Folders, Settings, programs, machine, LanguageModels, Events, Log, redactor, options, Secrets);
+        Checks = new ModuleChecks(Folders, programs, Engine.EarlierInstall);
         Health = new HealthMonitor(machine, Folders, Engine, Events, Log, options);
         var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("modelr-agent"); // GitHub wants a name, and gets nothing else
@@ -72,6 +74,9 @@ public sealed class AgentHost : IAsyncDisposable
 
     public SecretStore Secrets { get; }
 
+    /// <summary>The way out for every program it starts, under the download limit.</summary>
+    public LimitedProxy Proxy { get; }
+
     public HealthMonitor Health { get; }
 
     public Updater Updates { get; }
@@ -89,6 +94,8 @@ public sealed class AgentHost : IAsyncDisposable
     {
         // Listening first: if another agent has the port, this one stops here and leaves that one's job alone.
         await _web.StartAsync().ConfigureAwait(false);
+        Proxy.Start();
+        ApplyLimit();
         foreach (string left in Directory.EnumerateDirectories(Folders.Work))
             Directory.Delete(left, recursive: true);
         Engine.Start();
@@ -105,9 +112,13 @@ public sealed class AgentHost : IAsyncDisposable
         await Health.DisposeAsync().ConfigureAwait(false);
         await Engine.DisposeAsync().ConfigureAwait(false);
         await _web.DisposeAsync().ConfigureAwait(false);
+        await Proxy.DisposeAsync().ConfigureAwait(false);
         Store.Dispose();
         Log.AgentStopped();
     }
+
+    /// <summary>The download limit, from the settings, for every download on the Mac at once.</summary>
+    internal void ApplyLimit() => Kit.Bandwidth.BytesPerSecond = Settings.Current.DownloadLimitMbps * 125_000L;
 
     private WebApplication BuildWeb(AgentOptions options)
     {

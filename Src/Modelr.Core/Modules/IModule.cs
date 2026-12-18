@@ -32,6 +32,9 @@ public interface IRequirement
 
     long DownloadBytes { get; }
 
+    /// <summary>What setting it up would do here: it can differ, such as updating a copy already on the Mac.</summary>
+    string Describe(IModuleContext context) => Plan;
+
     Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken);
 
     Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken);
@@ -45,6 +48,12 @@ public interface IModuleContext
 
     /// <summary>Where requirements are installed, shared by all modules.</summary>
     string ToolsFolder { get; }
+
+    /// <summary>
+    /// Where tools were installed before Modelr, by the script it replaces, or null if there is no such folder. What is
+    /// there and matches is used as it is, rather than installed again.
+    /// </summary>
+    string? EarlierInstall { get; }
 
     /// <summary>An empty folder for this job, deleted afterwards.</summary>
     string WorkFolder { get; }

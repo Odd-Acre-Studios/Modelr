@@ -1,15 +1,15 @@
 # Progress
 
-**Now:** 0.6.0: a result can go straight into another module (Use in...), and a file can be sent from the PC. Next: "send to
-Unity", then the design session, once there is real
-content to design around (Matt, 2026-12-17: it looks like a mainframe; it should feel like an app for a creative process).
+**Now:** 0.7.0: the tools the old script installed are found and used, a download speed limit, settings like Klakr's, and an
+older agent can't crash the app. Next: the design session (Matt, 2026-12-17: it looks like a mainframe; it should feel like an
+app for a creative process). "Send to Unity" is skipped for now.
 
 | Phase | | Status |
 |---|---|---|
 | 1 | Agent and queue, with a fake module | Done, 2026-12-17 |
 | 2 | Install and update on the Mac, real heat and health | Done, 2026-12-17 (0.1.0 on the real Mac) |
 | 3 | The app and its connection | Done, 2026-12-17 (0.2.0, 0.3.0). Design still to do |
-| 4 | Image, Sound, 3D model, Game-ready, Video | All built, 2026-12-17, with use as input. None tried on the real Mac yet. Next: send to Unity |
+| 4 | Image, Sound, 3D model, Game-ready, Video | All built, 2026-12-17, with use as input, using what the old script installed. None tried on the real Mac yet |
 | 5 | Overnight runs | |
 
 ## Releasing
@@ -38,6 +38,25 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - Video's model (75 GB) needs a Hugging Face account that has agreed to Lightricks' license. Its checksums are only shown to
   such an account, so they are read at setup from the pinned version. A stopped download carries on where it was.
 
+## What the old script installed
+
+The Mac already has every tool, in `~/ai-studio`, and Matt won't install them again. Each module looks there first (the folder
+is an agent setting):
+
+- The same version: used as it is, nothing installed.
+- Another version: setup offers "Update ... in ~/ai-studio ...", done in place, only when agreed. Source code moves to the
+  pinned commit, and what was built from it is built again. mflux is updated in its own uv folder.
+- Homebrew programs (Blender, ffmpeg, cmake, uv): Homebrew updates them. Blender installed another way is left alone, with a
+  message.
+- AI models: used if all their files are there. Their versions aren't compared: the old script pinned the same ones.
+
+## The download speed limit
+
+Settings > Agent on the Mac. One limit for everything the agent downloads at once, 800 megabits a second unless changed.
+Programs it starts (Homebrew, git, uv, Python packages, the tools' own model downloads) are pointed at a relay inside the agent
+that slows them to it; it only passes encrypted web connections, and listens on the Mac itself only. Tried with real curl and
+git through it: 1.99 MB/s against a limit of 2.
+
 ## Left for later
 
 - Temperatures, fan speed and power on the gauges: macOS only gives these to an administrator through its own tool. Look for
@@ -58,3 +77,6 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - **2026-12-17:** installing on the Mac comes before the app (Matt), so the app is built against the real agent.
 - **2026-12-17:** releases are tested and built on Linux and don't wait for GitHub's Macs, which are in short supply (Matt).
 - **2026-12-17:** the agent looks for updates every hour but installs one only when asked.
+- **2026-12-17:** an agent that doesn't know a request gets a message in the app, never a crash (Matt). Anything unexpected in
+  a screen is logged and shown, and the app carries on.
+- **2026-12-17:** a download speed limit for everything, set in the app (Matt: the Mac is first behind the firewall).

@@ -87,7 +87,12 @@ internal static class AgentApi
             return Results.Ok(agent.Secrets.Names());
         });
         web.MapGet("/settings", () => agent.Settings.Current);
-        web.MapPut("/settings", (AgentSettings settings) => agent.Settings.Save(settings));
+        web.MapPut("/settings", (AgentSettings settings) =>
+        {
+            AgentSettings saved = agent.Settings.Save(settings);
+            agent.ApplyLimit();
+            return saved;
+        });
     }
 
     /// <summary>

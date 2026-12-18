@@ -12,12 +12,16 @@ namespace Modelr.App.Services;
 public sealed class AppHost : IAsyncDisposable
 {
     private readonly IAppSettingsStore _store;
+    private readonly Action<bool>? _startWithWindows;
     private readonly IDisposable? _sink;
 
     /// <param name="post">Runs something on the UI thread.</param>
     public AppHost(IDiagSink sink, IAppSettingsStore store, Func<DiagLog, ISshTools> ssh, Func<ConnectionSettings, ITunnel> open,
-        IUpdater updater, TimeProvider time, Action<Action> post, bool devCopy, ResultFiles results, IShell shell)
+        IUpdater updater, TimeProvider time, Action<Action> post, bool devCopy, ResultFiles results, IShell shell,
+        Action<bool>? startWithWindows = null, string dataFolder = "")
     {
+        _startWithWindows = startWithWindows;
+        DataFolder = dataFolder;
         Results = results;
         Shell = shell;
         _store = store;
@@ -49,20 +53,35 @@ public sealed class AppHost : IAsyncDisposable
 
     public ResultFiles Results { get; }
 
+    /// <summary>Something went wrong that the person should know about. Shown in the window's message bar.</summary>
+    public event Action<string>? Problem;
+
+    public void Report(string problem) => Post(() => Problem?.Invoke(problem));
+
     public IShell Shell { get; }
+
+    /// <summary>Where the settings and logs are.</summary>
+    public string DataFolder { get; }
+
+    /// <summary>Only an installed copy can start with Windows: another would point Windows at a build folder.</summary>
+    public bool CanStartWithWindows => _startWithWindows is not null;
 
     public UpdateService Updates { get; }
 
     public static AppHost CreateReal(Action<Action> post, bool devCopy)
     {
         AppPaths paths = AppPaths.ForCurrentUser(devCopy);
+        var updater = new VelopackUpdater();
+        Action<bool>? startWithWindows = updater.IsInstalled && Environment.ProcessPath is { } exe ? on => new AutoStart().Apply(on, exe) : null;
         return new AppHost(new FileDiagSink(paths.Logs, "modelr"), new AppSettingsFile(paths.Settings), log => new SshTools(log),
-            SshTunnel.Open, new VelopackUpdater(), TimeProvider.System, post, devCopy, new ResultFiles(paths.Results), new WindowsShell());
+            SshTunnel.Open, updater, TimeProvider.System, post, devCopy, new ResultFiles(paths.Results), new WindowsShell(), startWithWindows, paths.Root);
     }
 
     public void Start()
     {
         Log.AppStarted(Version, DevCopy);
+        // Every time, so an update that moves the program re-points Windows at it.
+        _startWithWindows?.Invoke(Settings.StartWithWindows);
         Updates.Start();
         Link.Use(Settings.Connection);
     }
@@ -74,6 +93,8 @@ public sealed class AppHost : IAsyncDisposable
         if (next == Settings)
             return null;
         bool reconnect = next.Connection != Settings.Connection;
+        if (next.StartWithWindows != Settings.StartWithWindows)
+            _startWithWindows?.Invoke(next.StartWithWindows);
         Settings = next;
         HideDetails();
         if (reconnect)

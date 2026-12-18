@@ -294,7 +294,7 @@ public sealed class JobEngine(
         try
         {
             var context = new ModuleContext(entry.Folder, folders.Tools, work, programs,
-                line => Say(running, line), percent => Progress(running, percent), secrets.Read);
+                line => Say(running, line), percent => Progress(running, percent), secrets.Read, EarlierInstall());
             IReadOnlyList<IRequirement> missing = await context.MissingAsync(module, cancellationToken).ConfigureAwait(false);
             if (job.Kind == JobKind.Setup)
             {
@@ -325,10 +325,10 @@ public sealed class JobEngine(
             throw new ModuleFailedException($"There isn't enough free space. It needs about {needed / 1_000_000_000.0:0.0} GB.");
         foreach (IRequirement requirement in missing)
         {
-            context.Say(requirement.Plan);
+            context.Say(requirement.Describe(context));
             await requirement.EnsureAsync(context, cancellationToken).ConfigureAwait(false);
             if (!await requirement.IsMetAsync(context, cancellationToken).ConfigureAwait(false))
-                throw new ModuleFailedException($"'{requirement.Plan}' finished, but it still isn't in place.");
+                throw new ModuleFailedException($"'{requirement.Describe(context)}' finished, but it still isn't in place.");
         }
         context.Say(missing.Count == 0 ? "Everything was already in place." : "Everything is in place.");
     }
@@ -391,6 +391,10 @@ public sealed class JobEngine(
             // Still held open for a moment. It is cleared the next time the agent starts.
         }
     }
+
+    /// <summary>The old script's folder, if this Mac has one.</summary>
+    internal string? EarlierInstall() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), settings.Current.EarlierInstall);
 
     private bool TooHot => Heat >= settings.Current.HeatLimit;
 

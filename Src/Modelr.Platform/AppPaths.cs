@@ -14,6 +14,8 @@ public sealed class AppPaths(string root)
     public static AppPaths ForCurrentUser(bool dev) =>
         new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Modelr", dev ? "Dev" : "App"));
 
+    public string Root { get; } = root;
+
     public string Settings { get; } = Path.Combine(root, "settings.json");
 
     public string Logs { get; } = Path.Combine(root, "logs");

@@ -63,14 +63,15 @@ internal sealed class UiHarness : IAsyncDisposable
         Address = "192.0.2.10", User = "someone", Alias = "my-mac", SshProgram = @"C:\ssh\ssh.exe", SshConfig = @"C:\ssh\config",
     };
 
-    public static UiHarness Start(AppSettings? saved = null, LocalAgent? agent = null, FakeUpdater? updater = null)
+    public static UiHarness Start(AppSettings? saved = null, LocalAgent? agent = null, FakeUpdater? updater = null, int? agentPort = null,
+        MemoryStore? store = null)
     {
         var ssh = new FakeSsh();
-        var store = new MemoryStore { Saved = saved ?? new AppSettings() };
+        store ??= new MemoryStore { Saved = saved ?? new AppSettings() };
         var sink = new MemorySink();
-        var host = new AppHost(sink, store, _ => ssh, _ => agent is null ? Refused() : new DirectTunnel(agent.Port),
+        var host = new AppHost(sink, store, _ => ssh, _ => agentPort is { } port ? new DirectTunnel(port) : agent is null ? Refused() : new DirectTunnel(agent.Port),
             updater ?? new FakeUpdater(), TimeProvider.System, action => Dispatcher.UIThread.Post(action), devCopy: true,
-            new ResultFiles(Path.Combine(Scratch, "results.json")), new FakeShell());
+            new ResultFiles(Path.Combine(Scratch, "results.json")), new FakeShell(), on => StartsWithWindows = on, Scratch);
         var window = new MainWindow(host) { DataContext = new MainWindowViewModel(host) };
         window.Show();
         host.Start();
@@ -84,6 +85,9 @@ internal sealed class UiHarness : IAsyncDisposable
         ?? throw new InvalidOperationException("Not shown: " + name);
 
     public FakeShell Shell => (FakeShell)Host.Shell;
+
+    /// <summary>What Start with Windows was last set to, as Windows would have been told.</summary>
+    public static bool? StartsWithWindows { get; private set; }
 
     /// <summary>Several lines, with Enter between them, as a person types them.</summary>
     public void TypeLines(string name, params string[] lines)

@@ -243,7 +243,8 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
         {
-            Say((queued > 0 ? $"{queued} queued before the connection was lost." : "The connection was lost. Nothing was queued."), problem: true);
+            string why = exception is AgentException ? exception.Message : "The connection was lost.";
+            Say((queued > 0 ? $"{queued} queued, then: " : "Nothing was queued. ") + why, problem: true);
             return;
         }
         Say(queued == 1 ? "Queued." : $"Queued {queued}.");
@@ -262,7 +263,7 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
         {
-            Say("The connection was lost. Try again once it's back.", problem: true);
+            Say(exception is AgentException ? exception.Message : "The connection was lost. Try again once it's back.", problem: true);
         }
     }
 

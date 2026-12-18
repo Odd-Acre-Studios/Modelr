@@ -32,6 +32,9 @@ files, its tests.
 - What it needs is a list of `IRequirement`s, each pinned to an exact version and safe to repeat, so install = repair. Two
   modules can share one; a new version gets its own folder, so changing it for one can't affect the other.
 - Anything two modules need (running programs, downloads, naming, heat, memory) belongs to the agent, written once.
+- A requirement looks for an earlier install first (`context.EarlierInstall`) and uses it as it is when it is the pinned
+  version. When it isn't, its `Describe` says "Update ... in ...", and `EnsureAsync` updates it where it is.
+- Every download goes under the one speed limit: through `Download` in the agent, or, for a program, the relay it is given.
 - Modules never call each other. Joining them up is a workflow that passes results along.
 - The contract tests run against every module found.
 

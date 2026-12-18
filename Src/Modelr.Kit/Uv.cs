@@ -19,9 +19,22 @@ public sealed class Uv(string version, string sha256) : IRequirement
 
     public long DownloadBytes => 20_000_000;
 
-    public string Program(IModuleContext context) => Path.Combine(ToolFolders.Of(context, "uv", version), "uv");
+    /// <summary>This copy, or one already on the Mac: any uv installs tools the same way.</summary>
+    public string Program(IModuleContext context) => Found(context) ?? Ours(context);
 
-    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) => Task.FromResult(File.Exists(Program(context)));
+    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) => Task.FromResult(Found(context) is not null);
+
+    private string Ours(IModuleContext context) => Path.Combine(ToolFolders.Of(context, "uv", version), "uv");
+
+    private string? Found(IModuleContext context)
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return new[]
+        {
+            Ours(context), ToolFolders.Earlier(context, "bin", "uv"), "/opt/homebrew/bin/uv", "/usr/local/bin/uv",
+            Path.Combine(home, ".local", "bin", "uv"), Path.Combine(home, ".cargo", "bin", "uv"),
+        }.FirstOrDefault(File.Exists);
+    }
 
     public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
     {
@@ -40,7 +53,7 @@ public sealed class Uv(string version, string sha256) : IRequirement
         string uv = Directory.EnumerateFiles(unpacked, "uv", SearchOption.AllDirectories).FirstOrDefault()
             ?? throw new ModuleFailedException("The uv download didn't have uv in it.");
         Directory.CreateDirectory(folder);
-        File.Move(uv, Program(context), overwrite: true);
+        File.Move(uv, Ours(context), overwrite: true);
         Directory.Delete(unpacked, recursive: true);
         File.Delete(archive);
     }
@@ -57,17 +70,44 @@ public sealed class PythonTool(Uv uv, string package, string version, string pyt
 
     public long DownloadBytes => bytes;
 
-    public string Program(IModuleContext context) => Path.Combine(ToolFolders.Of(context, package, version), "bin", command);
+    /// <summary>This copy, or the old script's, which installed the same tool the same way.</summary>
+    public string Program(IModuleContext context) => File.Exists(Ours(context)) ? Ours(context) : Earlier(context) ?? Ours(context);
 
-    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) => Task.FromResult(File.Exists(Program(context)));
+    /// <summary>Installed, and the version that was checked; the old script's may be another, until updated where it is.</summary>
+    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) =>
+        Task.FromResult(File.Exists(Ours(context)) || Earlier(context) is not null && (EarlierVersion(context) ?? version) == version);
+
+    public string Describe(IModuleContext context) => !File.Exists(Ours(context)) && Earlier(context) is not null && EarlierVersion(context) is { } found
+        ? $"Update {package} in {context.EarlierInstall} from {found} to {version}"
+        : Plan;
+
+    private string Ours(IModuleContext context) => Path.Combine(ToolFolders.Of(context, package, version), "bin", command);
+
+    private string? Earlier(IModuleContext context) => ToolFolders.Earlier(context, "bin", command);
+
+    /// <summary>
+    /// The version the old script installed, from the package's own record in uv's folder for it, or null if that can't
+    /// be told: then it is used as it is.
+    /// </summary>
+    internal string? EarlierVersion(IModuleContext context)
+    {
+        if (ToolFolders.Earlier(context, "tools", package, "lib") is not { } lib)
+            return null;
+        string prefix = package.Replace('-', '_') + "-";
+        return Directory.EnumerateDirectories(lib, "*.dist-info", SearchOption.AllDirectories).Select(Path.GetFileName)
+            .Where(name => name!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Select(name => name![prefix.Length..^".dist-info".Length]).FirstOrDefault();
+    }
 
     public async Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken)
     {
+        // The old script's copy is updated where it is; otherwise this one is installed in its own folder.
+        bool inPlace = Earlier(context) is not null;
         string folder = ToolFolders.Of(context, package, version);
         Dictionary<string, string?> environment = ToolFolders.PythonEnvironment(context);
-        environment["UV_TOOL_DIR"] = Path.Combine(folder, "tools");
-        environment["UV_TOOL_BIN_DIR"] = Path.Combine(folder, "bin");
-        int exit = await context.RunProgramAsync(new ProgramStart(uv.Program(context), ["tool", "install", "--python", python, $"{package}=={version}"])
+        environment["UV_TOOL_DIR"] = inPlace ? Path.Combine(context.EarlierInstall!, "tools") : Path.Combine(folder, "tools");
+        environment["UV_TOOL_BIN_DIR"] = inPlace ? Path.Combine(context.EarlierInstall!, "bin") : Path.Combine(folder, "bin");
+        int exit = await context.RunProgramAsync(new ProgramStart(uv.Program(context), ["tool", "install", "--force", "--python", python, $"{package}=={version}"])
         {
             Environment = environment,
         }, cancellationToken).ConfigureAwait(false);

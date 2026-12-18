@@ -43,6 +43,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         host.Link.StateChanged += state => host.Post(() => ShowLink(state));
         host.Link.Received += update => host.Post(() => Receive(update));
         host.Updates.StateChanged += ShowAppUpdate;
+        host.Problem += problem => ProblemText = problem;
         ShowLink(host.Link.State);
         ShowAppUpdate(host.Updates.State);
         if (ConnectionRules.Problems(host.Settings.Connection).Count > 0)
@@ -50,6 +51,33 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     public string Title => "Modelr v" + AppHost.Version + (_host.DevCopy ? " (dev)" : "");
+
+    public string About => $".NET {Environment.Version}, {System.Runtime.InteropServices.RuntimeInformation.OSDescription}";
+
+    public bool CanStartWithWindows => _host.CanStartWithWindows;
+
+    public string StartWithWindowsNote => _host.CanStartWithWindows ? "" : "Only the installed app can start with Windows.";
+
+    public bool StartWithWindows
+    {
+        get => _host.Settings.StartWithWindows;
+        set
+        {
+            _host.Log.UserAction(value ? "start with Windows" : "don't start with Windows");
+            ProblemText = _host.Change(s => s with { StartWithWindows = value }) ?? ProblemText;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool RememberWindow
+    {
+        get => _host.Settings.RememberWindow;
+        set
+        {
+            ProblemText = _host.Change(s => s with { RememberWindow = value, Window = value ? s.Window : null }) ?? ProblemText;
+            OnPropertyChanged();
+        }
+    }
 
     public HealthViewModel Health { get; }
 
@@ -94,6 +122,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RemoveTokenCommand))]
     public partial bool HasToken { get; private set; }
 
+    /// <summary>What went wrong, until dismissed.</summary>
+    [ObservableProperty]
+    public partial string? ProblemText { get; private set; }
+
+    /// <summary>Megabits a second, or 0 for none: the agent's setting, kept on the Mac.</summary>
+    [ObservableProperty]
+    public partial string DownloadLimit { get; set; } = "";
+
     [ObservableProperty]
     public partial UpdateBanner? Banner { get; private set; }
 
@@ -127,10 +163,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _host.Log.UserAction("save the Hugging Face token");
         string value = Token.Trim();
         Token = "";
-        string? problem = await client.SaveSecretAsync(HuggingFace, value, CancellationToken.None);
+        if (await client.SaveSecretAsync(HuggingFace, value, CancellationToken.None) is { } problem)
+        {
+            ProblemText = problem;
+            return;
+        }
         ShowSecrets(await client.SecretsAsync(CancellationToken.None));
-        if (problem is not null)
-            TokenText = problem;
     });
 
     private bool CanRemoveToken => IsConnected && HasToken;
@@ -154,6 +192,30 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void DismissProblem() => ProblemText = null;
+
+    [RelayCommand]
+    private void OpenLogs() => _host.Shell.Open(Path.Combine(_host.DataFolder, "logs"));
+
+    [RelayCommand]
+    private void OpenSettingsFolder() => _host.Shell.Open(_host.DataFolder);
+
+    [RelayCommand(CanExecute = nameof(CanCheckAgent))]
+    private Task SaveDownloadLimit() => AskAsync(async client =>
+    {
+        if (!int.TryParse(DownloadLimit.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int mbps))
+        {
+            ProblemText = "The download limit should be a whole number of megabits a second, or 0 for no limit.";
+            return;
+        }
+        _host.Log.UserAction("change the download limit");
+        // The agent's other settings as they are, with only this one changed.
+        Core.Settings.AgentSettings saved = await client.SaveSettingsAsync(
+            await client.SettingsAsync(CancellationToken.None) with { DownloadLimitMbps = mbps }, CancellationToken.None);
+        DownloadLimit = saved.DownloadLimitMbps.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    });
+
+    [RelayCommand]
     private Task CheckApp()
     {
         _host.Log.UserAction("check for an app update");
@@ -171,6 +233,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         Link = state;
         IsConnected = state.Status == LinkStatus.Connected;
+        SaveDownloadLimitCommand.NotifyCanExecuteChanged();
         SaveTokenCommand.NotifyCanExecuteChanged();
         RemoveTokenCommand.NotifyCanExecuteChanged();
         Health.ShowConnected(IsConnected);
@@ -178,21 +241,32 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _ = RefreshAsync();
     }
 
-    private Task RefreshAsync() => AskAsync(async client =>
+    /// <summary>Everything, asked for afresh. Each part on its own, so one an older agent can't answer doesn't stop the rest.</summary>
+    private async Task RefreshAsync()
     {
-        StatusView status = await client.StatusAsync(CancellationToken.None);
-        ShowAgent(status.Update);
-        ShowQueue(status.Queue);
-        ShowSecrets(await client.SecretsAsync(CancellationToken.None));
-        Health.Start(await client.HealthAsync(CancellationToken.None), status.HeatLimit);
+        await AskAsync(async client =>
+        {
+            StatusView status = await client.StatusAsync(CancellationToken.None);
+            ShowAgent(status.Update);
+            ShowQueue(status.Queue);
+            if (ReleaseVersion.IsNewer(AppHost.Version, status.Update.Current) && !_host.DevCopy)
+                ProblemText = $"The agent on the Mac is v{status.Update.Current}, older than this app. Update it in Settings, under Agent on the Mac.";
+            Health.Start(await client.HealthAsync(CancellationToken.None), status.HeatLimit);
+        });
+        await AskAsync(async client => ShowSecrets(await client.SecretsAsync(CancellationToken.None)), quietly: true);
+        await AskAsync(async client => DownloadLimit = (await client.SettingsAsync(CancellationToken.None)).DownloadLimitMbps
+            .ToString(System.Globalization.CultureInfo.InvariantCulture), quietly: true);
+        await AskAsync(async client =>
+        {
         List<ModuleView> modules = await client.ModulesAsync(CancellationToken.None);
         _names = modules.ToDictionary(m => m.Id, m => m.Description?.Name ?? m.Id);
         JobsView jobs = await client.JobsAsync(CancellationToken.None);
         Make.Show(modules, [.. jobs.Finished.SelectMany(j => j.Results)]);
         await ShowJobsAsync(jobs);
-        if (status.Update.State != UpdateState.Idle)
+        });
+        if (Agent is { State: not UpdateState.Idle })
             await FollowAsync();
-    });
+    }
 
     /// <summary>Shows an agent update as it goes, until it is done or the agent restarts.</summary>
     private async Task FollowAsync()
@@ -214,13 +288,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private async Task AskAsync(Func<AgentClient, Task> ask)
+    /// <param name="quietly">For what an older agent may not know: then it is simply left out.</param>
+    private async Task AskAsync(Func<AgentClient, Task> ask, bool quietly = false)
     {
         if (_host.Link.Client is not { } client)
             return;
         try
         {
             await ask(client);
+        }
+        catch (AgentException exception)
+        {
+            if (!quietly)
+                ProblemText = exception.Message;
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or ObjectDisposedException or IOException)
         {

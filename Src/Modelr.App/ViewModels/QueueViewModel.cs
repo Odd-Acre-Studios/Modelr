@@ -127,6 +127,10 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
         {
             await ask(client);
         }
+        catch (AgentException exception)
+        {
+            host.Report(exception.Message);
+        }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
         {
             // The link says the connection went; the queue shows how things are once it is back.

@@ -227,7 +227,16 @@ public sealed class Updater(
             string expected = (await http.GetStringAsync(from + ".sha256", cancellationToken).ConfigureAwait(false)).Split(' ')[0].Trim();
             await using (Stream download = await http.GetStreamAsync(from, cancellationToken).ConfigureAwait(false))
             await using (FileStream file = File.Create(archive))
-                await download.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
+            {
+                // Under the same speed limit as every other download.
+                byte[] buffer = new byte[1 << 20];
+                int read;
+                while ((read = await download.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    await Kit.Bandwidth.UseAsync(read, cancellationToken).ConfigureAwait(false);
+                }
+            }
 
             await using (FileStream file = File.OpenRead(archive))
             {
