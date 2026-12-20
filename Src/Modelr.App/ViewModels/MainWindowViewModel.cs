@@ -258,9 +258,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
         List<ModuleView> modules = await client.ModulesAsync(CancellationToken.None);
         _names = modules.ToDictionary(m => m.Id, m => m.Description?.Name ?? m.Id);
+        int fetch = ++_jobsFetched;
         JobsView jobs = await client.JobsAsync(CancellationToken.None);
         Make.Show(modules, [.. jobs.Finished.SelectMany(j => j.Results)]);
-        await ShowJobsAsync(jobs);
+        if (fetch == _jobsFetched)
+            await ShowJobsAsync(jobs);
         });
         if (Agent is { State: not UpdateState.Idle })
             await FollowAsync();
@@ -341,12 +343,26 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _jobsAsked = true;
         await Task.Delay(TimeSpan.FromMilliseconds(250));
         _jobsAsked = false;
-        await AskAsync(async client => await ShowJobsAsync(await client.JobsAsync(CancellationToken.None)));
+        await AskAsync(FetchJobsAsync);
         if (_modulesChanged)
         {
             _modulesChanged = false;
             await AskAsync(async client => Make.Show(await client.ModulesAsync(CancellationToken.None), [.. Results.Results.Select(r => r.File)]));
         }
+    }
+
+    private int _jobsFetched;
+
+    /// <summary>
+    /// The jobs, asked for afresh. Only the newest answer is shown: two can be on their way at once, and an older one
+    /// arriving last would show jobs as they were, with nothing coming to correct it.
+    /// </summary>
+    private async Task FetchJobsAsync(AgentClient client)
+    {
+        int fetch = ++_jobsFetched;
+        JobsView jobs = await client.JobsAsync(CancellationToken.None);
+        if (fetch == _jobsFetched)
+            await ShowJobsAsync(jobs);
     }
 
     private async Task ShowJobsAsync(JobsView jobs)

@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** 0.10.0: a file chosen on this PC is sent to the Mac as part of making, in one click, and stays chosen; a file
+**Now:** 0.10.1: the queue could show jobs as they were a moment before, when two refreshes crossed; only the newest is shown now. 0.10.0: a file chosen on this PC is sent to the Mac as part of making, in one click, and stays chosen; a file
 name is suggested from the input file or the prompt, and used when none is typed. 0.9.2: Game-ready takes FBX. 0.9.1: the
 progress bars move, and the window stays usable while the Mac works. Each module reads how far its
 tool has got from what the tool prints, and a bar moves without a number while a tool says nothing. Updates from the Mac are
