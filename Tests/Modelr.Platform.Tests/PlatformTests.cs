@@ -80,6 +80,28 @@ public sealed class PlatformTests : IDisposable
         File.ReadAllText(key + ".pub").Trim().Should().StartWith("ssh-ed25519 ").And.EndWith(" modelr", "it doesn't name this PC or its user");
     }
 
+    /// <summary>
+    /// The record of results from before they could be removed is read as it was: what was saved stays saved, and is not
+    /// downloaded again. A saved result whose file is then deleted is removed, for good.
+    /// </summary>
+    [Fact]
+    public void ResultsSavedBeforeStaySavedAndADeletedOneIsRemovedForGood()
+    {
+        string picture = Path.Combine(_folder, "fox.png"), index = Path.Combine(_folder, "results.json");
+        File.WriteAllText(picture, "x");
+        File.WriteAllText(index, System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["id1"] = picture }));
+
+        var results = new ResultFiles(index);
+        results.PathOf("id1").Should().Be(picture);
+        results.Saved().Select(f => f.Name).Should().Equal("fox.png");
+        results.IsRemoved("id1").Should().BeFalse();
+
+        File.Delete(picture);
+        results.IsRemoved("id1").Should().BeTrue();
+        new ResultFiles(index).IsRemoved("id1").Should().BeTrue("remembered");
+        new ResultFiles(index).Saved().Should().BeEmpty();
+    }
+
     [Fact]
     public void StartWithWindowsPointsAtTheProgramAndCanBeTurnedOff()
     {

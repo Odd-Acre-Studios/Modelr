@@ -86,6 +86,24 @@ public sealed class AgentClient(int port) : IDisposable
             .ConfigureAwait(false);
     }
 
+    /// <summary>Every file on the Mac: results, and files sent from this PC. Newest first.</summary>
+    public Task<List<FileView>> FilesAsync(CancellationToken cancellationToken) => GetAsync<List<FileView>>("/files", cancellationToken);
+
+    /// <summary>Deletes a file on the Mac. The agent refuses one that a job still waiting needs.</summary>
+    public Task DeleteFileAsync(string id, CancellationToken cancellationToken) => SendEmptyAsync(HttpMethod.Delete, "/files/" + id, cancellationToken);
+
+    /// <summary>Removes a finished job from the history. Its results stay.</summary>
+    public Task RemoveJobAsync(string id, CancellationToken cancellationToken) => SendEmptyAsync(HttpMethod.Delete, "/jobs/" + id, cancellationToken);
+
+    public Task ClearFinishedAsync(CancellationToken cancellationToken) => SendEmptyAsync(HttpMethod.Post, "/jobs/clear", cancellationToken);
+
+    private async Task SendEmptyAsync(HttpMethod method, string path, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        await EnsureAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Saves a file from the Mac, to a temporary name first, so a half-downloaded one never looks finished.</summary>
     public async Task DownloadAsync(string id, string to, CancellationToken cancellationToken)
     {

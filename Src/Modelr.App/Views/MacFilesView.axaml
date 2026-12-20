@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views"
+             xmlns:vm="using:Modelr.App.ViewModels"
+             x:Class="Modelr.App.Views.MacFilesView"
+             x:DataType="vm:MacFilesViewModel">
+    <!-- Every file on the Mac: mark some, and the agent deletes them. -->
+    <StackPanel Margin="48,8,48,40" Spacing="12">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="MarkAllButton" Content="Mark all" Command="{Binding MarkAllCommand}" ToolTip.Tip="Marks every file, or none if all are marked" />
+                <Button x:Name="DeleteMarkedButton" Content="Delete marked..." Command="{Binding DeleteMarkedCommand}" ToolTip.Tip="Asks first" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <TextBlock Classes="heading" Text="Files on the Mac" />
+                <TextBlock x:Name="MacFilesSummary" Classes="quiet" FontSize="12" Text="{Binding Summary}" />
+            </StackPanel>
+        </DockPanel>
+        <Border x:Name="MacFilesQuestion" Classes="warn" CornerRadius="10" Padding="14,10"
+                IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="ConfirmMacFilesButton" Content="Delete" Command="{Binding ConfirmCommand}" Classes="accent" MinHeight="36" />
+                    <Button x:Name="CancelMacFilesButton" Content="Keep them" Command="{Binding CancelQuestionCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Question}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F5D9A8" />
+            </DockPanel>
+        </Border>
+        <TextBlock x:Name="MacFilesMessage" Text="{Binding Message}" Classes="quiet" IsVisible="{Binding Message.Length}" TextWrapping="Wrap" />
+        <TextBlock Classes="quiet" Text="Nothing is on the Mac." IsVisible="{Binding !Files.Count}" />
+        <ItemsControl x:Name="MacFileList" ItemsSource="{Binding Files}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MacFileViewModel">
+                    <Border BorderBrush="#24262B" BorderThickness="0,1,0,0" Padding="0,6">
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsMarked}" AutomationProperties.AutomationId="{Binding Name}" Margin="0,0,8,0" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Classes="quiet" FontSize="12" Width="90" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" Classes="quiet" FontSize="12" Width="70" TextAlignment="Right" VerticalAlignment="Center" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Width="200" VerticalAlignment="Center">
+                                <Border Classes="swatch" Width="8" Height="8" Background="{Binding Module, Converter={x:Static v:ModuleTint.Instance}}" />
+                                <TextBlock Text="{Binding MadeBy}" Classes="quiet" FontSize="12" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

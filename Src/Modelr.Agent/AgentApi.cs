@@ -67,6 +67,27 @@ internal static class AgentApi
 
         web.MapPost("/files", (string name, HttpContext http) => ReceiveAsync(agent, name, http));
         web.MapGet("/files/{id}", (string id) => SendFile(agent, id));
+        web.MapGet("/files", () => agent.Store.AllFiles().Select(file =>
+            // One kept before files said what made them: its job still can, while it is there.
+            file is { Module: null, JobId: { } job } && agent.Store.Get(job) is { } made
+                ? JobEngine.View(file with { Module = made.Module, About = made.Values.GetValueOrDefault("prompt") })
+                : JobEngine.View(file)));
+        web.MapDelete("/files/{id}", (string id) => DeleteFile(agent, id));
+        web.MapDelete("/jobs/{id}", (string id) =>
+        {
+            if (agent.Store.Get(id) is null)
+                return NotFound("job");
+            if (!agent.Store.DeleteFinished(id))
+                return Problem(HttpStatusCode.Conflict, "That job hasn't finished. Cancel it first.");
+            agent.Engine.ListsChanged();
+            return Results.NoContent();
+        });
+        web.MapPost("/jobs/clear", () =>
+        {
+            int cleared = agent.Store.ClearFinished();
+            agent.Engine.ListsChanged();
+            return Results.Ok(cleared);
+        });
 
         // Which secrets are saved, by name. Their values never leave the Mac.
         web.MapGet("/secrets", () => agent.Secrets.Names());
@@ -192,6 +213,23 @@ internal static class AgentApi
         }
         string shown = Path.GetFileName(name.Replace('\\', '/'));
         return Results.Ok(JobEngine.View(agent.Store.AddFile(null, shown, path, new FileInfo(path).Length)));
+    }
+
+    /// <summary>Deletes a file on the Mac, unless a job that hasn't finished needs it.</summary>
+    private static IResult DeleteFile(AgentHost agent, string id)
+    {
+        if (agent.Store.File(id) is not { } file)
+            return NotFound("file");
+        if (agent.Engine.InUse(id))
+            return Problem(HttpStatusCode.Conflict, $"A job that hasn't finished uses {file.Name}. It can be deleted once that job is done.");
+        // Only from Modelr's own folders: a result swapped for a link elsewhere is forgotten, not followed.
+        string? path = file.JobId is null && file.Module is null ? agent.Folders.InsideInputs(file.Path) : agent.Folders.InsideOutput(file.Path);
+        if (path is not null && File.Exists(path))
+            File.Delete(path);
+        agent.Store.DeleteFile(id);
+        agent.Log.FileDeleted(file.Name);
+        agent.Engine.ListsChanged();
+        return Results.NoContent();
     }
 
     private static IResult SendFile(AgentHost agent, string id)

@@ -74,7 +74,17 @@ public sealed record SecretValue(string? Value);
 public sealed record MoveJob(int To);
 
 /// <summary>A file, by id. Where it is on the Mac is never sent.</summary>
-public sealed record FileView(string Id, string Name, long Bytes, DateTimeOffset CreatedUtc);
+public sealed record FileView(string Id, string Name, long Bytes, DateTimeOffset CreatedUtc)
+{
+    /// <summary>The module that made it; null for a file sent from the PC. Kept with the file, so clearing jobs keeps it.</summary>
+    public string? Module { get; init; }
+
+    /// <summary>What it was made from, such as its prompt, to show beside it.</summary>
+    public string? About { get; init; }
+
+    /// <summary>Sent from the PC to be an input, rather than made on the Mac.</summary>
+    public bool FromPc { get; init; }
+}
 
 public sealed record JobView(Job Job, int? Percent, IReadOnlyList<FileView> Results);
 

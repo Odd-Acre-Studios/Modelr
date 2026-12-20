@@ -187,7 +187,12 @@
                         <TextBlock Text="The Mac" Margin="12,0,0,0" VerticalAlignment="Center" />
                     </DockPanel>
                 </TabItem.Header>
-                <v:HealthView DataContext="{Binding Health}" />
+                <ScrollViewer>
+                    <StackPanel>
+                        <v:HealthView DataContext="{Binding Health}" />
+                        <v:MacFilesView DataContext="{Binding MacFiles}" />
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem x:Name="SettingsTab" Classes="rail">
                 <TabItem.Header>

@@ -12,8 +12,8 @@
         <Panel>
         <TextBlock x:Name="NoReadings" Classes="quiet" Text="The gauges show here once the Mac is connected."
                    HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding !IsLive}" />
-        <ScrollViewer IsVisible="{Binding IsLive}">
-            <ItemsControl x:Name="GaugeList" ItemsSource="{Binding Gauges}" Margin="0,0,0,40" VerticalAlignment="Top">
+        <Panel IsVisible="{Binding IsLive}">
+            <ItemsControl x:Name="GaugeList" ItemsSource="{Binding Gauges}" Margin="0,0,0,8" VerticalAlignment="Top">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="3" />
@@ -39,7 +39,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-        </ScrollViewer>
+        </Panel>
         </Panel>
     </DockPanel>
 </UserControl>

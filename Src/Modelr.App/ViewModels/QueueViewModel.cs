@@ -28,6 +28,9 @@ public sealed partial class JobRowViewModel(JobView view, string title, QueueVie
     private Task Cancel() => queue.CancelAsync(this);
 
     [RelayCommand]
+    private Task Remove() => queue.RemoveAsync(this);
+
+    [RelayCommand]
     private Task MoveUp() => queue.MoveAsync(this, -1);
 
     [RelayCommand]
@@ -146,6 +149,20 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
     {
         host.Log.UserAction(IsPaused ? "resume the queue" : "pause the queue");
         return AskAsync(client => client.PauseAsync(!IsPaused, CancellationToken.None));
+    }
+
+    /// <summary>Takes a finished job off the history on the Mac. What it made stays.</summary>
+    public Task RemoveAsync(JobRowViewModel row)
+    {
+        host.Log.UserAction("remove a finished job from the history");
+        return AskAsync(client => client.RemoveJobAsync(row.View.Job.Id, CancellationToken.None));
+    }
+
+    [RelayCommand]
+    private Task ClearFinished()
+    {
+        host.Log.UserAction("clear the finished jobs");
+        return AskAsync(client => client.ClearFinishedAsync(CancellationToken.None));
     }
 
     public Task CancelAsync(JobRowViewModel row)

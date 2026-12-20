@@ -43,6 +43,13 @@ public sealed class AgentFolders
         return real.StartsWith(RealPath(Output) + Path.DirectorySeparatorChar, PathComparison) ? real : null;
     }
 
+    /// <summary>The real path if it is inside the folder of files sent from the PC, or null.</summary>
+    public string? InsideInputs(string path)
+    {
+        string real = RealPath(path);
+        return real.StartsWith(RealPath(Inputs) + Path.DirectorySeparatorChar, PathComparison) ? real : null;
+    }
+
     /// <summary>Follows links anywhere in a path; .NET's own method only looks at the last part.</summary>
     internal static string RealPath(string path)
     {

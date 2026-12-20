@@ -1,11 +1,9 @@
 # Progress
 
-**Now:** 0.10.1: the queue could show jobs as they were a moment before, when two refreshes crossed; only the newest is shown now. 0.10.0: a file chosen on this PC is sent to the Mac as part of making, in one click, and stays chosen; a file
-name is suggested from the input file or the prompt, and used when none is typed. 0.9.2: Game-ready takes FBX. 0.9.1: the
-progress bars move, and the window stays usable while the Mac works. Each module reads how far its
-tool has got from what the tool prints, and a bar moves without a number while a tool says nothing. Updates from the Mac are
-taken in batches, the job output is drawn as one text, and new results join Make's file lists at once. 0.9.0: Make shows the AI model each module uses, with a choice when there
-are several. Next: try the modules for real on the Mac. "Send to Unity" is skipped for now.
+**Now:** 0.11.0: everything can be cleaned up, one thing at a time or all at once. Results can be taken off the list or
+deleted on the Mac; a result whose file is deleted from the folder goes, for good; the newest beside Make and the finished
+jobs can be cleared; files on the Mac are marked and deleted from the Mac page. Also the queue showing stale jobs when two
+refreshes crossed (0.10.1, never released on its own).
 
 | Phase | | Status |
 |---|---|---|
@@ -74,6 +72,17 @@ each module. The job records its model.
 
 Adding a model to a module later is one entry in its `Models` and its requirements; the app needs nothing new. Every module
 has one model today; Game-ready uses Blender and lists none.
+
+## Cleaning up
+
+- The Mac keeps the module and prompt with each result file, so results outlive their jobs: clearing the queue's history
+  leaves them. The agent lists its files, deletes one unless a job still waiting needs it, and clears finished jobs.
+- Results show what is on the Mac and what was saved here, even once gone from the Mac ("Only on this PC"). "Remove" takes
+  one off the list here; "Delete on Mac" deletes it there; "Free up the Mac" deletes there what is saved here, after asking.
+- One way only: a result whose file is deleted or renamed in the folder goes from the list and isn't downloaded again; files
+  put in the folder by anything else are never shown. Removed ones are remembered in results.json on this PC.
+- The newest beside Make: an "x" on each, and "Clear". The queue's finished jobs: an "x" on each, and "Clear".
+- The Mac page lists every file there, made or sent from the PC, with sizes: "Mark all", "Delete marked", after asking.
 
 ## Files and names on Make
 

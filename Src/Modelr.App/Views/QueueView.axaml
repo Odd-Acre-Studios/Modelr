@@ -64,12 +64,18 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <TextBlock Classes="label" Text="FINISHED" Margin="0,16,0,0" />
+                <DockPanel Margin="0,16,0,0">
+                    <Button x:Name="ClearFinishedButton" DockPanel.Dock="Right" Classes="plain" Content="Clear" FontSize="12" MinHeight="24"
+                            Command="{Binding ClearFinishedCommand}" ToolTip.Tip="Clears the finished jobs from the history. What they made stays." />
+                    <TextBlock Classes="label" Text="FINISHED" VerticalAlignment="Center" />
+                </DockPanel>
                 <ItemsControl x:Name="FinishedList" ItemsSource="{Binding Finished}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:JobRowViewModel">
                             <Border BorderBrush="#24262B" BorderThickness="0,1,0,0" Padding="0,10">
                                 <DockPanel>
+                                    <Button x:Name="RemoveFinishedButton" DockPanel.Dock="Right" Classes="plain" Content="x" FontSize="12" MinHeight="24"
+                                            VerticalAlignment="Top" Command="{Binding RemoveCommand}" ToolTip.Tip="Takes it from the history" />
                                     <Border Classes="swatch" DockPanel.Dock="Left" Width="8" Height="8" Margin="0,5,12,0" VerticalAlignment="Top"
                                             Background="{Binding View.Job.Module, Converter={x:Static v:ModuleTint.Instance}}" />
                                     <StackPanel Spacing="2">

@@ -29,12 +29,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         _host = host;
         Health = new HealthViewModel();
+        MacFiles = new MacFilesViewModel(host) { Changed = () => _ = AskAsync(FetchJobsAsync) };
         Settings = new SettingsViewModel(host);
         Make = new MakeViewModel(host);
         Queue = new QueueViewModel(host);
         Results = new ResultsViewModel(host)
         {
             Takers = Make.ThatTake,
+            MacChanged = () => _ = AskAsync(FetchJobsAsync),
             Use = (module, file) =>
             {
                 Make.Use(module, file);
@@ -78,6 +80,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
 
     public HealthViewModel Health { get; }
+
+    public MacFilesViewModel MacFiles { get; }
 
     public SettingsViewModel Settings { get; }
 
@@ -262,7 +266,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         JobsView jobs = await client.JobsAsync(CancellationToken.None);
         Make.Show(modules, [.. jobs.Finished.SelectMany(j => j.Results)]);
         if (fetch == _jobsFetched)
-            await ShowJobsAsync(jobs);
+            await ShowJobsAsync(client, jobs);
         });
         if (Agent is { State: not UpdateState.Idle })
             await FollowAsync();
@@ -322,7 +326,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         Health.Add([.. updates.Select(u => u.Health).OfType<HealthReading>()]);
         if (updates.LastOrDefault(u => u.Queue is not null)?.Queue is { } queue)
+        {
             ShowQueue(queue);
+            // The agent says the lists changed this way too, such as when finished jobs are cleared.
+            _ = JobsChangedAsync(null);
+        }
         foreach (IGrouping<string, AgentEvent> lines in updates.Where(u => u is { LineOf: not null, Line: not null }).GroupBy(u => u.LineOf!))
             Queue.AddLines(lines.Key, [.. lines.Select(u => u.Line!)]);
         List<JobView> changed = [.. updates.Select(u => u.Job).OfType<JobView>()];
@@ -334,10 +342,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>Jobs change in bursts (queued, started, progress, finished): ask for the list once for each burst.</summary>
-    private async Task JobsChangedAsync(JobView changed)
+    private async Task JobsChangedAsync(JobView? changed)
     {
         // A setup that finished changes what its module can do. Noted before anything else, so a burst can't hide it.
-        _modulesChanged |= changed.Job is { Kind: Core.Jobs.JobKind.Setup, State: not (Core.Jobs.JobState.Queued or Core.Jobs.JobState.Running) };
+        _modulesChanged |= changed?.Job is { Kind: Core.Jobs.JobKind.Setup, State: not (Core.Jobs.JobState.Queued or Core.Jobs.JobState.Running) };
         if (_jobsAsked)
             return;
         _jobsAsked = true;
@@ -362,15 +370,32 @@ public sealed partial class MainWindowViewModel : ObservableObject
         int fetch = ++_jobsFetched;
         JobsView jobs = await client.JobsAsync(CancellationToken.None);
         if (fetch == _jobsFetched)
-            await ShowJobsAsync(jobs);
+            await ShowJobsAsync(client, jobs);
     }
 
-    private async Task ShowJobsAsync(JobsView jobs)
+    /// <summary>The jobs, and the files on the Mac: what Results, Make's file lists and the Mac's files show.</summary>
+    private async Task ShowJobsAsync(AgentClient client, JobsView jobs)
     {
         await Queue.ShowAsync(jobs, Name);
-        Results.Show(jobs, Name);
-        // What has just been made can be used straight away.
-        Make.ShowFiles([.. Results.Results.Select(r => r.File)]);
+        List<FileView>? files;
+        try
+        {
+            files = await client.FilesAsync(CancellationToken.None);
+        }
+        catch (AgentException)
+        {
+            files = null; // an agent from before it listed its files: its jobs' results will do
+        }
+        if (files is null)
+        {
+            Results.Show(jobs, Name);
+            Make.ShowFiles([.. Results.Results.Where(r => r.OnMac).Select(r => r.File)]);
+            return;
+        }
+        Results.Show(files, Name);
+        // What has just been made can be used straight away; what was deleted is offered no more.
+        Make.ShowFiles(files);
+        MacFiles.Show(files, Name);
     }
 
     private string Name(string module) => _names.GetValueOrDefault(module) ?? module;

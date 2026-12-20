@@ -44,8 +44,12 @@
                 </StackPanel>
 
                 <StackPanel Spacing="10" IsVisible="{Binding Results.Recent.Count}">
-                    <TextBlock Classes="label" Text="RECENT" />
-                    <ItemsControl ItemsSource="{Binding Results.Recent}">
+                    <DockPanel>
+                        <Button x:Name="ClearRecentButton" DockPanel.Dock="Right" Classes="plain" Content="Clear" FontSize="12" MinHeight="24"
+                                Command="{Binding Results.ClearRecentCommand}" ToolTip.Tip="Empties this. Results stay on the Results page." />
+                        <TextBlock Classes="label" Text="RECENT" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ItemsControl x:Name="RecentList" ItemsSource="{Binding Results.Recent}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Columns="3" />
@@ -60,6 +64,9 @@
                                         <TextBlock Text="{Binding Kind}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                    Foreground="{Binding Module, Converter={x:Static v:ModuleTint.Instance}}"
                                                    IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNull}}" />
+                                        <Button x:Name="HideRecentButton" Content="x" Command="{Binding HideFromRecentCommand}" HorizontalAlignment="Right"
+                                                VerticalAlignment="Top" Margin="4" Padding="6,0" MinHeight="22" FontSize="11" CornerRadius="6"
+                                                Background="#CC111214" BorderThickness="0" ToolTip.Tip="Takes it from here only" />
                                     </Panel>
                                 </Border>
                             </DataTemplate>

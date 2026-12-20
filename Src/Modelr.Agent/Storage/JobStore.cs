@@ -6,7 +6,10 @@ using Modelr.Core.Jobs;
 namespace Modelr.Agent.Storage;
 
 /// <summary>A file the agent knows: a job's result, or one sent from the PC.</summary>
-public sealed record StoredFile(string Id, string? JobId, string Name, string Path, long Bytes, DateTimeOffset CreatedUtc);
+/// <param name="Module">The module that made it, kept with it so it outlives the job; null for a file sent from the PC.</param>
+/// <param name="About">What it was made from, such as the prompt.</param>
+public sealed record StoredFile(
+    string Id, string? JobId, string Name, string Path, long Bytes, DateTimeOffset CreatedUtc, string? Module = null, string? About = null);
 
 /// <summary>
 /// The jobs, in SQLite, so they survive a restart. One connection behind one lock: every call is short. A job's state
@@ -37,6 +40,13 @@ public sealed class JobStore : IDisposable
         """,
         "ALTER TABLE jobs ADD COLUMN heat INTEGER;",
         "ALTER TABLE jobs ADD COLUMN model TEXT;",
+        """
+        ALTER TABLE files ADD COLUMN module TEXT; ALTER TABLE files ADD COLUMN about TEXT;
+        UPDATE files SET
+            module = (SELECT module FROM jobs WHERE jobs.id = files.job),
+            about = (SELECT json_extract(input, '$.prompt') FROM jobs WHERE jobs.id = files.job)
+        WHERE job IS NOT NULL;
+        """,
     ];
 
     private readonly Lock _gate = new();
@@ -138,16 +148,56 @@ public sealed class JobStore : IDisposable
     public IReadOnlyList<string> Lines(string job) =>
         Read("SELECT text FROM lines WHERE job = $job ORDER BY n", r => r.GetString(0), ("$job", job));
 
-    public StoredFile AddFile(string? job, string name, string path, long bytes)
+    public StoredFile AddFile(string? job, string name, string path, long bytes, string? module = null, string? about = null)
     {
-        var file = new StoredFile(Guid.CreateVersion7().ToString("N"), job, name, path, bytes, _time.GetUtcNow());
+        var file = new StoredFile(Guid.CreateVersion7().ToString("N"), job, name, path, bytes, _time.GetUtcNow(), module, about);
         lock (_gate)
         {
-            Run("INSERT INTO files (id, job, name, path, bytes, created) VALUES ($id, $job, $name, $path, $bytes, $created)",
+            Run("""
+                INSERT INTO files (id, job, name, path, bytes, created, module, about)
+                VALUES ($id, $job, $name, $path, $bytes, $created, $module, $about)
+                """,
                 ("$id", file.Id), ("$job", job), ("$name", name), ("$path", path), ("$bytes", bytes),
-                ("$created", Text(file.CreatedUtc)));
+                ("$created", Text(file.CreatedUtc)), ("$module", module), ("$about", about));
         }
         return file;
+    }
+
+    /// <summary>Every file on the Mac, results and files sent from the PC, newest first.</summary>
+    public IReadOnlyList<StoredFile> AllFiles() => Files("ORDER BY rowid DESC", "");
+
+    /// <summary>Forgets a file. Removing it from the disk is the caller's part.</summary>
+    public bool DeleteFile(string id)
+    {
+        lock (_gate)
+            return Run("DELETE FROM files WHERE id = $id", ("$id", id)) > 0;
+    }
+
+    /// <summary>
+    /// Removes a job that has finished from the history, with its output. Its results stay: they keep what made them.
+    /// False if it hasn't finished, or isn't there.
+    /// </summary>
+    public bool DeleteFinished(string id)
+    {
+        lock (_gate)
+        {
+            if (Scalar("SELECT state FROM jobs WHERE id = $id", ("$id", id)) is not string state
+                || Enum.Parse<JobState>(state) is JobState.Queued or JobState.Running)
+                return false;
+            using SqliteTransaction transaction = _connection.BeginTransaction();
+            Run("UPDATE files SET job = NULL WHERE job = $id", ("$id", id));
+            Run("DELETE FROM lines WHERE job = $id", ("$id", id));
+            Run("DELETE FROM jobs WHERE id = $id", ("$id", id));
+            transaction.Commit();
+            return true;
+        }
+    }
+
+    /// <summary>Removes every finished job from the history. Returns how many.</summary>
+    public int ClearFinished()
+    {
+        List<string> finished = [.. Finished(int.MaxValue).Select(j => j.Id)];
+        return finished.Count(DeleteFinished);
     }
 
     public StoredFile? File(string id) => Files("WHERE id = $id", id).FirstOrDefault();
@@ -192,9 +242,9 @@ public sealed class JobStore : IDisposable
             }, values);
 
     private List<StoredFile> Files(string where, string id) =>
-        Read("SELECT id, job, name, path, bytes, created FROM files " + where, r =>
+        Read("SELECT id, job, name, path, bytes, created, module, about FROM files " + where, r =>
             new StoredFile(r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt64(4),
-                Time(r.GetString(5))), ("$id", id));
+                Time(r.GetString(5)), r.IsDBNull(6) ? null : r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7)), ("$id", id));
 
     private List<T> Read<T>(string sql, Func<SqliteDataReader, T> row, params (string, object?)[] values)
     {

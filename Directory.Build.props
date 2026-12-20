@@ -1,7 +1,7 @@
 <Project>
   <!-- The only version number. Bump with Scripts/bump-version.sh. 0.0.0 means nothing is shippable yet. -->
   <PropertyGroup>
-    <VersionPrefix>0.10.1</VersionPrefix>
+    <VersionPrefix>0.11.0</VersionPrefix>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 

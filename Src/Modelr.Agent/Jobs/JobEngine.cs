@@ -133,7 +133,20 @@ public sealed class JobEngine(
 
     public JobDetailView Detail(Job job) => new(job, Percent(job), Results(job), store.Lines(job.Id));
 
-    public static FileView View(StoredFile file) => new(file.Id, file.Name, file.Bytes, file.CreatedUtc);
+    public static FileView View(StoredFile file) =>
+        new(file.Id, file.Name, file.Bytes, file.CreatedUtc) { Module = file.Module, About = file.About, FromPc = file.Module is null && file.JobId is null };
+
+    /// <summary>Whether a job that hasn't run yet, or is running, uses this file.</summary>
+    public bool InUse(string fileId)
+    {
+        IEnumerable<Job> waiting = store.Queued();
+        if (store.Running() is { } running)
+            waiting = waiting.Append(running);
+        return waiting.Any(job => job.Values.Values.Contains(fileId));
+    }
+
+    /// <summary>Something changed that the app should ask for again, such as a job cleared from the history.</summary>
+    public void ListsChanged() => events.Send(new AgentEvent { Queue = Queue() });
 
     public async ValueTask DisposeAsync()
     {
@@ -381,7 +394,9 @@ public sealed class JobEngine(
 
     private void Keep(RunningJob running, string path)
     {
-        if (!running.TryUse(() => store.AddFile(running.Job.Id, Path.GetFileName(path), path, new FileInfo(path).Length)))
+        // What made it goes with it, so it can still be told once the job is cleared from the history.
+        if (!running.TryUse(() => store.AddFile(running.Job.Id, Path.GetFileName(path), path, new FileInfo(path).Length,
+                running.Job.Module, running.Job.Values.GetValueOrDefault("prompt"))))
             throw new OperationCanceledException();
         Changed(running.Job.Id);
     }

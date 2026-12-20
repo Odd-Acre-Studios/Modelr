@@ -108,7 +108,8 @@ public sealed class FileChoice
     public string Name => OnMac?.Name ?? Path.GetFileName(OnPc!);
 
     /// <summary>Beside its name in the list.</summary>
-    public string Where => OnPc is null ? "" : OnMac is null ? "on this PC, sent when you make it" : "from this PC";
+    public string Where => OnPc is not null ? (OnMac is null ? "on this PC, sent when you make it" : "from this PC")
+        : OnMac is { FromPc: true } ? "sent from this PC" : "";
 
     public bool NeedsSending => OnMac is null;
 
@@ -117,6 +118,9 @@ public sealed class FileChoice
     public static FileChoice Pc(string path) => new(null, path);
 
     public void Sent(FileView file) => OnMac = file;
+
+    /// <summary>Its copy on the Mac was deleted: it is sent again when next used.</summary>
+    public void Unsent() => OnMac = null;
 }
 
 /// <summary>A file: one of the results already on the Mac, or one chosen on this PC, of a type it takes.</summary>
@@ -134,12 +138,20 @@ public sealed partial class FileInputViewModel(InputDescription input, IEnumerab
     public static bool Takes(InputDescription input, string name) =>
         input.Accepts.Contains(Path.GetExtension(name).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Adds what it doesn't list yet, newest first, keeping what is chosen.</summary>
+    /// <summary>Lists what can be chosen now: new ones join at the top, deleted ones go, and what is chosen stays if it can.</summary>
     public void Show(IEnumerable<FileChoice> choices)
     {
+        List<FileChoice> now = [.. choices.Where(c => Takes(Input, c.Name))];
+        foreach (FileChoice gone in Files.Where(f => !now.Contains(f)).ToList())
+        {
+            if (Chosen == gone)
+                Chosen = null;
+            Files.Remove(gone);
+        }
         int at = 0;
-        foreach (FileChoice choice in choices.Where(c => Takes(Input, c.Name) && !Files.Contains(c)))
+        foreach (FileChoice choice in now.Where(c => !Files.Contains(c)))
             Files.Insert(at++, choice);
+        Refresh();
     }
 
     public void Choose(FileChoice choice)
@@ -352,6 +364,11 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     public void ShowFiles(IReadOnlyList<FileView> files)
     {
         _files = files;
+        HashSet<string> there = [.. files.Select(f => f.Id)];
+        foreach (FileChoice choice in _fromPc.Where(c => c.OnMac is { } sent && !there.Contains(sent.Id)))
+            choice.Unsent();
+        foreach (string gone in _onMac.Keys.Where(id => !there.Contains(id)).ToList())
+            _onMac.Remove(gone);
         foreach (FileInputViewModel input in Inputs.OfType<FileInputViewModel>())
             input.Show(Choices());
     }
