@@ -1,7 +1,9 @@
 # Progress
 
-**Now:** 0.9.0: Make shows the AI model each module uses, from the Mac, with what it is, and offers a choice when a module
-has more than one. Next: try the modules for real on the Mac. "Send to Unity" is skipped for now.
+**Now:** 0.9.1: the progress bars move, and the window stays usable while the Mac works. Each module reads how far its
+tool has got from what the tool prints, and a bar moves without a number while a tool says nothing. Updates from the Mac are
+taken in batches, the job output is drawn as one text, and new results join Make's file lists at once. 0.9.0: Make shows the AI model each module uses, with a choice when there
+are several. Next: try the modules for real on the Mac. "Send to Unity" is skipped for now.
 
 | Phase | | Status |
 |---|---|---|
@@ -67,6 +69,14 @@ each module. The job records its model.
 Adding a model to a module later is one entry in its `Models` and its requirements; the app needs nothing new. Every module
 has one model today; Game-ready uses Blender and lists none.
 
+## Progress
+
+`ProgressLines` (Kit) reads the bars Python tools draw and "step 3/8" lines, as a share of the whole job. Each module knows
+its tool: Image counts mflux's 4 steps; Sound gives each version its share; 3D model follows pixal3d.cpp's own
+"[flow] 3/12" line through its four passes, the detailed shape getting most of the bar; Video follows ltx-2-mlx's "Denoising"
+bar through its two stages; Game-ready goes by what the Blender script says it has done. The shares are estimates from the
+tools' source, not timed on the Mac: adjust them once real jobs have run.
+
 ## The look: Darkroom
 
 Agreed with Matt on 2026-12-17, from the mock-ups on the design canvas, with blue in place of their amber.
@@ -103,4 +113,7 @@ Agreed with Matt on 2026-12-17, from the mock-ups on the design canvas, with blu
 - **2026-12-17:** an agent that doesn't know a request gets a message in the app, never a crash (Matt). Anything unexpected in
   a screen is logged and shown, and the app carries on.
 - **2026-12-17:** a download speed limit for everything, set in the app (Matt: the Mac is first behind the firewall).
+- **2026-12-20:** the window must never freeze while the Mac works (Matt: the file list on Make froze it for minutes during
+  a run of 3D models). The likely cause, a screen update for every line a tool prints, is fixed but wasn't seen happen in
+  a test, so the log now says when the window was busy for more than 2 s.
 - **2026-12-17:** the window always comes back where it was, at the size it was: not a setting (Matt).

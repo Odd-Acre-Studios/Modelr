@@ -27,19 +27,15 @@
                                    VerticalAlignment="Center" />
                     </DockPanel>
                     <TextBlock x:Name="RunningState" Text="{Binding Running.State, FallbackValue=''}" Classes="quiet" />
-                    <ProgressBar Height="6" MinHeight="6" Maximum="100" Value="{Binding Running.Percent, FallbackValue=0}" />
+                    <ProgressBar x:Name="RunningProgress" Height="6" MinHeight="6" Maximum="100" Value="{Binding Running.Percent, FallbackValue=0}"
+                                 IsIndeterminate="{Binding !Running.HasPercent, FallbackValue=False}" />
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Nothing is running." Classes="quiet"
                            IsVisible="{Binding Running, Converter={x:Static ObjectConverters.IsNull}}" />
                 <Border Classes="well" Margin="0,16,0,0" ClipToBounds="True">
                 <ScrollViewer x:Name="LineScroll">
-                    <ItemsControl x:Name="Lines" ItemsSource="{Binding Lines}" Margin="12">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <TextBlock Text="{Binding}" Classes="mono" FontSize="12" TextWrapping="Wrap" Foreground="#C9C7C2" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <SelectableTextBlock x:Name="Lines" Text="{Binding Output}" Classes="mono" FontSize="12" TextWrapping="Wrap" Foreground="#C9C7C2"
+                                         Margin="12" />
                 </ScrollViewer>
                 </Border>
             </DockPanel>

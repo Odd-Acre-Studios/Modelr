@@ -75,6 +75,15 @@ public sealed partial class FileInputViewModel(InputDescription input, IReadOnly
     public static bool Takes(InputDescription input, FileView file) =>
         input.Accepts.Contains(Path.GetExtension(file.Name).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Adds results that are new, newest first, keeping what is chosen.</summary>
+    public void Show(IReadOnlyList<FileView> files)
+    {
+        HashSet<string> known = [.. Files.Select(f => f.Id)];
+        int at = 0;
+        foreach (FileView file in files.Where(f => Takes(Input, f) && !known.Contains(f.Id)))
+            Files.Insert(at++, file);
+    }
+
     /// <summary>Chooses this file, adding it to the list if it is new.</summary>
     public void Choose(FileView file)
     {
@@ -235,6 +244,14 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         + $"\n\nAbout {Sizes.Bytes(missing.Sum(r => r.DownloadBytes))} in all.";
 
     public string Title => Selected?.Name ?? "";
+
+    /// <summary>The results on the Mac, for the inputs that take a file: new ones join their lists as they are made.</summary>
+    public void ShowFiles(IReadOnlyList<FileView> files)
+    {
+        _files = files;
+        foreach (FileInputViewModel input in Inputs.OfType<FileInputViewModel>())
+            input.Show(files);
+    }
 
     public void Show(IReadOnlyList<ModuleView> modules, IReadOnlyList<FileView> files)
     {

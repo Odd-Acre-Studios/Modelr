@@ -80,7 +80,9 @@ public sealed partial class SoundModule : IModule
 
         for (int i = 1; i <= count; i++)
         {
-            run.Progress(100 * (i - 1) / count);
+            // Each version has its share of the whole, and moves through it as the tool draws its bar.
+            var progress = new ProgressLines(run, 100 * (i - 1) / count, 100 * i / count);
+            progress.Start();
             string raw = Path.Combine(run.WorkFolder, "raw.wav"), cut = Path.Combine(run.WorkFolder, "cut.wav");
             await StepAsync(run, new ProgramStart(Python.Python(run),
                 ["scripts/sa3_mlx.py", "--prompt", prompt, "--dit", "medium", "--decoder", "same-l", "--seconds", $"{seconds + blend}",
@@ -88,7 +90,11 @@ public sealed partial class SoundModule : IModule
             {
                 WorkingFolder = project,
                 Environment = new Dictionary<string, string?>(ToolFolders.PythonEnvironment(run)) { ["HF_HUB_OFFLINE"] = "1" },
-            }, "The sound couldn't be made", cancellationToken).ConfigureAwait(false);
+            }, "The sound couldn't be made", cancellationToken, line =>
+            {
+                if (progress.Read(line))
+                    run.Say(line);
+            }).ConfigureAwait(false);
 
             string[] inputs = loop ? ["-i", raw, "-i", raw] : ["-i", raw];
             await FfmpegAsync(run, ["-v", "error", "-y", .. inputs, "-filter_complex", Filter(effect, loop, blend), "-c:a", "pcm_f32le", cut],
@@ -162,9 +168,10 @@ public sealed partial class SoundModule : IModule
     private static Task FfmpegAsync(IModuleRun run, string[] arguments, string failure, CancellationToken cancellationToken) =>
         StepAsync(run, new ProgramStart(Ffmpeg.Program(run), ["-nostdin", .. arguments]), failure, cancellationToken);
 
-    private static async Task StepAsync(IModuleRun run, ProgramStart program, string failure, CancellationToken cancellationToken)
+    private static async Task StepAsync(IModuleRun run, ProgramStart program, string failure, CancellationToken cancellationToken,
+        Action<string>? onLine = null)
     {
-        int exit = await run.RunProgramAsync(program, cancellationToken).ConfigureAwait(false);
+        int exit = await run.RunProgramAsync(program, cancellationToken, onLine).ConfigureAwait(false);
         if (exit != 0)
             throw new ModuleFailedException($"{failure} (it ended with {exit}). The lines above say why.");
     }

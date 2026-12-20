@@ -12,6 +12,17 @@ namespace Modelr.Modules.GameReady;
 public sealed class GameReadyModule : IModule
 {
     private const string Ours = "[game-ready]";
+
+    /// <summary>
+    /// How far the script has got by what it says, roughly by how long each part takes: rebuilding the surface and baking
+    /// are the long ones. The script doesn't change, so neither do these.
+    /// </summary>
+    private static readonly (string Start, int Percent)[] Milestones =
+    [
+        ("original:", 5), ("filled the hollow", 15), ("rebuilt the surface", 35), ("light version", 42), ("texture layout", 55),
+        ("baking the colors", 60), ("baked BaseColor", 70), ("baked Metallic", 77), ("baked Roughness", 84), ("baked Normal", 92),
+        ("finished:", 100),
+    ];
     private const int LinesKeptForAProblem = 15;
 
     public ModuleDescription Description { get; } = new("game-ready", "Make 3D model game-ready",
@@ -42,7 +53,12 @@ public sealed class GameReadyModule : IModule
         {
             // Blender says a great deal. Show the script's own lines, and keep the rest in case it fails.
             if (line.StartsWith(Ours, StringComparison.Ordinal))
-                run.Say(line[Ours.Length..].Trim());
+            {
+                string said = line[Ours.Length..].Trim();
+                run.Say(said);
+                if (Milestones.FirstOrDefault(m => said.StartsWith(m.Start, StringComparison.Ordinal)) is { Start: not null } reached)
+                    run.Progress(reached.Percent);
+            }
             lastLines.Enqueue(line);
             if (lastLines.Count > LinesKeptForAProblem)
                 lastLines.Dequeue();

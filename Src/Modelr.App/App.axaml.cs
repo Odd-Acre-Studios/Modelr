@@ -19,6 +19,9 @@ public sealed partial class App : Application
         {
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             AppHost host = AppHost.CreateReal(action => Dispatcher.UIThread.Post(action), Program.IsDevCopy);
+            var watch = new WindowWatch(host.Log);
+            watch.Start();
+            desktop.ShutdownRequested += (_, _) => watch.Dispose();
             // A mistake in a screen is logged and shown, and the app carries on: one button must never close the window.
             Dispatcher.UIThread.UnhandledException += (_, e) =>
             {

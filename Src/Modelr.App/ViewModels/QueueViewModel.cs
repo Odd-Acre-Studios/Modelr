@@ -21,6 +21,9 @@ public sealed partial class JobRowViewModel(JobView view, string title, QueueVie
 
     public double Percent => View.Percent ?? 0;
 
+    /// <summary>Whether its module says how far it has got. If not, its bar moves without saying, so it never looks stuck.</summary>
+    public bool HasPercent => View.Percent is not null;
+
     [RelayCommand]
     private Task Cancel() => queue.CancelAsync(this);
 
@@ -42,7 +45,27 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
     [ObservableProperty]
     public partial JobRowViewModel? Running { get; private set; }
 
-    public ObservableCollection<string> Lines { get; } = [];
+    private readonly List<string> _lines = [];
+
+    /// <summary>The newest lines of the running job's output.</summary>
+    public IReadOnlyList<string> Lines => _lines;
+
+    /// <summary>
+    /// The same, as one text: drawn once for each batch of lines, however many there are. One control a line made a tool
+    /// that prints a lot freeze the window.
+    /// </summary>
+    [ObservableProperty]
+    public partial string Output { get; private set; } = "";
+
+    private void ShowLines(IEnumerable<string> lines, bool fresh)
+    {
+        if (fresh)
+            _lines.Clear();
+        _lines.AddRange(lines);
+        if (_lines.Count > LinesShown)
+            _lines.RemoveRange(0, _lines.Count - LinesShown);
+        Output = string.Join("\n", _lines);
+    }
 
     public ObservableCollection<JobRowViewModel> Waiting { get; } = [];
 
@@ -64,19 +87,25 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
         Running = jobs.Running is { } running ? Row(running) : null;
         if (Running is { } now && now.View.Job.Id != before)
         {
-            Lines.Clear();
-            // What it said before this was opened.
+            ShowLines([], fresh: true);
+            // What it said before this was opened. Lines that come meanwhile wait, then follow on after it.
             if (host.Link.Client is { } client)
             {
+                _arriving = [];
                 try
                 {
                     JobDetailView detail = await client.JobAsync(now.View.Job.Id, CancellationToken.None);
-                    foreach (string line in detail.Lines.TakeLast(LinesShown))
-                        Lines.Add(line);
+                    List<string> arrived = _arriving;
+                    int after = detail.Lines.Count > 0 ? arrived.LastIndexOf(detail.Lines[^1]) + 1 : 0;
+                    ShowLines(detail.Lines.Concat(arrived.Skip(after)), fresh: true);
                 }
                 catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
                 {
                     // Lost meanwhile; it is all asked for again on reconnecting.
+                }
+                finally
+                {
+                    _arriving = null;
                 }
             }
         }
@@ -86,13 +115,30 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
 
     public void ShowQueue(QueueView queue) => (IsPaused, Reason) = (queue.Paused, queue.Reason);
 
-    public void AddLine(string job, string line)
+    private List<string>? _arriving;
+
+    public void AddLines(string job, IReadOnlyList<string> lines)
     {
         if (Running?.View.Job.Id != job)
             return;
-        Lines.Add(line);
-        while (Lines.Count > LinesShown)
-            Lines.RemoveAt(0);
+        if (_arriving is not null)
+        {
+            _arriving.AddRange(lines);
+            return;
+        }
+        ShowLines(lines, fresh: false);
+    }
+
+    /// <summary>
+    /// Shows a change to the running job in place, if that is all it is, such as how far it has got. False for anything else:
+    /// a job starting, finishing or being queued changes the lists.
+    /// </summary>
+    public bool UpdateRunning(JobView changed)
+    {
+        if (Running is not { } running || running.View.Job.Id != changed.Job.Id || changed.Job.State != JobState.Running)
+            return false;
+        Running = Row(changed);
+        return true;
     }
 
     [RelayCommand]
@@ -139,8 +185,23 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
 
     private static void Replace(ObservableCollection<JobRowViewModel> rows, IEnumerable<JobRowViewModel> now)
     {
+        List<JobRowViewModel> list = [.. now];
+        // The same jobs, the same way: leave the rows be, rather than drawing them all again.
+        if (list.Select(r => r.View).SequenceEqual(rows.Select(r => r.View), JobViews.Same))
+            return;
         rows.Clear();
-        foreach (JobRowViewModel row in now)
+        foreach (JobRowViewModel row in list)
             rows.Add(row);
+    }
+
+    /// <summary>Two views of a job that show the same.</summary>
+    private sealed class JobViews : IEqualityComparer<JobView>
+    {
+        public static readonly JobViews Same = new();
+
+        public bool Equals(JobView? x, JobView? y) => x is not null && y is not null && x.Job.Id == y.Job.Id && x.Job.State == y.Job.State
+            && x.Percent == y.Percent && x.Job.Message == y.Job.Message && x.Results.Count == y.Results.Count;
+
+        public int GetHashCode(JobView obj) => obj.Job.Id.GetHashCode(StringComparison.Ordinal);
     }
 }

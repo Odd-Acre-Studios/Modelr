@@ -91,8 +91,15 @@ public sealed partial class VideoModule : IModule
         Dictionary<string, string?> environment = ToolFolders.PythonEnvironment(run);
         environment["LTX2_COMPUTE_DTYPE"] = "float16";
         environment["PATH"] = Path.GetDirectoryName(Ffmpeg.Program(run)) + ":" + Environment.GetEnvironmentVariable("PATH");
-        int exit = await run.RunProgramAsync(new ProgramStart(Python.Program(run), arguments) { Environment = environment }, cancellationToken)
-            .ConfigureAwait(false);
+        // Its "Denoising" bar runs once for each of its two stages, and its drawing of the video comes after.
+        var progress = new ProgressLines(run, 0, 95, only: "Denoising", passes: [55, 45]);
+        progress.Start();
+        int exit = await run.RunProgramAsync(new ProgramStart(Python.Program(run), arguments) { Environment = environment }, cancellationToken,
+            line =>
+            {
+                if (progress.Read(line))
+                    run.Say(line);
+            }).ConfigureAwait(false);
         if (exit != 0 || !File.Exists(output))
             throw new ModuleFailedException(exit != 0 ? $"The video couldn't be made (it ended with {exit}). The lines above say why." : "It finished, but made no video.");
         run.Say($"{width}x{height}");

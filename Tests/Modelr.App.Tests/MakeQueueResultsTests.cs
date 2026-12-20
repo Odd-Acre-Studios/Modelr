@@ -214,6 +214,71 @@ public sealed class MakeQueueResultsTests : IDisposable
     });
 
     /// <summary>
+    /// The bar beside Make and on the Queue page follows how far the job has got (Matt, 2026-12-20: it didn't move), and moves
+    /// without saying when the job doesn't say.
+    /// </summary>
+    [Fact]
+    public Task TheProgressBarsFollowTheJobAndMoveAnywayWhenItDoesntSay() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.Type("prompt", "slowly");
+        ui.Type("name", "slow");
+        ui.Named<ComboBox>("do").SelectedItem = "progress";
+        ui.Click("QueueButton");
+        ProgressBar now = ui.Named<ProgressBar>("NowProgress");
+        await ui.UntilAsync(() => now.Value == 30, "the bar beside Make shows 30%");
+        now.IsIndeterminate.Should().BeFalse();
+        ui.Click("QueueTab");
+        ui.Named<ProgressBar>("RunningProgress").Value.Should().Be(30);
+        ui.Text("RunningState").Should().Be("Running, 30%");
+        ui.Click("CancelRunningButton");
+
+        ui.Click("MakeTab");
+        ui.Named<ComboBox>("do").SelectedItem = "sleep";
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Running?.View.Job.Values["do"] == "sleep", "the next one runs");
+        ui.Named<ProgressBar>("NowProgress").IsIndeterminate.Should().BeTrue("it doesn't say how far it has got");
+        ui.Click("CancelNowButton");
+    });
+
+    /// <summary>
+    /// While a busy job runs, the window stays free to use, and what has just been made can be picked as an input at once
+    /// (Matt, 2026-12-20: the file list froze the app while the Mac worked through the queue).
+    /// </summary>
+    [Fact]
+    public Task TheWindowStaysFreeWhileABusyJobRunsAndNewResultsCanBeUsedAtOnce() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.Type("prompt", "a fox");
+        ui.Type("name", "fox");
+        ui.Named<ComboBox>("do").SelectedItem = "picture";
+        ui.Click("QueueButton");
+        ComboBox pictures = ui.Named<ComboBox>("picture");
+        await ui.UntilAsync(() => pictures.Items.Count == 1, "the picture just made is offered, without opening anything again");
+
+        ui.Named<ComboBox>("do").SelectedItem = "chatty";
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Running?.View.Job.Values["do"] == "chatty" && Queue(ui).Running!.Percent == 100, "the busy job has said everything");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        pictures.IsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        pictures.SelectedIndex = 0;
+        pictures.IsDropDownOpen = false;
+        Dispatcher.UIThread.RunJobs();
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1), "picking a file waits for nothing");
+        ui.Click("QueueTab");
+        await ui.UntilAsync(() => Queue(ui).Lines.Contains("working 3000"), "every line arrives, in batches");
+        Queue(ui).Lines.SkipWhile(l => l != "working 2999").Take(2).Should().Equal("working 2999", "working 3000");
+        Queue(ui).Lines.Count.Should().Be(300, "only the newest are kept on screen");
+        ui.Named<SelectableTextBlock>("Lines").Text.Should().Contain("working 3000", "drawn as one text, not a control a line");
+        ui.Click("CancelRunningButton");
+    });
+
+    /// <summary>
     /// Every page with something on it, for looking at the design: pictures are saved only when MODELR_SCREENSHOTS names a
     /// folder. Clicks through them as a person would.
     /// </summary>

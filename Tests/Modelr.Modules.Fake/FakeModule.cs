@@ -11,7 +11,7 @@ public sealed class FakeModule : IModule
         new("name", "File name", InputType.Name) { Required = true },
         new("do", "What to do", InputType.Choice)
         {
-            Choices = ["write", "model", "picture", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn"],
+            Choices = ["write", "model", "progress", "chatty", "picture", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn"],
             Default = "write",
         },
         new("picture", "Picture", InputType.File) { Accepts = ["png"] },
@@ -72,6 +72,20 @@ public sealed class FakeModule : IModule
                 string linked = Path.Combine(Path.GetDirectoryName(run.NewOutput(name, "txt"))!, "way-out", "x.txt");
                 await File.WriteAllTextAsync(linked, "x", cancellationToken);
                 run.Keep(linked);
+                return;
+            case "chatty":
+                // As a busy tool does: a great deal of output, and its progress with it.
+                for (int i = 1; i <= 3000; i++)
+                {
+                    run.Say($"working {i}");
+                    if (i % 30 == 0)
+                        run.Progress(i / 30);
+                }
+                await ToolAsync(run, cancellationToken, "sleep", "120");
+                return;
+            case "progress":
+                run.Progress(30);
+                await ToolAsync(run, cancellationToken, "sleep", "120");
                 return;
             case "sleep":
                 await ToolAsync(run, cancellationToken, "sleep", "120");

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Modelr.App.Services;
 using Modelr.Core.Api;
+using Modelr.Core.Health;
 using Modelr.Core.AppUpdates;
 using Modelr.Core.Connection;
 using Modelr.Platform;
@@ -41,7 +42,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
             },
         };
         host.Link.StateChanged += state => host.Post(() => ShowLink(state));
-        host.Link.Received += update => host.Post(() => Receive(update));
+        // In batches: a tool can print hundreds of lines a second, and the window must stay free to use meanwhile.
+        host.Link.Received += update =>
+        {
+            _incoming.Enqueue(update);
+            if (Interlocked.Exchange(ref _receiving, 1) == 0)
+                host.Post(ReceiveAll);
+        };
         host.Updates.StateChanged += ShowAppUpdate;
         host.Problem += problem => ProblemText = problem;
         ShowLink(host.Link.State);
@@ -299,16 +306,29 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private void Receive(AgentEvent update)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<AgentEvent> _incoming = new();
+    private int _receiving;
+
+    /// <summary>Everything that has arrived since last time, at once.</summary>
+    private void ReceiveAll()
     {
-        if (update.Health is { } reading)
-            Health.Add(reading);
-        if (update.Queue is { } queue)
+        Volatile.Write(ref _receiving, 0);
+        List<AgentEvent> updates = [];
+        while (_incoming.TryDequeue(out AgentEvent? update))
+            updates.Add(update);
+        if (updates.Count == 0)
+            return;
+        Health.Add([.. updates.Select(u => u.Health).OfType<HealthReading>()]);
+        if (updates.LastOrDefault(u => u.Queue is not null)?.Queue is { } queue)
             ShowQueue(queue);
-        if (update is { LineOf: { } job, Line: { } line })
-            Queue.AddLine(job, line);
-        if (update.Job is { } changed)
-            _ = JobsChangedAsync(changed);
+        foreach (IGrouping<string, AgentEvent> lines in updates.Where(u => u is { LineOf: not null, Line: not null }).GroupBy(u => u.LineOf!))
+            Queue.AddLines(lines.Key, [.. lines.Select(u => u.Line!)]);
+        List<JobView> changed = [.. updates.Select(u => u.Job).OfType<JobView>()];
+        // Only how far the running job has got: shown where it is, without asking for every job again.
+        if (changed.Count > 0 && !changed.All(Queue.UpdateRunning))
+            _ = JobsChangedAsync(changed[^1]);
+        foreach (JobView job in changed.Where(j => j.Job is { Kind: Core.Jobs.JobKind.Setup } && j.Job.State is not (Core.Jobs.JobState.Queued or Core.Jobs.JobState.Running)))
+            _modulesChanged = true;
     }
 
     /// <summary>Jobs change in bursts (queued, started, progress, finished): ask for the list once for each burst.</summary>
@@ -333,6 +353,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         await Queue.ShowAsync(jobs, Name);
         Results.Show(jobs, Name);
+        // What has just been made can be used straight away.
+        Make.ShowFiles([.. Results.Results.Select(r => r.File)]);
     }
 
     private string Name(string module) => _names.GetValueOrDefault(module) ?? module;

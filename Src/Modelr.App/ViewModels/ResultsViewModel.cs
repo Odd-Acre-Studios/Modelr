@@ -127,6 +127,11 @@ public sealed partial class ResultsViewModel : ObservableObject
             .OrderByDescending(r => r.file.CreatedUtc)
             .Select(r => known.GetValueOrDefault(r.file.Id) ?? Create(r.file, JobText.Title(r.job.Job, moduleName(r.job.Job.Module)), r.job.Job.Module));
         List<ResultViewModel> now = [.. all];
+        if (now.SequenceEqual(Results))
+        {
+            _ = SaveAllAsync();
+            return; // nothing new: leave the cards be
+        }
         Results.Clear();
         foreach (ResultViewModel result in now)
             Results.Add(result);

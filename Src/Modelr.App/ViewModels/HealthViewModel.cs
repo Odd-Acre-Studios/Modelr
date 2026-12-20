@@ -72,9 +72,11 @@ public sealed partial class HealthViewModel : ObservableObject
         Show();
     }
 
-    public void Add(HealthReading reading)
+    public void Add(IReadOnlyList<HealthReading> readings)
     {
-        _readings.Add(reading);
+        if (readings.Count == 0)
+            return;
+        _readings.AddRange(readings);
         Show();
     }
 

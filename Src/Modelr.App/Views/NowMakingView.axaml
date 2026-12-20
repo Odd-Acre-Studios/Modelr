@@ -17,7 +17,8 @@
                             <TextBlock x:Name="NowTitle" Text="{Binding Queue.Running.Title, FallbackValue=''}" FontWeight="Medium" TextWrapping="Wrap" />
                         </DockPanel>
                         <TextBlock Text="{Binding Queue.Running.State, FallbackValue=''}" Classes="quiet" FontSize="12" />
-                        <ProgressBar Height="6" MinHeight="6" Maximum="100" Value="{Binding Queue.Running.Percent, FallbackValue=0}" />
+                        <ProgressBar x:Name="NowProgress" Height="6" MinHeight="6" Maximum="100" Value="{Binding Queue.Running.Percent, FallbackValue=0}"
+                                     IsIndeterminate="{Binding !Queue.Running.HasPercent, FallbackValue=False}" />
                         <Button x:Name="CancelNowButton" Content="Cancel" HorizontalAlignment="Left"
                                 Command="{Binding Queue.Running.CancelCommand, FallbackValue={x:Null}}" ToolTip.Tip="Stops it, and everything it started" />
                     </StackPanel>

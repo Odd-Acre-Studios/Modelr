@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Modelr.Core.Modules;
 using Modelr.Kit;
 
@@ -8,7 +10,7 @@ namespace Modelr.Modules.Model;
 /// pixal3d.cpp. The same steps and settings as the old script's <c>model</c>, which keeps the picture without its
 /// background as a result too.
 /// </summary>
-public sealed class ModelModule : IModule
+public sealed partial class ModelModule : IModule
 {
     private const string Revision = "46d399ac986f45a0d7f5b1ca5058614d8729a131";
 
@@ -71,6 +73,8 @@ public sealed class ModelModule : IModule
         string models = ModelFolder(run);
         string name = run.Values.Text("name");
 
+        // Removing the background is quick; building the model is most of the wait.
+        new ProgressLines(run, 0, 10).Start();
         run.Say("Removing the background");
         string cut = Path.Combine(run.WorkFolder, "cut.glb");
         await StepAsync(run, [run.Values.FilePath("picture")!, cut, "--bg-only", "--bg-removal", "birefnet", "--models", models, "--require-gpu"],
@@ -82,13 +86,15 @@ public sealed class ModelModule : IModule
         File.Move(cutout, picture);
         run.Keep(picture);
 
+        run.Progress(10);
         run.Say("Building the 3D model");
+        var passes = new FlowPasses(run);
         string output = run.NewOutput(name, "glb");
         await StepAsync(run,
         [
             "--sv-image", picture, "--models", models, "--pixal3d-weights", "sv", "--res", "1024", "--fov", "0.3490658503988659",
             "--gss", "10", "--seed", "42", "--require-gpu", output,
-        ], "The 3D model couldn't be made", cancellationToken).ConfigureAwait(false);
+        ], "The 3D model couldn't be made", cancellationToken, passes.Read).ConfigureAwait(false);
         run.Keep(output);
     }
 
@@ -102,15 +108,42 @@ public sealed class ModelModule : IModule
         return folder;
     }
 
-    private static async Task StepAsync(IModuleRun run, string[] arguments, string failure, CancellationToken cancellationToken)
+    private static async Task StepAsync(IModuleRun run, string[] arguments, string failure, CancellationToken cancellationToken,
+        Action<string>? onLine = null)
     {
         // TRELLIS_FA_FAST is the tool's own advice for M1 chips.
         int exit = await run.RunProgramAsync(new ProgramStart(Program.Program(run), arguments)
         {
             WorkingFolder = run.WorkFolder,
             Environment = new Dictionary<string, string?> { ["TRELLIS_FA_FAST"] = "1" },
-        }, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken, onLine).ConfigureAwait(false);
         if (exit != 0)
             throw new ModuleFailedException($"{failure} (it ended with {exit}). The lines above say why.");
+    }
+
+    /// <summary>
+    /// pixal3d.cpp's progress: "[flow] [####........]  3/12 ..." for each of its four passes (overall shape, rough shape,
+    /// detailed shape, texture), each starting again from 0. The detailed shape is most of the wait, so it has most of the bar.
+    /// </summary>
+    internal sealed partial class FlowPasses(IModuleRun run)
+    {
+        private static readonly int[] Shares = [5, 15, 55, 15];
+
+        private int _pass = -1;
+
+        public void Read(string line)
+        {
+            run.Say(line);
+            if (Flow().Match(line) is not { Success: true } flow)
+                return;
+            int done = int.Parse(flow.Groups[1].Value, CultureInfo.InvariantCulture), steps = int.Parse(flow.Groups[2].Value, CultureInfo.InvariantCulture);
+            if (done == 0)
+                _pass = Math.Min(_pass + 1, Shares.Length - 1);
+            int start = 10 + Shares[..Math.Max(0, _pass)].Sum();
+            run.Progress(start + (Shares[Math.Max(0, _pass)] * done / Math.Max(1, steps)));
+        }
+
+        [GeneratedRegex(@"\[flow\] \[[#.]+\]\s+(\d+)/(\d+)")]
+        private static partial Regex Flow();
     }
 }

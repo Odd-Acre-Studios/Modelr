@@ -72,6 +72,9 @@ public sealed class DiagLog(IDiagSink sink, LogRedactor redactor)
 
     public void AppStopped() => Info("App", "stopped");
 
+    /// <summary>The window couldn't answer for a while: something did too much on its thread.</summary>
+    public void WindowBusy(TimeSpan time) => Warn("App", $"the window was busy for {time.TotalSeconds:0.0} s");
+
     public void SettingsNotSaved(string error) => Warn("App", "settings couldn't be saved: " + error);
 
     public void LinkChanged(string state, string? detail) => Info("Link", state + (detail is null ? "" : ": " + detail));
