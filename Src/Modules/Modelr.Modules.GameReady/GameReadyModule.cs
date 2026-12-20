@@ -7,7 +7,8 @@ namespace Modelr.Modules.GameReady;
 
 /// <summary>
 /// A light copy of a 3D model for a game: fewer triangles, a new texture layout with the original's look baked onto it,
-/// facing forward with its feet at the origin. Blender does it, with the old script's own Blender script.
+/// facing forward with its feet at the origin, saved as the same type it came as (GLB or FBX). Blender does it, with the old
+/// script's own Blender script.
 /// </summary>
 public sealed class GameReadyModule : IModule
 {
@@ -27,24 +28,56 @@ public sealed class GameReadyModule : IModule
 
     public ModuleDescription Description { get; } = new("game-ready", "Make 3D model game-ready",
     [
-        new("model", "3D model", InputType.File) { Required = true, Accepts = ["glb"] },
+        new("model", "3D model (GLB or FBX: the result is the same type)", InputType.File) { Required = true, Accepts = ["glb", "fbx"] },
         new("name", "File name", InputType.Name) { Required = true },
         new("triangles", "Triangles", InputType.Integer) { Default = "30000", Min = 500, Max = 500_000 },
         new("height", "Height in meters (0 leaves the size alone)", InputType.Number) { Default = "0", Min = 0, Max = 1000 },
     ])
-    { Makes = ["glb"] };
+    { Makes = ["glb", "fbx"] };
 
     public IReadOnlyList<IRequirement> Requirements { get; } = [Blender.Instance];
 
     public async Task RunAsync(IModuleRun run, CancellationToken cancellationToken)
     {
         long triangles = run.Values.Integer("triangles");
-        string output = run.NewOutput(run.Values.Text("name"), "glb");
+        // The same type as it was given, so a model goes back to wherever it came from.
+        string model = run.Values.FilePath("model")!;
+        string output = run.NewOutput(run.Values.Text("name"), Path.GetExtension(model).TrimStart('.').ToLowerInvariant());
         var lastLines = new Queue<string>();
-        int exit = await run.RunProgramAsync(new ProgramStart(Blender.Instance.Program,
+        int exit = 0;
+        for (int attempt = 1; attempt <= Attempts; attempt++)
+        {
+            lastLines.Clear();
+            exit = await BlenderAsync(run, model, output, triangles, lastLines, cancellationToken).ConfigureAwait(false);
+            if (!Crashed(exit) || attempt == Attempts)
+                break;
+            // Blender's surface rebuilding (OpenVDB) now and then crashes, at random: a second go usually works.
+            run.Say("Blender crashed. Trying once more.");
+            File.Delete(output);
+        }
+        if (exit != 0 || !File.Exists(output))
+        {
+            foreach (string line in lastLines)
+                run.Say(line);
+            throw new ModuleFailedException(exit != 0 ? $"Blender couldn't do it (it ended with {exit}). The lines above say why." : "It finished, but made no model.");
+        }
+        run.Keep(output);
+    }
+
+    private const int Attempts = 2;
+
+    /// <summary>
+    /// Blender itself stopped, rather than the script saying it couldn't: the script's own problems end it with 1, as asked.
+    /// A crash is a signal on a Mac (139 and the like) or an exception code on Windows (negative).
+    /// </summary>
+    public static bool Crashed(int exit) => exit is not (0 or 1);
+
+    private static Task<int> BlenderAsync(IModuleRun run, string model, string output, long triangles, Queue<string> lastLines,
+        CancellationToken cancellationToken) =>
+        run.RunProgramAsync(new ProgramStart(Blender.Instance.Program,
         [
             "-b", "--factory-startup", "--python-exit-code", "1", "--python", Path.Combine(run.ModuleFolder, "Modelr.Modules.GameReady.py"), "--",
-            run.Values.FilePath("model")!, output, $"{triangles}", triangles < 10_000 ? "1024" : "2048",
+            model, output, $"{triangles}", triangles < 10_000 ? "1024" : "2048",
             run.Values.Number("height").ToString(CultureInfo.InvariantCulture),
         ])
         {
@@ -62,15 +95,7 @@ public sealed class GameReadyModule : IModule
             lastLines.Enqueue(line);
             if (lastLines.Count > LinesKeptForAProblem)
                 lastLines.Dequeue();
-        }).ConfigureAwait(false);
-        if (exit != 0 || !File.Exists(output))
-        {
-            foreach (string line in lastLines)
-                run.Say(line);
-            throw new ModuleFailedException(exit != 0 ? $"Blender couldn't do it (it ended with {exit}). The lines above say why." : "It finished, but made no model.");
-        }
-        run.Keep(output);
-    }
+        });
 }
 
 /// <summary>Blender 5.3 or newer, which the script was tried with. Installed with Homebrew, into Applications.</summary>

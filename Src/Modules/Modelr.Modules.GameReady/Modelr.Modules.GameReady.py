@@ -1,6 +1,7 @@
 """Turn a heavy generated model into a light one for a game. Run by the Game-ready module, inside Blender.
 
-Arguments after "--":  input.glb  output.glb  triangles  texture-size  height (0 = leave the size alone)
+Arguments after "--":  input  output  triangles  texture-size  height (0 = leave the size alone)
+The input is a .glb or .fbx file, and the output is saved the same way.
 
 1. Copies the model and cuts the copy down to the triangle count.
 2. Gives the copy a new texture layout.
@@ -9,6 +10,7 @@ Arguments after "--":  input.glb  output.glb  triangles  texture-size  height (0
 """
 import heapq
 import math
+import os
 import sys
 
 import bpy
@@ -18,6 +20,7 @@ from mathutils import Matrix
 
 src, dst, tris, size, height = sys.argv[sys.argv.index("--") + 1:][:5]
 tris, size, height = int(tris), int(size), float(height)
+fbx = os.path.splitext(src)[1].lower() == ".fbx"
 
 
 def say(text):
@@ -37,7 +40,10 @@ def count(o):
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=src)
+if fbx:
+    bpy.ops.import_scene.fbx(filepath=src)
+else:
+    bpy.ops.import_scene.gltf(filepath=src)
 meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
 if not meshes:
     sys.exit("there's no model in that file")
@@ -504,13 +510,21 @@ links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 # --- 4. face forward, feet on the ground -------------------------------------
 bpy.data.objects.remove(high, do_unlink=True)
 only(low)
-low.data.transform(Matrix.Rotation(math.pi, 4, "Z"))   # the generator makes everything face backwards
+if not fbx:
+    low.data.transform(Matrix.Rotation(math.pi, 4, "Z"))   # the generator makes everything face backwards; an FBX is from elsewhere
 if height > 0:
     low.data.transform(Matrix.Scale(height / max(low.dimensions.z, 1e-9), 4))
 low.data.update()
 xs, ys, zs = zip(*(v.co for v in low.data.vertices))
 low.data.transform(Matrix.Translation((-(min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, -min(zs))))
 low.name = low.data.name = "Model"
-bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_tangents=True,
-                          export_image_format="AUTO", export_yup=True)
+if fbx:
+    # The baked textures go inside the file, as they do in a GLB.
+    for node in (color, metal, rough, normal):
+        node.image.pack()
+    bpy.ops.export_scene.fbx(filepath=dst, use_selection=True, path_mode="COPY", embed_textures=True,
+                             mesh_smooth_type="FACE", use_tspace=True, apply_scale_options="FBX_SCALE_UNITS")
+else:
+    bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_tangents=True,
+                              export_image_format="AUTO", export_yup=True)
 say("finished: %d triangles, %dx%d textures" % (count(low), size, size))

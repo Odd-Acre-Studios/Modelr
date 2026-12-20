@@ -34,6 +34,10 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - Sound's packages are locked as they were on the day of its pinned commit (2026-11-25), so they match what the old script ran.
   Its model is Stability AI's, under their community license.
 - 3D model builds pixal3d.cpp from source. Its models are MIT, apart from the image encoder (Meta's DINOv3 license).
+- Game-ready takes a GLB or an FBX and saves the result as the same type, its baked textures inside either way (Matt,
+  2026-12-20). An FBX keeps its direction; a GLB is turned around, as the 3D model generator makes everything face backwards.
+  Blender's surface rebuilding crashes now and then at random (seen on Windows with 5.2), so a crash is tried once more.
+  GameReadyTests runs the script for real wherever MODELR_BLENDER names a Blender program.
 - Game-ready runs the old script's own Blender script, lifted out unchanged apart from spelling. Tried here with Blender 5.2 on
   an existing model: 87 MB to 3.7 MB in 48 s. It asks for Blender 5.3 or newer, as the script did.
 - Video's model (75 GB) needs a Hugging Face account that has agreed to Lightricks' license. Its checksums are only shown to
