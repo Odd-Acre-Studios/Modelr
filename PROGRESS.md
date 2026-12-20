@@ -1,7 +1,7 @@
 # Progress
 
-**Now:** 0.8.0: the new look, Darkroom, agreed in the design session. Next: try the modules for real on the Mac. "Send to
-Unity" is skipped for now.
+**Now:** 0.9.0: Make shows the AI model each module uses, from the Mac, with what it is, and offers a choice when a module
+has more than one. Next: try the modules for real on the Mac. "Send to Unity" is skipped for now.
 
 | Phase | | Status |
 |---|---|---|
@@ -55,6 +55,17 @@ Settings > Agent on the Mac. One limit for everything the agent downloads at onc
 Programs it starts (Homebrew, git, uv, Python packages, the tools' own model downloads) are pointed at a relay inside the agent
 that slows them to it; it only passes encrypted web connections, and listens on the Mac itself only. Tried with real curl and
 git through it: 1.99 MB/s against a limit of 2.
+
+## AI models
+
+Each module lists the models it can use in its description (`Models`), each with a line about it and facts: size, what it
+makes, license and where it comes from. The first is used unless another is chosen. What a model needs beyond the module's
+shared requirements goes in `ModelRequirements(id)`, so each model is set up on its own, only when chosen. The agent reports
+which are set up; the app shows the model on Make, as a choice when there are several, and remembers the last one chosen for
+each module. The job records its model.
+
+Adding a model to a module later is one entry in its `Models` and its requirements; the app needs nothing new. Every module
+has one model today; Game-ready uses Blender and lists none.
 
 ## The look: Darkroom
 

@@ -89,6 +89,29 @@ public sealed partial class FileInputViewModel(InputDescription input, IReadOnly
     private Task SendFromPc() => make.SendFromPcAsync(this);
 }
 
+/// <summary>One model a module can use, what it is, and whether it is set up on the Mac.</summary>
+public sealed class ModelChoiceViewModel(ModelDescription model, ModelView? view)
+{
+    public ModelDescription Model { get; } = model;
+
+    public string Id => Model.Id;
+
+    public string Name => Model.Name;
+
+    public string About => Model.About ?? "";
+
+    public IReadOnlyList<ModelFact> Facts => Model.Facts;
+
+    /// <summary>What it needs as well. An older agent doesn't say: then it counts as set up whenever its module is.</summary>
+    public IReadOnlyList<RequirementView> Missing { get; } = view?.Missing ?? [];
+
+    public bool IsReady => Missing.Count == 0;
+
+    public string State => IsReady
+        ? "Set up"
+        : "Needs setting up, about " + Sizes.Bytes(Missing.Sum(r => r.DownloadBytes));
+}
+
 /// <summary>Choosing a module, filling in its form, and queuing it, or setting it up first.</summary>
 public sealed partial class MakeViewModel(AppHost host) : ObservableObject
 {
@@ -100,6 +123,49 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     public partial ModuleItemViewModel? Selected { get; set; }
 
     public ObservableCollection<InputViewModel> Inputs { get; } = [];
+
+    /// <summary>The AI models the chosen module can use, as the Mac reports them.</summary>
+    public ObservableCollection<ModelChoiceViewModel> Models { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReady), nameof(NeedsSetup), nameof(SetupPlan))]
+    public partial ModelChoiceViewModel? ChosenModel { get; set; }
+
+    public bool HasModels => Models.Count > 0;
+
+    /// <summary>Only offered as a choice when there is one to make; a single model is just shown.</summary>
+    public bool HasModelChoice => Models.Count > 1;
+
+    private bool _showingModels;
+
+    partial void OnChosenModelChanged(ModelChoiceViewModel? value)
+    {
+        if (_showingModels || value is null || Selected is not { } module)
+            return;
+        host.Log.UserAction($"choose the {value.Id} model for {module.Module.Id}");
+        host.Change(s => s with { Models = new Dictionary<string, string>(s.Models) { [module.Module.Id] = value.Id } });
+    }
+
+    /// <summary>The module's models, keeping the one chosen: the one picked before, else the first set up, else its first.</summary>
+    private void ShowModels()
+    {
+        string? keep = ChosenModel?.Id ?? (Selected is { } module ? host.Settings.Models.GetValueOrDefault(module.Module.Id) : null);
+        _showingModels = true;
+        try
+        {
+            Models.Clear();
+            ModuleView? view = Selected?.Module;
+            foreach (ModelDescription model in view?.Description?.Models ?? [])
+                Models.Add(new ModelChoiceViewModel(model, view!.Models.FirstOrDefault(m => m.Id == model.Id)));
+            ChosenModel = Models.FirstOrDefault(m => m.Id == keep) ?? Models.FirstOrDefault(m => m.IsReady) ?? Models.FirstOrDefault();
+        }
+        finally
+        {
+            _showingModels = false;
+        }
+        OnPropertyChanged(nameof(HasModels));
+        OnPropertyChanged(nameof(HasModelChoice));
+    }
 
     /// <summary>Picks a file on this PC, given what it should be. The view sets it; tests answer in its place.</summary>
     public Func<FileInputViewModel, Task<string?>>? AskForFile { get; set; }
@@ -150,18 +216,23 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     [ObservableProperty]
     public partial bool IsProblem { get; private set; }
 
-    public bool IsReady => Selected?.Module.State == ModuleState.Ready;
+    /// <summary>Whether it can be used now, with the model chosen.</summary>
+    public bool IsReady => Selected?.Module is { State: not ModuleState.Unavailable } module && module.Missing.Count == 0
+        && (ChosenModel?.IsReady ?? module.State == ModuleState.Ready);
 
-    public bool NeedsSetup => Selected?.Module.State == ModuleState.NeedsSetup;
+    public bool NeedsSetup => Selected?.Module.State != ModuleState.Unavailable && Selected is not null && !IsReady;
 
-    /// <summary>What setting it up does, and roughly how much it downloads.</summary>
+    /// <summary>What setting it up does, for the model chosen, and roughly how much it downloads.</summary>
     public string SetupPlan => Selected?.Module switch
     {
-        { State: ModuleState.NeedsSetup } module => string.Join("\n", module.Missing.Select(r => "- " + r.Plan))
-            + string.Create(CultureInfo.InvariantCulture, $"\n\nAbout {module.Missing.Sum(r => r.DownloadBytes) / 1e9:0.#} GB in all."),
         { State: ModuleState.Unavailable } module => "It can't be used: " + module.Problem,
+        { } module when NeedsSetup => Plan([.. module.Missing, .. ChosenModel?.Missing ?? []]),
         _ => "",
     };
+
+    private static string Plan(IReadOnlyList<RequirementView> missing) =>
+        string.Join("\n", missing.Select(r => "- " + r.Plan))
+        + $"\n\nAbout {Sizes.Bytes(missing.Sum(r => r.DownloadBytes))} in all.";
 
     public string Title => Selected?.Name ?? "";
 
@@ -185,7 +256,11 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         }
     }
 
-    partial void OnSelectedChanged(ModuleItemViewModel? value) => Refresh(keepInputs: false);
+    partial void OnSelectedChanged(ModuleItemViewModel? value)
+    {
+        ChosenModel = null; // another module: its own models, and its own choice
+        Refresh(keepInputs: false);
+    }
 
     private void Refresh(bool keepInputs)
     {
@@ -206,6 +281,7 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
                 first &= input.Type != InputType.Text;
             }
         }
+        ShowModels();
         OnPropertyChanged(nameof(IsReady));
         OnPropertyChanged(nameof(NeedsSetup));
         OnPropertyChanged(nameof(SetupPlan));
@@ -241,7 +317,7 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         {
             foreach (Dictionary<string, string> values in jobs)
             {
-                (IReadOnlyList<JobView> added, ApiProblem? problem) = await client.QueueAsync(new NewJob(module.Id) { Values = values, Times = times }, CancellationToken.None);
+                (IReadOnlyList<JobView> added, ApiProblem? problem) = await client.QueueAsync(new NewJob(module.Id) { Values = values, Times = times, Model = ChosenModel?.Id }, CancellationToken.None);
                 if (problem is not null)
                 {
                     Show(problem.Fields ?? new Dictionary<string, string>());
@@ -268,7 +344,7 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         host.Log.UserAction("set up " + module.Module.Id);
         try
         {
-            (_, ApiProblem? problem) = await client.QueueAsync(new NewJob(module.Module.Id) { Kind = JobKind.Setup }, CancellationToken.None);
+            (_, ApiProblem? problem) = await client.QueueAsync(new NewJob(module.Module.Id) { Kind = JobKind.Setup, Model = ChosenModel?.Id }, CancellationToken.None);
             Say(problem?.Message ?? "Setting it up. The Queue page shows how it goes.", problem is not null);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)

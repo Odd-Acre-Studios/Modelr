@@ -27,10 +27,11 @@ internal sealed class ModuleContext(
     public Task<int> RunProgramAsync(ProgramStart program, CancellationToken cancellationToken, Action<string>? onLine = null) =>
         programs.RunAsync(program, onLine ?? Say, cancellationToken);
 
-    public async Task<IReadOnlyList<IRequirement>> MissingAsync(IModule module, CancellationToken cancellationToken)
+    /// <param name="model">A model of the module's, whose own requirements count too; null for only the shared ones.</param>
+    public async Task<IReadOnlyList<IRequirement>> MissingAsync(IModule module, CancellationToken cancellationToken, string? model = null)
     {
         List<IRequirement> missing = [];
-        foreach (IRequirement requirement in module.Requirements)
+        foreach (IRequirement requirement in model is null ? module.Requirements : [.. module.Requirements, .. module.ModelRequirements(model)])
         {
             if (!await requirement.IsMetAsync(this, cancellationToken).ConfigureAwait(false))
                 missing.Add(requirement);
@@ -40,9 +41,12 @@ internal sealed class ModuleContext(
 }
 
 /// <summary>What a module gets to run one job.</summary>
-internal sealed class ModuleRun(ModuleContext context, InputValues values, AgentFolders folders, Action<string> keep) : IModuleRun
+internal sealed class ModuleRun(ModuleContext context, InputValues values, AgentFolders folders, Action<string> keep, string? model = null)
+    : IModuleRun
 {
     public InputValues Values { get; } = values;
+
+    public string? Model { get; } = model;
 
     public int Kept { get; private set; }
 

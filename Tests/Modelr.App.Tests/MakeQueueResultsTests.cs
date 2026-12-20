@@ -139,7 +139,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         await using LocalAgent agent = await LocalAgent.StartAsync();
         await using UiHarness ui = await ConnectedAsync(agent);
         Choose(ui, "Needs setting up");
-        ui.Text("SetupPlan").Should().Contain("- Put first-1.0 in place").And.Contain("GB in all");
+        ui.Text("SetupPlan").Should().Contain("- Put first-1.0 in place").And.Contain("2 KB in all");
         ui.Named<Control>("QueueButton").IsEffectivelyVisible.Should().BeFalse();
 
         ui.Click("SetUpButton");
@@ -178,6 +178,39 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Click("CancelRunningButton");
         await ui.UntilAsync(() => Queue(ui).Finished.Any(f => f.View.Job.State == JobState.Canceled && f.Title.Contains("second", StringComparison.Ordinal)),
             "it is canceled");
+    });
+
+    /// <summary>
+    /// The models a module can use come from the Mac, with what each is. Choosing one that isn't set up offers to set it up
+    /// first; then jobs use it, and it is chosen again next time.
+    /// </summary>
+    [Fact]
+    public Task AModelIsChosenFromTheMacsListSetUpIfNeededAndUsed() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.Named<ComboBox>("ModelChoice").Items.Cast<ModelChoiceViewModel>().Select(m => (m.Name, m.State))
+            .Should().Equal(("Quick fake", "Set up"), ("Detailed fake", "Needs setting up, about 1 KB"));
+        ui.Text("ModelAbout").Should().Be("Ready at once.");
+        ui.Named<Control>("QueueButton").IsEffectivelyVisible.Should().BeTrue();
+
+        ui.Named<ComboBox>("ModelChoice").SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        ui.Text("ModelAbout").Should().Be("Has to be set up first.");
+        ui.Text("SetupPlan").Should().Contain("Put detailed-model-1.0 in place");
+        ui.Named<Control>("QueueButton").IsEffectivelyVisible.Should().BeFalse("it isn't set up yet");
+        ui.Click("SetUpButton");
+        await ui.UntilAsync(() => ui.Text("ModelState") == "Set up", "it is set up");
+
+        ui.Type("prompt", "which model?");
+        ui.Type("name", "which");
+        ui.Named<ComboBox>("do").SelectedItem = "model";
+        ui.Click("QueueButton");
+        ui.Click("ResultsTab");
+        await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "the result is here");
+        File.ReadAllText(Results(ui).Results[0].LocalPath!).Should().Be("detailed");
+        ui.Store.Saved.Models["fake"].Should().Be("detailed", "it is chosen again next time");
     });
 
     /// <summary>

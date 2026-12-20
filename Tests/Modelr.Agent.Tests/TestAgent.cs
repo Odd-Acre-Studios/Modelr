@@ -89,6 +89,9 @@ internal sealed class TestAgent : IAsyncDisposable
 
     public Task<JobDetailView> JobAsync(string id) => GetAsync<JobDetailView>("/jobs/" + id);
 
+    /// <summary>The text of a job's one result, fetched as the app would.</summary>
+    public Task<string> ReadResultAsync(JobDetailView job) => Http.GetStringAsync("/files/" + job.Results.Single().Id, Token);
+
     public async Task<JobDetailView> FinishedAsync(string id)
     {
         JobDetailView? job = null;

@@ -50,7 +50,18 @@ public sealed partial class SoundModule : IModule
         new("kind", "Kind", InputType.Choice) { Choices = ["effect", "music"], Default = "effect" },
         new("repeat", "Repeat", InputType.Choice) { Choices = ["once", "loop"], Default = "once" },
     ])
-    { Makes = ["wav"] };
+    {
+        Makes = ["wav"],
+        Models =
+        [
+            new("stable-audio-3-medium", "Stable Audio 3, medium")
+            {
+                About = "Stability AI's sound and music model, the version optimized for Apple's chips (MLX), with its medium generator.",
+                Facts = [new("Size", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"about {Models.Files.Sum(f => f.Bytes) / 1e9:0.#} GB")), new("Makes", "WAV, up to " + Longest + " s"),
+                    new("License", "Stability AI Community License"), new("From", "stabilityai/stable-audio-3-optimized")],
+            },
+        ],
+    };
 
     public IReadOnlyList<IRequirement> Requirements { get; } = [Uv.Current, Source, Python, Models, Ffmpeg];
 

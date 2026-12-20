@@ -36,12 +36,12 @@ public sealed class JobEngine(
         _loop = Task.Run(RunQueueAsync);
     }
 
-    public IReadOnlyList<Job> Add(JobKind kind, string module, IReadOnlyDictionary<string, string> values, int times)
+    public IReadOnlyList<Job> Add(JobKind kind, string module, IReadOnlyDictionary<string, string> values, int times, string? model = null)
     {
         List<Job> added = [];
         for (int i = 0; i < times; i++)
         {
-            Job job = store.Add(kind, module, values);
+            Job job = store.Add(kind, module, values, model);
             added.Add(job);
             log.JobQueued(job.Id, module, kind.ToString().ToLowerInvariant());
             Changed(job.Id);
@@ -295,19 +295,25 @@ public sealed class JobEngine(
         {
             var context = new ModuleContext(entry.Folder, folders.Tools, work, programs,
                 line => Say(running, line), percent => Progress(running, percent), secrets.Read, EarlierInstall());
-            IReadOnlyList<IRequirement> missing = await context.MissingAsync(module, cancellationToken).ConfigureAwait(false);
+            // The one it was queued with; or its first, for a job from before there was a choice.
+            string? model = job.Model ?? module.Description.Models.FirstOrDefault()?.Id;
+            if (model is not null && module.Description.Models.All(m => m.Id != model))
+                throw new ModuleFailedException($"This module no longer has the model '{model}'.");
+            IReadOnlyList<IRequirement> missing = await context.MissingAsync(module, cancellationToken, model).ConfigureAwait(false);
             if (job.Kind == JobKind.Setup)
             {
                 await SetUpAsync(context, missing, cancellationToken).ConfigureAwait(false);
                 return;
             }
             if (missing.Count > 0)
-                throw new ModuleFailedException("This module isn't set up yet. Set it up, then try again.");
+                throw new ModuleFailedException(model is null
+                    ? "This module isn't set up yet. Set it up, then try again."
+                    : "This model isn't set up yet. Set it up, then try again.");
 
             InputValues values = Values(module.Description, job);
             if (module.Description.NeedsMemory)
                 await languageModels.UnloadAsync(context.Say, cancellationToken).ConfigureAwait(false);
-            var run = new ModuleRun(context, values, folders, path => Keep(running, path));
+            var run = new ModuleRun(context, values, folders, path => Keep(running, path), model);
             await module.RunAsync(run, cancellationToken).ConfigureAwait(false);
             if (run.Kept == 0)
                 throw new ModuleFailedException("It finished, but made nothing.");

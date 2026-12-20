@@ -10,7 +10,25 @@ public sealed record ModuleDescription(string Id, string Name, IReadOnlyList<Inp
 
     /// <summary>Whether Ollama's models must be unloaded first to make room.</summary>
     public bool NeedsMemory { get; init; }
+
+    /// <summary>
+    /// The AI models it can use. The first is the one it uses unless another is chosen. Empty for a module that uses none.
+    /// Adding one later is only a new entry here, with what it needs in <see cref="IModule.ModelRequirements"/>.
+    /// </summary>
+    public IReadOnlyList<ModelDescription> Models { get; init; } = [];
 }
+
+/// <summary>An AI model a module can use, described for choosing between them.</summary>
+public sealed record ModelDescription(string Id, string Name)
+{
+    /// <summary>What it is, and what it is good at, in a sentence or two.</summary>
+    public string? About { get; init; }
+
+    /// <summary>Facts to show beside it, such as its size, what it makes and its license.</summary>
+    public IReadOnlyList<ModelFact> Facts { get; init; } = [];
+}
+
+public sealed record ModelFact(string Name, string Value);
 
 public enum InputType
 {
@@ -65,6 +83,15 @@ public static partial class ModuleRules
                 problems.Add($"'{input.Id}' doesn't say which files it takes");
             if (input.Default is { } value && ValueRules.Problem(input, value) is { } problem)
                 problems.Add($"the default of '{input.Id}' isn't allowed: {problem}");
+        }
+        foreach (IGrouping<string, ModelDescription> same in description.Models.GroupBy(m => m.Id).Where(g => g.Count() > 1))
+            problems.Add($"two models are called '{same.Key}'");
+        foreach (ModelDescription model in description.Models)
+        {
+            if (!Id().IsMatch(model.Id))
+                problems.Add($"the model id '{model.Id}' must be lowercase letters, digits and dashes");
+            if (string.IsNullOrWhiteSpace(model.Name))
+                problems.Add($"the model '{model.Id}' has no name");
         }
         return problems;
     }

@@ -19,7 +19,18 @@ public sealed partial class ImageModule : IModule
         new("prompt", "What you want to see", InputType.Text) { Required = true },
         new("name", "File name", InputType.Name) { Required = true },
     ])
-    { Makes = ["png"] };
+    {
+        Makes = ["png"],
+        Models =
+        [
+            new("flux2-klein-4b", "FLUX.2 klein 4B")
+            {
+                About = "Black Forest Labs' small, fast picture model, run with mflux in 8-bit at 4 steps.",
+                Facts = [new("Size", "about 15 GB, downloaded with the first picture"), new("Makes", "1024 x 1024 PNG"),
+                    new("License", "Apache 2.0"), new("From", "black-forest-labs/FLUX.2-klein-4B")],
+            },
+        ],
+    };
 
     public IReadOnlyList<IRequirement> Requirements { get; } = [Uv.Current, Mflux];
 
@@ -30,7 +41,7 @@ public sealed partial class ImageModule : IModule
         environment["MFLUX_CACHE_DIR"] = Path.Combine(ToolFolders.Cache(run), "mflux");
         var program = new ProgramStart(Mflux.Program(run),
         [
-            "--model", "flux2-klein-4b", "-q", "8", "--steps", "4", "--compute-precision", "float16",
+            "--model", run.Model ?? "flux2-klein-4b", "-q", "8", "--steps", "4", "--compute-precision", "float16",
             "--width", "1024", "--height", "1024", "--prompt", run.Values.Text("prompt"), "--output", output,
         ])
         { Environment = environment };

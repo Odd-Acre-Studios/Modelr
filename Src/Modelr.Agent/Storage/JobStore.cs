@@ -36,6 +36,7 @@ public sealed class JobStore : IDisposable
         CREATE TABLE facts (name TEXT PRIMARY KEY, value TEXT NOT NULL);
         """,
         "ALTER TABLE jobs ADD COLUMN heat INTEGER;",
+        "ALTER TABLE jobs ADD COLUMN model TEXT;",
     ];
 
     private readonly Lock _gate = new();
@@ -57,16 +58,16 @@ public sealed class JobStore : IDisposable
         }
     }
 
-    public Job Add(JobKind kind, string module, IReadOnlyDictionary<string, string> values)
+    public Job Add(JobKind kind, string module, IReadOnlyDictionary<string, string> values, string? model = null)
     {
-        var job = new Job(Guid.CreateVersion7().ToString("N"), kind, module, values, _time.GetUtcNow());
+        var job = new Job(Guid.CreateVersion7().ToString("N"), kind, module, values, _time.GetUtcNow()) { Model = model };
         lock (_gate)
         {
             Run("""
-                INSERT INTO jobs (id, kind, module, input, state, place, created)
-                VALUES ($id, $kind, $module, $input, 'Queued', (SELECT coalesce(max(place), 0) + 1 FROM jobs), $created)
+                INSERT INTO jobs (id, kind, module, input, state, place, created, model)
+                VALUES ($id, $kind, $module, $input, 'Queued', (SELECT coalesce(max(place), 0) + 1 FROM jobs), $created, $model)
                 """,
-                ("$id", job.Id), ("$kind", kind.ToString()), ("$module", module),
+                ("$id", job.Id), ("$kind", kind.ToString()), ("$module", module), ("$model", model),
                 ("$input", JsonSerializer.Serialize(values)), ("$created", Text(job.CreatedUtc)));
         }
         return job;
@@ -178,7 +179,7 @@ public sealed class JobStore : IDisposable
     }
 
     private List<Job> Jobs(string where, params (string, object?)[] values) =>
-        Read("SELECT id, kind, module, input, created, state, started, finished, message, heat FROM jobs " + where, r =>
+        Read("SELECT id, kind, module, input, created, state, started, finished, message, heat, model FROM jobs " + where, r =>
             new Job(r.GetString(0), Enum.Parse<JobKind>(r.GetString(1)), r.GetString(2),
                 JsonSerializer.Deserialize<Dictionary<string, string>>(r.GetString(3)) ?? [], Time(r.GetString(4)))
             {
@@ -187,6 +188,7 @@ public sealed class JobStore : IDisposable
                 FinishedUtc = r.IsDBNull(7) ? null : Time(r.GetString(7)),
                 Message = r.IsDBNull(8) ? null : r.GetString(8),
                 HighestHeat = r.IsDBNull(9) ? null : r.GetInt32(9),
+                Model = r.IsDBNull(10) ? null : r.GetString(10),
             }, values);
 
     private List<StoredFile> Files(string where, string id) =>

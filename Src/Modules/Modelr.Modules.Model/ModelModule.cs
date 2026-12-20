@@ -49,7 +49,19 @@ public sealed class ModelModule : IModule
         new("picture", "Picture", InputType.File) { Required = true, Accepts = ["png", "jpg", "jpeg"] },
         new("name", "File name", InputType.Name) { Required = true },
     ])
-    { Makes = ["glb", "png"], NeedsMemory = true };
+    {
+        Makes = ["glb", "png"],
+        NeedsMemory = true,
+        Models =
+        [
+            new("pixal3d-sv", "Pixal3D, single view")
+            {
+                About = "Turns one picture into a textured 3D model, with BiRefNet cutting out the background first. Run with pixal3d.cpp, 8-bit.",
+                Facts = [new("Size", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"about {Models.Files.Sum(f => f.Bytes) / 1e9:0.#} GB")), new("Makes", "GLB, 1024 shape resolution"),
+                    new("License", "MIT, apart from its image encoder (Meta's DINOv3 license)"), new("From", "raven38/pixal3d-sv-q8_0-v1")],
+            },
+        ],
+    };
 
     public IReadOnlyList<IRequirement> Requirements { get; } =
         [AppleCompiler.Instance, Cmake, Ninja, Source, Program, Models, BackgroundRemover];

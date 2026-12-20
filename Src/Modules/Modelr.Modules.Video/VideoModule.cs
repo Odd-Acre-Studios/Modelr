@@ -58,7 +58,19 @@ public sealed partial class VideoModule : IModule
         new("name", "File name", InputType.Name) { Required = true },
         new("picture", "Starting picture", InputType.File) { Accepts = ["png", "jpg", "jpeg"] },
     ])
-    { Makes = ["mp4"], NeedsMemory = true };
+    {
+        Makes = ["mp4"],
+        NeedsMemory = true,
+        Models =
+        [
+            new("ltx-2-5-q8", "LTX-2.5, distilled")
+            {
+                About = "Lightricks' video model, converted for Apple's chips (MLX) in 8-bit. Starts from a description, or from a picture.",
+                Facts = [new("Size", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"about {Models.Files.Sum(f => f.Bytes) / 1e9:0.#} GB")), new("Makes", "MP4, 97 frames at 24 a second (about 4 s), 768 x 512 or the starting picture's shape"),
+                    new("License", "Lightricks' LTX-2 community license, agreed to on Hugging Face"), new("From", "dgrauet/ltx-2.5-mlx-q8")],
+            },
+        ],
+    };
 
     public IReadOnlyList<IRequirement> Requirements { get; } = [Uv.Current, Source, Python, Ffmpeg, Models];
 

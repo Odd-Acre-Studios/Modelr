@@ -9,8 +9,11 @@ public interface IModule
 {
     ModuleDescription Description { get; }
 
-    /// <summary>What has to be on the Mac first, in the order to set it up.</summary>
+    /// <summary>What has to be on the Mac first, in the order to set it up, whichever model is used.</summary>
     IReadOnlyList<IRequirement> Requirements { get; }
+
+    /// <summary>What one of its models needs as well, by the model's id: only set up when that model is chosen.</summary>
+    IReadOnlyList<IRequirement> ModelRequirements(string model) => [];
 
     /// <summary>
     /// Does one job. Returning means success; throw <see cref="ModuleFailedException"/> to say what went wrong.
@@ -80,6 +83,9 @@ public interface IModuleContext
 public interface IModuleRun : IModuleContext
 {
     InputValues Values { get; }
+
+    /// <summary>The id of the model chosen for this job, from the module's own list; null if it lists none.</summary>
+    string? Model { get; }
 
     /// <summary>A path in the output folder that isn't in use yet: name.png, then name-2.png and so on.</summary>
     string NewOutput(string name, string extension);

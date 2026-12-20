@@ -42,7 +42,15 @@ public enum ModuleState
     Unavailable,
 }
 
-public sealed record ModuleView(string Id, ModuleState State, ModuleDescription? Description, string? Problem, IReadOnlyList<RequirementView> Missing);
+/// <param name="Missing">What it needs whichever model is used.</param>
+public sealed record ModuleView(string Id, ModuleState State, ModuleDescription? Description, string? Problem, IReadOnlyList<RequirementView> Missing)
+{
+    /// <summary>Whether each of its models is set up, in the order the module lists them. Empty from an older agent.</summary>
+    public IReadOnlyList<ModelView> Models { get; init; } = [];
+}
+
+/// <param name="Missing">What it needs as well, before it can be used.</param>
+public sealed record ModelView(string Id, IReadOnlyList<RequirementView> Missing);
 
 public sealed record RequirementView(string Id, string Plan, long DownloadBytes);
 
@@ -54,6 +62,9 @@ public sealed record NewJob(string Module)
 
     /// <summary>How many times to queue it.</summary>
     public int Times { get; init; } = 1;
+
+    /// <summary>The model to use, or to set up: one the module lists. Null means its first.</summary>
+    public string? Model { get; init; }
 }
 
 /// <summary>A secret to save on the Mac. Sent once; nothing ever sends it back.</summary>

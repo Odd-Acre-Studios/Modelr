@@ -58,4 +58,13 @@ public sealed class ValueRulesTests
         ModuleRules.Problems(module).Should().HaveCount(6);
         ModuleRules.Problems(Module).Should().BeEmpty();
     }
+
+    [Fact]
+    public void ModelsNeedUsableIdsNamesThatDifferAndANameEach()
+    {
+        ModuleRules.Problems(Module with { Models = [new("small", "Small"), new("large-2", "Large")] }).Should().BeEmpty();
+        ModuleRules.Problems(Module with { Models = [new("big.1", "Big"), new("same", "One"), new("same", "Two"), new("nameless", " ")] })
+            .Should().BeEquivalentTo(
+                "the model id 'big.1' must be lowercase letters, digits and dashes", "two models are called 'same'", "the model 'nameless' has no name");
+    }
 }

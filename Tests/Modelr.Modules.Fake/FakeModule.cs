@@ -11,13 +11,23 @@ public sealed class FakeModule : IModule
         new("name", "File name", InputType.Name) { Required = true },
         new("do", "What to do", InputType.Choice)
         {
-            Choices = ["write", "picture", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn"],
+            Choices = ["write", "model", "picture", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn"],
             Default = "write",
         },
         new("picture", "Picture", InputType.File) { Accepts = ["png"] },
         new("count", "How many", InputType.Integer) { Default = "1", Min = 1, Max = 5 },
     ])
-    { Makes = ["txt", "png"], NeedsMemory = true };
+    {
+        Makes = ["txt", "png"],
+        NeedsMemory = true,
+        Models =
+        [
+            new("quick", "Quick fake") { About = "Ready at once.", Facts = [new("Size", "none")] },
+            new("detailed", "Detailed fake") { About = "Has to be set up first.", Facts = [new("Size", "1 KB")] },
+        ],
+    };
+
+    public IReadOnlyList<IRequirement> ModelRequirements(string model) => model == "detailed" ? [new Marker("detailed-model-1.0")] : [];
 
     /// <summary>A real 1 by 1 picture.</summary>
     public static readonly byte[] Picture = Convert.FromBase64String(
@@ -30,6 +40,11 @@ public sealed class FakeModule : IModule
         string name = run.Values.Text("name");
         switch (run.Values.Text("do"))
         {
+            case "model":
+                string chosen = run.NewOutput(name, "txt");
+                await File.WriteAllTextAsync(chosen, run.Model, cancellationToken);
+                run.Keep(chosen);
+                return;
             case "picture":
                 string picture = run.NewOutput(name, "png");
                 await File.WriteAllBytesAsync(picture, Picture, cancellationToken);
@@ -107,20 +122,22 @@ public sealed class NeedyModule : IModule
         run.Keep(path);
     }
 
-    private sealed class Marker(string id) : IRequirement
-    {
-        public string Id => id;
+}
 
-        public string Plan => "Put " + id + " in place";
+/// <summary>A file in the tools folder, standing for something that has to be installed.</summary>
+internal sealed class Marker(string id) : IRequirement
+{
+    public string Id => id;
 
-        public long DownloadBytes => 1000;
+    public string Plan => "Put " + id + " in place";
 
-        public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) =>
-            Task.FromResult(File.Exists(Path.Combine(context.ToolsFolder, id)));
+    public long DownloadBytes => 1000;
 
-        public Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken) =>
-            File.WriteAllTextAsync(Path.Combine(context.ToolsFolder, id), id, cancellationToken);
-    }
+    public Task<bool> IsMetAsync(IModuleContext context, CancellationToken cancellationToken) =>
+        Task.FromResult(File.Exists(Path.Combine(context.ToolsFolder, id)));
+
+    public Task EnsureAsync(IModuleContext context, CancellationToken cancellationToken) =>
+        File.WriteAllTextAsync(Path.Combine(context.ToolsFolder, id), id, cancellationToken);
 }
 
 /// <summary>Can't even be created.</summary>

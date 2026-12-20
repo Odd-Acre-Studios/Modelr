@@ -34,6 +34,9 @@ public sealed record Job(string Id, JobKind Kind, string Module, IReadOnlyDictio
 
     /// <summary>Why it failed or stopped.</summary>
     public string? Message { get; init; }
+
+    /// <summary>The model it uses, for a module that has several to choose from.</summary>
+    public string? Model { get; init; }
 }
 
 public static class JobRules

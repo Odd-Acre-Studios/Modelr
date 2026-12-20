@@ -34,6 +34,8 @@ files, its tests.
 - Anything two modules need (running programs, downloads, naming, heat, memory) belongs to the agent, written once.
 - A requirement looks for an earlier install first (`context.EarlierInstall`) and uses it as it is when it is the pinned
   version. When it isn't, its `Describe` says "Update ... in ...", and `EnsureAsync` updates it where it is.
+- A module that uses AI models lists them in `Description.Models`, the default first, each with `About` and the facts Size,
+  Makes, License and From. Whatever only one model needs goes in `ModelRequirements(id)`, never in `Requirements`.
 - Every download goes under the one speed limit: through `Download` in the agent, or, for a program, the relay it is given.
 - Modules never call each other. Joining them up is a workflow that passes results along.
 - The contract tests run against every module found.

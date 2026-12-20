@@ -129,8 +129,12 @@ internal static class AgentApi
             return NotFound("module");
         if (entry.Module is not { } module)
             return Problem(HttpStatusCode.Conflict, $"The {entry.Id} module isn't available: {entry.Problem}.");
+        if (job.Model is { } model && module.Description.Models.All(m => m.Id != model))
+            return Problem(HttpStatusCode.BadRequest, "Some of the values can't be used.",
+                new Dictionary<string, string> { ["model"] = "This module has no such model." });
+        string? chosen = job.Model ?? module.Description.Models.FirstOrDefault()?.Id;
         if (job.Kind == JobKind.Setup)
-            return Queued(agent, JobKind.Setup, entry, new Dictionary<string, string>(), 1);
+            return Queued(agent, JobKind.Setup, entry, new Dictionary<string, string>(), 1, chosen);
         if (job.Times is < 1 or > JobRules.MostAtOnce)
             return Problem(HttpStatusCode.BadRequest, $"Queue it between 1 and {JobRules.MostAtOnce} times.");
 
@@ -143,12 +147,12 @@ internal static class AgentApi
         }
         return problems.Count > 0
             ? Problem(HttpStatusCode.BadRequest, "Some of the values can't be used.", problems)
-            : Queued(agent, JobKind.Run, entry, values.Values, job.Times);
+            : Queued(agent, JobKind.Run, entry, values.Values, job.Times, chosen);
     }
 
     private static IResult Queued(
-        AgentHost agent, JobKind kind, ModuleEntry entry, IReadOnlyDictionary<string, string> values, int times) =>
-        Results.Ok(agent.Engine.Add(kind, entry.Id, values, times).Select(agent.Engine.View));
+        AgentHost agent, JobKind kind, ModuleEntry entry, IReadOnlyDictionary<string, string> values, int times, string? model) =>
+        Results.Ok(agent.Engine.Add(kind, entry.Id, values, times, model).Select(agent.Engine.View));
 
     private static string? FileProblem(AgentHost agent, InputDescription input, string id)
     {

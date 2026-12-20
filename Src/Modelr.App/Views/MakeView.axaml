@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:api="using:Modelr.Core.Api"
+             xmlns:m="using:Modelr.Core.Modules"
              xmlns:v="using:Modelr.App.Views"
              xmlns:vm="using:Modelr.App.ViewModels"
              x:Class="Modelr.App.Views.MakeView"
@@ -15,6 +16,50 @@
                     </StackPanel>
                     <TextBlock Classes="title" Text="{Binding Title}" TextWrapping="Wrap" />
                 </StackPanel>
+
+                <!-- The AI model it will use, as the Mac reports it: a choice when there are several. -->
+                <Border x:Name="ModelCard" Classes="card" Padding="22" IsVisible="{Binding HasModels}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="MODEL" Classes="label" />
+                        <DockPanel>
+                            <TextBlock x:Name="ModelState" DockPanel.Dock="Right" Text="{Binding ChosenModel.State, FallbackValue=''}" FontSize="12"
+                                       VerticalAlignment="Center" Margin="12,0,0,0" Classes="quiet" IsVisible="{Binding !HasModelChoice}" />
+                            <Panel>
+                                <ComboBox x:Name="ModelChoice" ItemsSource="{Binding Models}" SelectedItem="{Binding ChosenModel}" MinWidth="300"
+                                          IsVisible="{Binding HasModelChoice}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ModelChoiceViewModel">
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <TextBlock Text="{Binding Name}" />
+                                                <TextBlock Text="{Binding State}" Classes="quiet" FontSize="12" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock x:Name="ModelName" Text="{Binding ChosenModel.Name, FallbackValue=''}" FontSize="17" FontWeight="SemiBold"
+                                           IsVisible="{Binding !HasModelChoice}" />
+                            </Panel>
+                        </DockPanel>
+                        <TextBlock x:Name="ModelAbout" Text="{Binding ChosenModel.About, FallbackValue=''}" Classes="quiet" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding ChosenModel.Facts, FallbackValue={x:Null}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:ModelFact">
+                                    <Border Background="{StaticResource Raised}" CornerRadius="8" Padding="10,6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="{Binding Name}" Classes="quiet" FontSize="12" />
+                                            <TextBlock Text="{Binding Value}" FontSize="12" TextWrapping="Wrap" MaxWidth="420" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
 
                 <Border Classes="card" Padding="22" IsVisible="{Binding !IsReady}">
                     <StackPanel Spacing="12">
