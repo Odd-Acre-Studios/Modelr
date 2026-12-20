@@ -38,6 +38,7 @@ jobs:
           fi
 
   agent:
+    timeout-minutes: 20
     needs: version
     if: needs.version.outputs.needed
     runs-on: ubuntu-latest
@@ -58,6 +59,8 @@ jobs:
     needs: version
     if: needs.version.outputs.needed
     runs-on: windows-latest
+    # Testing and packing take a few minutes; a hang stops here rather than holding the release for six hours.
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash

@@ -39,6 +39,8 @@ jobs:
     needs: package
     # Not macos-latest: the Macs behind that name are in the shortest supply (December 2026).
     runs-on: macos-15
+    # Real setups download and build for a while; still, never GitHub's six hours.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6

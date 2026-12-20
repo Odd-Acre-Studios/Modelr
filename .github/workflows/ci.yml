@@ -40,6 +40,8 @@ jobs:
           - { os: windows-latest, solution: Modelr.slnx }
           - { os: ubuntu-latest, solution: Modelr.Agent.slnx } # Linux handles programs and files much as macOS does
     runs-on: ${{ matrix.os }}
+    # The tests take a few minutes; a hang stops here rather than holding a runner for GitHub's six hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
