@@ -29,7 +29,7 @@ public sealed class GameReadyModule : IModule
     public ModuleDescription Description { get; } = new("game-ready", "Make 3D model game-ready",
     [
         new("model", "3D model (GLB or FBX: the result is the same type)", InputType.File) { Required = true, Accepts = ["glb", "fbx"] },
-        new("name", "File name", InputType.Name) { Required = true },
+        new("name", "File name", InputType.Name) { Required = true, NameFrom = "model", NameSuffix = "-game" },
         new("triangles", "Triangles", InputType.Integer) { Default = "30000", Min = 500, Max = 500_000 },
         new("height", "Height in meters (0 leaves the size alone)", InputType.Number) { Default = "0", Min = 0, Max = 1000 },
     ])

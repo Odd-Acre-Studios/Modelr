@@ -47,6 +47,37 @@ public partial class InputViewModel(InputDescription input) : ObservableObject
 
     [ObservableProperty]
     public partial string? Problem { get; set; }
+
+    /// <summary>Told when its value changes, so what depends on it can follow.</summary>
+    public Action? Changed { get; set; }
+
+    partial void OnValueChanged(string value)
+    {
+        ValueChanged();
+        Changed?.Invoke();
+    }
+
+    protected virtual void ValueChanged()
+    {
+    }
+}
+
+/// <summary>
+/// The file name of what is made. It suggests one, from the input file or the prompt, used when it is left empty; "Use
+/// this name" puts the suggestion in the box to change, such as its ending.
+/// </summary>
+public sealed partial class NameInputViewModel(InputDescription input) : InputViewModel(input)
+{
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUseSuggestion))]
+    public partial string Suggestion { get; set; } = "";
+
+    public bool CanUseSuggestion => Suggestion.Length > 0 && Value.Length == 0;
+
+    protected override void ValueChanged() => OnPropertyChanged(nameof(CanUseSuggestion));
+
+    [RelayCommand]
+    private void UseSuggestion() => Value = Suggestion;
 }
 
 /// <summary>Text. The first one is the prompt, which can be several, one per line.</summary>
@@ -62,40 +93,74 @@ public sealed class ChoiceInputViewModel(InputDescription input) : InputViewMode
     public IReadOnlyList<string> Choices => Input.Choices;
 }
 
-/// <summary>A file: one of the results already on the Mac, or one sent from this PC, of a type it takes.</summary>
-public sealed partial class FileInputViewModel(InputDescription input, IReadOnlyList<FileView> files, MakeViewModel make) : InputViewModel(input)
+/// <summary>
+/// A file an input can take: one already on the Mac, or one on this PC, which is sent to the Mac when the job is queued.
+/// Once sent it stays sent, so queuing again doesn't send it again.
+/// </summary>
+public sealed class FileChoice
 {
-    public ObservableCollection<FileView> Files { get; } = [.. files.Where(f => Takes(input, f))];
+    private FileChoice(FileView? onMac, string? onPc) => (OnMac, OnPc) = (onMac, onPc);
+
+    public FileView? OnMac { get; private set; }
+
+    public string? OnPc { get; }
+
+    public string Name => OnMac?.Name ?? Path.GetFileName(OnPc!);
+
+    /// <summary>Beside its name in the list.</summary>
+    public string Where => OnPc is null ? "" : OnMac is null ? "on this PC, sent when you make it" : "from this PC";
+
+    public bool NeedsSending => OnMac is null;
+
+    public static FileChoice Mac(FileView file) => new(file, null);
+
+    public static FileChoice Pc(string path) => new(null, path);
+
+    public void Sent(FileView file) => OnMac = file;
+}
+
+/// <summary>A file: one of the results already on the Mac, or one chosen on this PC, of a type it takes.</summary>
+public sealed partial class FileInputViewModel(InputDescription input, IEnumerable<FileChoice> choices, MakeViewModel make) : InputViewModel(input)
+{
+    public ObservableCollection<FileChoice> Files { get; } = [.. choices.Where(c => Takes(input, c.Name))];
 
     [ObservableProperty]
-    public partial FileView? Chosen { get; set; }
+    public partial FileChoice? Chosen { get; set; }
 
     public string Takes() => string.Join(", ", Input.Accepts);
 
-    public static bool Takes(InputDescription input, FileView file) =>
-        input.Accepts.Contains(Path.GetExtension(file.Name).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
+    public static bool Takes(InputDescription input, FileView file) => Takes(input, file.Name);
 
-    /// <summary>Adds results that are new, newest first, keeping what is chosen.</summary>
-    public void Show(IReadOnlyList<FileView> files)
+    public static bool Takes(InputDescription input, string name) =>
+        input.Accepts.Contains(Path.GetExtension(name).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Adds what it doesn't list yet, newest first, keeping what is chosen.</summary>
+    public void Show(IEnumerable<FileChoice> choices)
     {
-        HashSet<string> known = [.. Files.Select(f => f.Id)];
         int at = 0;
-        foreach (FileView file in files.Where(f => Takes(Input, f) && !known.Contains(f.Id)))
-            Files.Insert(at++, file);
+        foreach (FileChoice choice in choices.Where(c => Takes(Input, c.Name) && !Files.Contains(c)))
+            Files.Insert(at++, choice);
     }
 
-    /// <summary>Chooses this file, adding it to the list if it is new.</summary>
-    public void Choose(FileView file)
+    public void Choose(FileChoice choice)
     {
-        if (Files.FirstOrDefault(f => f.Id == file.Id) is not { } known)
-            Files.Insert(0, known = file);
-        Chosen = known;
+        if (!Files.Contains(choice))
+            Files.Insert(0, choice);
+        Chosen = choice;
     }
 
-    partial void OnChosenChanged(FileView? value) => Value = value?.Id ?? "";
+    /// <summary>Its id on the Mac, or nothing until it is there.</summary>
+    partial void OnChosenChanged(FileChoice? value)
+    {
+        Value = value?.OnMac?.Id ?? "";
+        Changed?.Invoke(); // its name can be the start of the result's, even before it is on the Mac
+    }
+
+    /// <summary>Once a file from this PC has been sent, it goes in as the file on the Mac.</summary>
+    public void Refresh() => Value = Chosen?.OnMac?.Id ?? "";
 
     [RelayCommand]
-    private Task SendFromPc() => make.SendFromPcAsync(this);
+    private Task SendFromPc() => make.ChooseFromPcAsync(this);
 }
 
 /// <summary>One model a module can use, what it is, and whether it is set up on the Mac.</summary>
@@ -125,6 +190,21 @@ public sealed class ModelChoiceViewModel(ModelDescription model, ModelView? view
 public sealed partial class MakeViewModel(AppHost host) : ObservableObject
 {
     private IReadOnlyList<FileView> _files = [];
+
+    // The files chosen on this PC, newest first, and those on the Mac by id: the same choice wherever it is offered, kept
+    // while the form is built again, so nothing chosen is lost.
+    private readonly List<FileChoice> _fromPc = [];
+    private readonly Dictionary<string, FileChoice> _onMac = [];
+
+    private IEnumerable<FileChoice> Choices() =>
+        [.. _fromPc, .. _files.Where(f => _fromPc.All(c => c.OnMac?.Id != f.Id)).Select(MacChoice)];
+
+    private FileChoice MacChoice(FileView file)
+    {
+        if (!_onMac.TryGetValue(file.Id, out FileChoice? choice))
+            _onMac[file.Id] = choice = FileChoice.Mac(file);
+        return choice;
+    }
 
     public ObservableCollection<ModuleItemViewModel> Modules { get; } = [];
 
@@ -189,31 +269,54 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         host.Log.UserAction($"use a result in {module.Module.Id}");
         Selected = module;
         if (Inputs.OfType<FileInputViewModel>().FirstOrDefault(i => FileInputViewModel.Takes(i.Input, file)) is { } input)
-            input.Choose(file);
+            input.Choose(MacChoice(file));
         Say($"Using {file.Name}.");
     }
 
-    public async Task SendFromPcAsync(FileInputViewModel input)
+    /// <summary>Chooses a file on this PC. Nothing is sent yet: that is part of making it.</summary>
+    public async Task ChooseFromPcAsync(FileInputViewModel input)
     {
-        if (AskForFile is null || await AskForFile(input) is not { } path || host.Link.Client is not { } client)
+        if (AskForFile is null || await AskForFile(input) is not { } path)
             return;
-        if (!input.Input.Accepts.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase))
+        if (!FileInputViewModel.Takes(input.Input, path))
         {
             input.Problem = $"This takes {input.Takes()} files.";
             return;
         }
-        host.Log.UserAction("send a file from this PC");
-        Say("Sending it to the Mac...");
-        try
+        host.Log.UserAction("choose a file on this PC");
+        FileChoice choice = _fromPc.FirstOrDefault(c => string.Equals(c.OnPc, path, StringComparison.OrdinalIgnoreCase)) ?? FileChoice.Pc(path);
+        _fromPc.Remove(choice);
+        _fromPc.Insert(0, choice);
+        input.Choose(choice);
+        input.Problem = null;
+        Say("");
+    }
+
+    /// <summary>
+    /// Sends the files chosen on this PC that aren't on the Mac yet, as the first part of making. False, having said why,
+    /// if one couldn't be sent.
+    /// </summary>
+    private async Task<bool> SendChosenAsync(AgentClient client)
+    {
+        foreach (FileInputViewModel input in Inputs.OfType<FileInputViewModel>().Where(i => i.Chosen is { NeedsSending: true }))
         {
-            input.Choose(await Task.Run(() => client.UploadAsync(path, CancellationToken.None)));
-            input.Problem = null;
-            Say($"Sent {Path.GetFileName(path)}.");
+            FileChoice choice = input.Chosen!;
+            host.Log.UserAction("send a file from this PC");
+            Say($"Sending {choice.Name} to the Mac...");
+            try
+            {
+                choice.Sent(await Task.Run(() => client.UploadAsync(choice.OnPc!, CancellationToken.None)));
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                input.Problem = $"{choice.Name} couldn't be sent: {exception.Message}";
+                Say("Nothing was queued.", problem: true);
+                return false;
+            }
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
-        {
-            Say("It couldn't be sent: " + exception.Message, problem: true);
-        }
+        foreach (FileInputViewModel input in Inputs.OfType<FileInputViewModel>())
+            input.Refresh();
+        return true;
     }
 
     [ObservableProperty]
@@ -250,31 +353,53 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     {
         _files = files;
         foreach (FileInputViewModel input in Inputs.OfType<FileInputViewModel>())
-            input.Show(files);
+            input.Show(Choices());
     }
 
     public void Show(IReadOnlyList<ModuleView> modules, IReadOnlyList<FileView> files)
     {
         _files = files;
-        string? selected = Selected?.Module.Id;
-        Modules.Clear();
-        foreach (ModuleView module in modules.OrderBy(m => m.State == ModuleState.Unavailable).ThenBy(m => m.Description?.Name ?? m.Id))
-            Modules.Add(new ModuleItemViewModel(module));
-        // Keep what was being filled in, if the module is still there.
-        ModuleItemViewModel? again = Modules.FirstOrDefault(m => m.Module.Id == selected);
-        if (again is not null && Selected is not null && again.Module.Description == Selected.Module.Description)
+        ModuleItemViewModel? before = Selected;
+        ModuleItemViewModel? again;
+        // Rebuilding the list makes the rail's list let go of its choice for a moment: that isn't a new module being chosen.
+        _keeping = true;
+        try
         {
-            Selected = again;
-            Refresh(keepInputs: true);
+            Modules.Clear();
+            foreach (ModuleView module in modules.OrderBy(m => m.State == ModuleState.Unavailable).ThenBy(m => m.Description?.Name ?? m.Id))
+                Modules.Add(new ModuleItemViewModel(module));
+            again = Modules.FirstOrDefault(m => m.Module.Id == before?.Module.Id);
+            if (again is not null && SameForm(again.Module.Description, before!.Module.Description))
+            {
+                // Keep what was being filled in: the same module, asking for the same things.
+                Selected = again;
+                _keeping = false;
+                Refresh(keepInputs: true);
+                return;
+            }
         }
-        else
+        finally
         {
-            Selected = again ?? Modules.FirstOrDefault();
+            _keeping = false;
         }
+        Selected = null;
+        Selected = again ?? Modules.FirstOrDefault();
     }
+
+    /// <summary>
+    /// Whether a module asks for the same things as before, so what was filled in can stay. Compared by what they say: a
+    /// description read again from the Mac is never the same object, and comparing it so wiped the form at every refresh.
+    /// </summary>
+    private static bool SameForm(ModuleDescription? now, ModuleDescription? before) =>
+        now is not null && before is not null
+        && System.Text.Json.JsonSerializer.Serialize(now, ApiJson.Options) == System.Text.Json.JsonSerializer.Serialize(before, ApiJson.Options);
+
+    private bool _keeping;
 
     partial void OnSelectedChanged(ModuleItemViewModel? value)
     {
+        if (_keeping)
+            return; // the same module, read again: what was filled in stays
         ChosenModel = null; // another module: its own models, and its own choice
         Refresh(keepInputs: false);
     }
@@ -292,12 +417,16 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
                 {
                     InputType.Text => new TextInputViewModel(input, isPrompt: first),
                     InputType.Choice => new ChoiceInputViewModel(input),
-                    InputType.File => new FileInputViewModel(input, _files, this),
+                    InputType.File => new FileInputViewModel(input, Choices(), this),
+                    InputType.Name => new NameInputViewModel(input),
                     _ => new InputViewModel(input),
                 });
                 first &= input.Type != InputType.Text;
             }
         }
+        foreach (InputViewModel input in Inputs)
+            input.Changed = ShowSuggestion;
+        ShowSuggestion();
         ShowModels();
         OnPropertyChanged(nameof(IsReady));
         OnPropertyChanged(nameof(NeedsSetup));
@@ -317,9 +446,16 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
             Say($"How many should be from 1 to {JobRules.MostAtOnce}.", problem: true);
             return;
         }
+        // Files chosen on this PC go to the Mac first, as part of making: one click, not two.
+        if (!await SendChosenAsync(client))
+            return;
         InputViewModel? promptInput = Inputs.OfType<TextInputViewModel>().FirstOrDefault(i => i.IsPrompt);
         IReadOnlyList<string> prompts = promptInput is null ? [""] : Prompts.Split(promptInput.Value) is { Count: > 0 } lines ? lines : [""];
-        List<Dictionary<string, string>> jobs = [.. prompts.Select(prompt => Inputs.ToDictionary(i => i.Input.Id, i => i == promptInput ? prompt : i.Value.Trim()))];
+        // A name left empty is the suggested one: for several prompts, each its own.
+        List<Dictionary<string, string>> jobs = [.. prompts.Select(prompt => Inputs.ToDictionary(i => i.Input.Id, i =>
+            i == promptInput ? prompt
+            : i is NameInputViewModel name && name.Value.Trim().Length == 0 ? SuggestName(prompt)
+            : i.Value.Trim()))];
 
         // Checked here first, by the same rules as on the Mac, so a mistake shows at once and nothing is half queued.
         CheckedValues check = ValueRules.Check(module, jobs[0]);
@@ -368,6 +504,24 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         {
             Say(exception is AgentException ? exception.Message : "The connection was lost. Try again once it's back.", problem: true);
         }
+    }
+
+    /// <summary>A name for the result, from the file chosen if the module says so, or else from the prompt.</summary>
+    private string SuggestName(string? prompt)
+    {
+        if (Inputs.OfType<NameInputViewModel>().FirstOrDefault() is not { } name)
+            return "";
+        if (Inputs.OfType<FileInputViewModel>().FirstOrDefault(i => i.Input.Id == name.Input.NameFrom) is { Chosen: { } file })
+            return Names.FromFile(file.Name, name.Input.NameSuffix);
+        return Names.FromPrompt(prompt ?? "") ?? "";
+    }
+
+    private void ShowSuggestion()
+    {
+        if (Inputs.OfType<NameInputViewModel>().FirstOrDefault() is not { } name)
+            return;
+        string? prompt = Inputs.OfType<TextInputViewModel>().FirstOrDefault(i => i.IsPrompt) is { } p ? Prompts.Split(p.Value).FirstOrDefault() : null;
+        name.Suggestion = SuggestName(prompt);
     }
 
     private void Show(IReadOnlyDictionary<string, string> problems)

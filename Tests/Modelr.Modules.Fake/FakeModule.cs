@@ -8,7 +8,7 @@ public sealed class FakeModule : IModule
     public ModuleDescription Description { get; } = new("fake", "Fake",
     [
         new("prompt", "What you want", InputType.Text) { Required = true },
-        new("name", "File name", InputType.Name) { Required = true },
+        new("name", "File name", InputType.Name) { Required = true, NameFrom = "picture", NameSuffix = "-fake" },
         new("do", "What to do", InputType.Choice)
         {
             Choices = ["write", "model", "progress", "chatty", "picture", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn"],

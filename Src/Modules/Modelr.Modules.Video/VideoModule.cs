@@ -55,7 +55,7 @@ public sealed partial class VideoModule : IModule
     public ModuleDescription Description { get; } = new("video", "Video",
     [
         new("prompt", "What happens", InputType.Text) { Required = true },
-        new("name", "File name", InputType.Name) { Required = true },
+        new("name", "File name", InputType.Name) { Required = true, NameFrom = "picture" },
         new("picture", "Starting picture", InputType.File) { Accepts = ["png", "jpg", "jpeg"] },
     ])
     {

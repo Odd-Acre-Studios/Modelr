@@ -1,6 +1,8 @@
 # Progress
 
-**Now:** 0.9.1: the progress bars move, and the window stays usable while the Mac works. Each module reads how far its
+**Now:** 0.10.0: a file chosen on this PC is sent to the Mac as part of making, in one click, and stays chosen; a file
+name is suggested from the input file or the prompt, and used when none is typed. 0.9.2: Game-ready takes FBX. 0.9.1: the
+progress bars move, and the window stays usable while the Mac works. Each module reads how far its
 tool has got from what the tool prints, and a bar moves without a number while a tool says nothing. Updates from the Mac are
 taken in batches, the job output is drawn as one text, and new results join Make's file lists at once. 0.9.0: Make shows the AI model each module uses, with a choice when there
 are several. Next: try the modules for real on the Mac. "Send to Unity" is skipped for now.
@@ -72,6 +74,14 @@ each module. The job records its model.
 
 Adding a model to a module later is one entry in its `Models` and its requirements; the app needs nothing new. Every module
 has one model today; Game-ready uses Blender and lists none.
+
+## Files and names on Make
+
+- A file from this PC is only chosen when picked; clicking Make it sends it first, once, then queues. The choice is kept for
+  the session, offered in every input that takes its type, and survives the form being built again.
+- Make's form used to be wiped whenever the modules were read again (after a setup, or a reconnect): fixed.
+- A module's name input can say which file input its name starts from (`NameFrom`) and what to add (`NameSuffix`, such as
+  "-game"); otherwise the name comes from the prompt's first words. Left empty, the suggestion is used, one for each prompt.
 
 ## Progress
 

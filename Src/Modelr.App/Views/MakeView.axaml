@@ -97,17 +97,34 @@
                             <StackPanel Spacing="4">
                                 <TextBlock Text="{Binding Label}" Classes="quiet" FontSize="13" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <ComboBox AutomationProperties.AutomationId="{Binding Input.Id}" ItemsSource="{Binding Files}" SelectedItem="{Binding Chosen}" MinWidth="300"
-                                              PlaceholderText="A result already on the Mac">
+                                    <ComboBox AutomationProperties.AutomationId="{Binding Input.Id}" ItemsSource="{Binding Files}" SelectedItem="{Binding Chosen}" MinWidth="320"
+                                              PlaceholderText="A result on the Mac, or a file from this PC">
                                         <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="api:FileView">
-                                                <TextBlock Text="{Binding Name}" />
+                                            <DataTemplate x:DataType="vm:FileChoice">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding Name}" />
+                                                    <TextBlock Text="{Binding Where}" Classes="quiet" FontSize="12" VerticalAlignment="Center" />
+                                                </StackPanel>
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
                                     <Button x:Name="SendFromPcButton" Content="From this PC..." Command="{Binding SendFromPcCommand}"
-                                            ToolTip.Tip="Sends a file from this PC to the Mac, and uses it" />
+                                            ToolTip.Tip="Chooses a file on this PC. It is sent to the Mac when you make it." />
                                 </StackPanel>
+                                <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                        <DataTemplate x:DataType="vm:NameInputViewModel">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding Label}" Classes="quiet" FontSize="13" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBox AutomationProperties.AutomationId="{Binding Input.Id}" Text="{Binding Value}" MinWidth="300"
+                                             PlaceholderText="{Binding Suggestion}" />
+                                    <Button x:Name="UseNameButton" Classes="plain" Content="Use this name" Command="{Binding UseSuggestionCommand}"
+                                            IsVisible="{Binding CanUseSuggestion}" Foreground="{StaticResource AccentText}"
+                                            ToolTip.Tip="Puts the suggested name in the box, to change" />
+                                </StackPanel>
+                                <TextBlock Text="Left empty, the suggested name is used." Classes="quiet" FontSize="12" IsVisible="{Binding CanUseSuggestion}" />
                                 <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             </StackPanel>
                         </DataTemplate>

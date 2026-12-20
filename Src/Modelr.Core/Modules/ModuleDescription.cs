@@ -59,6 +59,15 @@ public sealed record InputDescription(string Id, string Label, InputType Type)
 
     /// <summary>The file types a <see cref="InputType.File"/> takes, without the dot.</summary>
     public IReadOnlyList<string> Accepts { get; init; } = [];
+
+    /// <summary>
+    /// For a <see cref="InputType.Name"/>: the file input whose file's name it starts from, when one is chosen. Otherwise it
+    /// starts from the prompt. Either way it is only a suggestion, used if no name is typed.
+    /// </summary>
+    public string? NameFrom { get; init; }
+
+    /// <summary>For a <see cref="InputType.Name"/>: added to a name taken from a file, such as "-game".</summary>
+    public string? NameSuffix { get; init; }
 }
 
 /// <summary>Catches a description that couldn't work before anyone meets it as a broken form.</summary>
@@ -81,6 +90,8 @@ public static partial class ModuleRules
                 problems.Add($"'{input.Id}' has no choices");
             if (input.Type == InputType.File && input.Accepts.Count == 0)
                 problems.Add($"'{input.Id}' doesn't say which files it takes");
+            if (input.NameFrom is { } from && description.Inputs.All(i => i.Id != from || i.Type != InputType.File))
+                problems.Add($"'{input.Id}' takes its name from '{from}', which isn't a file input");
             if (input.Default is { } value && ValueRules.Problem(input, value) is { } problem)
                 problems.Add($"the default of '{input.Id}' isn't allowed: {problem}");
         }

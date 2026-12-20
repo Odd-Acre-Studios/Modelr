@@ -49,7 +49,7 @@ public sealed partial class ModelModule : IModule
     public ModuleDescription Description { get; } = new("model", "Picture to 3D model",
     [
         new("picture", "Picture", InputType.File) { Required = true, Accepts = ["png", "jpg", "jpeg"] },
-        new("name", "File name", InputType.Name) { Required = true },
+        new("name", "File name", InputType.Name) { Required = true, NameFrom = "picture" },
     ])
     {
         Makes = ["glb", "png"],

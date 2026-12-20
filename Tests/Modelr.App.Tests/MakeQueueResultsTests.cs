@@ -61,7 +61,7 @@ public sealed class MakeQueueResultsTests : IDisposable
 
         ui.Named<TabControl>("Tabs").SelectedIndex.Should().Be(MainWindowViewModel.MakeTab);
         Make(ui).Selected!.Name.Should().Be("Fake");
-        ui.Named<ComboBox>("picture").SelectedItem.Should().BeOfType<Core.Api.FileView>().Which.Name.Should().Be("fox.png");
+        ui.Named<ComboBox>("picture").SelectedItem.Should().BeOfType<FileChoice>().Which.Name.Should().Be("fox.png");
         ui.Type("prompt", "now from the picture");
         ui.Click("QueueButton");
         await ui.UntilAsync(() => Queue(ui).Finished.Count(f => f.View.Job.State == JobState.Succeeded) == 2, "it ran with the picture");
@@ -73,7 +73,7 @@ public sealed class MakeQueueResultsTests : IDisposable
     public Task AFileFromThePcIsSentToTheMacAndUsed() => TestApp.Run(async () =>
     {
         Directory.CreateDirectory(_folder);
-        string mine = Path.Combine(_folder, "mine.png"), wrong = Path.Combine(_folder, "notes.txt");
+        string mine = Path.Combine(_folder, "Beaver Pelt.png"), wrong = Path.Combine(_folder, "notes.txt");
         File.WriteAllBytes(mine, Modelr.Modules.Fake.FakeModule.Picture);
         File.WriteAllText(wrong, "x");
         await using LocalAgent agent = await LocalAgent.StartAsync();
@@ -85,14 +85,27 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Click("SendFromPcButton");
         Make(ui).Inputs.Single(i => i.Input.Id == "picture").Problem.Should().Be("This takes png files.");
 
+        // Choosing it only chooses it (Matt, 2026-12-20: sending first made one step two).
         answer = mine;
         ui.Click("SendFromPcButton");
-        await ui.UntilAsync(() => ui.Text("MakeMessage") == "Sent mine.png.", "it is sent");
-        ui.Named<ComboBox>("picture").SelectedItem.Should().BeOfType<Core.Api.FileView>().Which.Name.Should().Be("mine.png");
+        FileChoice chosen = (FileChoice)ui.Named<ComboBox>("picture").SelectedItem!;
+        (chosen.Name, chosen.NeedsSending, chosen.Where).Should().Be(("Beaver Pelt.png", true, "on this PC, sent when you make it"));
+
+        // Still there after looking at another page.
+        ui.Click("QueueTab");
+        ui.Click("MakeTab");
+        ui.Named<ComboBox>("picture").SelectedItem.Should().BeSameAs(chosen);
+
         ui.Type("prompt", "from my picture");
-        ui.Type("name", "mine");
+        ui.Named<ComboBox>("do").SelectedItem = "picture";
         ui.Click("QueueButton");
-        ui.Text("MakeMessage").Should().Be("Queued.");
+        await ui.UntilAsync(() => ui.Text("MakeMessage") == "Queued.", "it is sent, then queued, in one go");
+        chosen.NeedsSending.Should().BeFalse();
+        string sent = chosen.OnMac!.Id;
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Finished.Count == 2, "both ran");
+        Queue(ui).Finished.Select(f => f.View.Job.Values["picture"]).Should().OnlyContain(id => id == sent, "it was sent once, and used by both");
+        Queue(ui).Finished.Select(f => f.View.Job.Values["name"]).Should().OnlyContain(n => n == "beaver-pelt-fake", "named from the file, with the module's ending");
     });
 
     [Fact]
@@ -195,6 +208,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Text("ModelAbout").Should().Be("Ready at once.");
         ui.Named<Control>("QueueButton").IsEffectivelyVisible.Should().BeTrue();
 
+        ui.Type("prompt", "typed before setting up");
         ui.Named<ComboBox>("ModelChoice").SelectedIndex = 1;
         Dispatcher.UIThread.RunJobs();
         ui.Text("ModelAbout").Should().Be("Has to be set up first.");
@@ -203,6 +217,8 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Click("SetUpButton");
         await ui.UntilAsync(() => ui.Text("ModelState") == "Set up", "it is set up");
 
+        Make(ui).Inputs.Single(i => i.Input.Id == "prompt").Value.Should().Be("typed before setting up",
+            "the form stays as it was when the Mac's modules are read again");
         ui.Type("prompt", "which model?");
         ui.Type("name", "which");
         ui.Named<ComboBox>("do").SelectedItem = "model";
@@ -211,6 +227,28 @@ public sealed class MakeQueueResultsTests : IDisposable
         await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "the result is here");
         File.ReadAllText(Results(ui).Results[0].LocalPath!).Should().Be("detailed");
         ui.Store.Saved.Models["fake"].Should().Be("detailed", "it is chosen again next time");
+    });
+
+    /// <summary>
+    /// A file name is suggested, from the prompt or the chosen file, and used when none is typed: one for each prompt
+    /// (Matt, 2026-12-20).
+    /// </summary>
+    [Fact]
+    public Task ANameIsSuggestedAndUsedWhenNoneIsTyped() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.TypeLines("prompt", "A red fox, sitting", "the blue whale");
+        var name = (NameInputViewModel)Make(ui).Inputs.Single(i => i.Input.Id == "name");
+        name.Suggestion.Should().Be("red-fox-sitting", "from the first prompt");
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Finished.Count == 2, "both ran");
+        Queue(ui).Finished.Select(f => f.View.Job.Values["name"]).Should().BeEquivalentTo(["red-fox-sitting", "blue-whale"], "each prompt its own");
+
+        ui.Click("UseNameButton");
+        name.Value.Should().Be("red-fox-sitting", "in the box, to change");
+        ui.Named<Control>("UseNameButton").IsEffectivelyVisible.Should().BeFalse("a name is typed now");
     });
 
     /// <summary>
