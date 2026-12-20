@@ -2,8 +2,8 @@
 
 **Now:** 0.11.0: everything can be cleaned up, one thing at a time or all at once. Results can be taken off the list or
 deleted on the Mac; a result whose file is deleted from the folder goes, for good; the newest beside Make and the finished
-jobs can be cleared; files on the Mac are marked and deleted from the Mac page. Also the queue showing stale jobs when two
-refreshes crossed (0.10.1, never released on its own).
+jobs can be cleared; files on the Mac are marked and deleted from the Mac page. Also the queue showing stale jobs: an update
+that waited for a job's output could come back after a newer one and put its older lists over it.
 
 | Phase | | Status |
 |---|---|---|

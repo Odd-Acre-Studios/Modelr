@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Modelr.App.ViewModels;
+using Modelr.Core.Api;
 using Modelr.Core.Jobs;
 using Modelr.Core.Settings;
 using Modelr.TestSupport;
@@ -314,6 +315,28 @@ public sealed class MakeQueueResultsTests : IDisposable
         Queue(ui).Lines.Count.Should().Be(300, "only the newest are kept on screen");
         ui.Named<SelectableTextBlock>("Lines").Text.Should().Contain("working 3000", "drawn as one text, not a control a line");
         ui.Click("CancelRunningButton");
+    });
+
+    /// <summary>
+    /// An update to the queue that waits for a job's output must not come back after a newer one and put its older lists
+    /// over it: nothing would correct them until the next change (seen as a test failing on GitHub, 2026-12-20).
+    /// </summary>
+    [Fact]
+    public Task AnOlderQueueUpdateNeverOverwritesANewerOne() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent);
+        static JobView View(string id, JobState state) =>
+            new(new Job(id, JobKind.Run, "fake", new Dictionary<string, string> { ["prompt"] = id }, DateTimeOffset.UtcNow) { State = state }, null, []);
+        JobView running = View("first", JobState.Running);
+
+        // The older one: a new job running, so it goes to fetch that job's output, and waits.
+        Task older = Queue(ui).ShowAsync(new JobsView(running, [], []), id => id);
+        // The newer one, meanwhile: the same job running, and two more waiting.
+        await Queue(ui).ShowAsync(new JobsView(running, [View("second", JobState.Queued), View("third", JobState.Queued)], []), id => id);
+        await older;
+
+        Queue(ui).Waiting.Select(w => w.View.Job.Id).Should().Equal(["second", "third"], "the newer lists stay");
     });
 
     /// <summary>

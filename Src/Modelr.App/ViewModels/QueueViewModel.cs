@@ -88,6 +88,10 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
         _name = moduleName;
         string? before = Running?.View.Job.Id;
         Running = jobs.Running is { } running ? Row(running) : null;
+        // The lists first, all at once. Fetching the output below waits, and a newer update may be shown meanwhile: this
+        // one must not come back afterwards and put older lists over it.
+        Replace(Waiting, jobs.Queued.Select(Row));
+        Replace(Finished, jobs.Finished.Take(FinishedShown).Select(Row));
         if (Running is { } now && now.View.Job.Id != before)
         {
             ShowLines([], fresh: true);
@@ -98,9 +102,10 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
                 try
                 {
                     JobDetailView detail = await client.JobAsync(now.View.Job.Id, CancellationToken.None);
-                    List<string> arrived = _arriving;
+                    List<string> arrived = _arriving ?? [];
                     int after = detail.Lines.Count > 0 ? arrived.LastIndexOf(detail.Lines[^1]) + 1 : 0;
-                    ShowLines(detail.Lines.Concat(arrived.Skip(after)), fresh: true);
+                    if (Running?.View.Job.Id == now.View.Job.Id) // still the one running
+                        ShowLines(detail.Lines.Concat(arrived.Skip(after)), fresh: true);
                 }
                 catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
                 {
@@ -112,8 +117,6 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
                 }
             }
         }
-        Replace(Waiting, jobs.Queued.Select(Row));
-        Replace(Finished, jobs.Finished.Take(FinishedShown).Select(Row));
     }
 
     public void ShowQueue(QueueView queue) => (IsPaused, Reason) = (queue.Paused, queue.Reason);
