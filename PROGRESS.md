@@ -1,17 +1,45 @@
 # Progress
 
-**Now:** 0.11.0: everything can be cleaned up, one thing at a time or all at once. Results can be taken off the list or
-deleted on the Mac; a result whose file is deleted from the folder goes, for good; the newest beside Make and the finished
-jobs can be cleared; files on the Mac are marked and deleted from the Mac page. Also the queue showing stale jobs: an update
-that waited for a job's output could come back after a newer one and put its older lists over it.
+**Now:** 0.11.0, released 2026-12-20, app and agent. Matt uses it every day on the real Mac: Image, 3D model, Game-ready
+and Sound all make things. Everything can be cleaned up (results, recent, finished jobs, files on the Mac).
+
+**Next, waiting on Matt:** making 100+ models in one go. Prompts already batch (one per line, one job each); pictures don't,
+as each job takes one file. Offered on 2026-12-20, no answer yet: choose many files at once (one job each), chained steps
+(prompts to pictures to 3D models to game-ready), or a `modelr queue` command on the Mac. Ask which, and what the models are
+made from, before building.
 
 | Phase | | Status |
 |---|---|---|
 | 1 | Agent and queue, with a fake module | Done, 2026-12-17 |
 | 2 | Install and update on the Mac, real heat and health | Done, 2026-12-17 (0.1.0 on the real Mac) |
 | 3 | The app and its connection | Done, 2026-12-17 (0.2.0, 0.3.0). New look in 0.8.0 |
-| 4 | Image, Sound, 3D model, Game-ready, Video | All built, 2026-12-17, with use as input, using what the old script installed. None tried on the real Mac yet |
-| 5 | Overnight runs | |
+| 4 | Image, Sound, 3D model, Game-ready, Video | Done, in daily use on the real Mac from 2026-12-20. Video not tried there yet |
+| 5 | Overnight runs | Not started: making many at once (above) comes first |
+
+## How a session goes
+
+- Matt makes every commit. Stage the work, run the checks below, and hand him one line:
+  `git -C <this folder> commit -m "..."`, with its real path (single line, imperative, no trailers). He answers "Committed".
+- Then push, and watch Release, CI and Mac (`gh run watch`). Report the result; the Mac run often waits for a GitHub Mac, and
+  is sometimes canceled for want of one: rerun it.
+- A change to the app or agent bumps the version (`Scripts/bump-version.sh Patch|Minor`), or the release does nothing. Check
+  `gh release view vX.Y.Z` before reusing a version that failed to publish.
+- After a release Matt updates the app (it offers), then the agent (Settings), as agent changes need it.
+- Checks before staging: `dotnet test --solution Modelr.slnx`; Linux with
+  `docker run --rm -v <repo>:/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 sh -c 'cp -r /src /w && cd /w && dotnet test --solution Modelr.Agent.slnx'`;
+  `gitleaks git . --staged`.
+- To see the screens: `MODELR_SCREENSHOTS=<folder>` and run `EveryPageShowsWithSomethingOnIt`. Blender's real test:
+  `MODELR_BLENDER=<path to blender.exe>` (5.2 is installed on the PC).
+- The app's log, to read when Matt reports something: `%APPDATA%\Modelr\App\logs\modelr.log`. "The window was busy for N s"
+  there means a freeze.
+
+## Known quirks
+
+- Intermittent test failures on GitHub's Windows machines have twice been real races in the app, not flaky tests: find the
+  race and write a test that forces it, failing on the old code, before calling it fixed.
+- Every workflow job has a time limit (20 to 45 minutes), after a release once hung in its tests for over 15.
+- Blender (5.2 on Windows) now and then crashes in OpenVDB while rebuilding a surface; Game-ready tries once more.
+- The progress bars' shares are estimates from each tool's source, not timed on the Mac.
 
 ## Releasing
 
@@ -22,11 +50,11 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 
 ## To check on the real Mac
 
-- Whether the agent comes back after the Mac restarts (installed 0.1.0 on 2026-12-17, not restarted yet).
-- Heat under a real load, and graphics use: GitHub's Macs are virtual, so they prove little about either.
-- Unloading Ollama's models, with the first module that needs the memory.
-- That the AI tools can use the graphics when started at boot with nobody signed in: the first picture shows it.
-- Image downloads its 15 GB model on the first picture, not during setup, as the old script did.
+- Whether the agent comes back after the Mac restarts.
+- Heat under a real load: GitHub's Macs are virtual, so they prove little about it.
+- Unloading Ollama's models before a module that needs the memory.
+- Video, and the first FBX through Game-ready with Blender 5.3.
+- Whether the window still freezes during a long run (the log says), and how the progress bars' shares match real jobs.
 
 ## How modules pin what they install
 
@@ -117,9 +145,7 @@ Agreed with Matt on 2026-12-17, from the mock-ups on the design canvas, with blu
 
 - Temperatures, fan speed and power on the gauges: macOS only gives these to an administrator through its own tool. Look for
   another way on the real Mac.
-- Downloads, Homebrew, `uv` and pinned source code as ready-made requirements, and the Hugging Face token: with the first
-  module that needs them.
-
+- An undo for results removed from the list ("show removed"), if Matt asks.
 - Secrets in Windows Credential Manager: still nothing secret is kept on the PC. The Hugging Face token goes straight to the
   Mac, typed into the app once.
 
