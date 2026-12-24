@@ -13,6 +13,7 @@
     <Project Path="Src/Modules/Modelr.Modules.GameReady/Modelr.Modules.GameReady.csproj" />
     <Project Path="Src/Modules/Modelr.Modules.Video/Modelr.Modules.Video.csproj" />
     <Project Path="Src/Modules/Modelr.Modules.Playtest/Modelr.Modules.Playtest.csproj" />
+    <Project Path="Src/Modules/Modelr.Modules.Voice/Modelr.Modules.Voice.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/Modelr.Core.Tests/Modelr.Core.Tests.csproj" />

@@ -10,6 +10,10 @@ heat (`IModuleContext.Heat`), so it plays fewer at a time before the agent has t
 job (`ResultFiles.SendTo`), and the agent now says which job made a file, so update both. A folder that has gone away by then:
 the usual results folder, and a message.
 
+**0.14.0, Voice lines** (built 2026-12-24, not tried on the real Mac yet): a script, one line each, in the voice of a short
+recording. Two models through mlx-audio: Qwen3-TTS for everyday lines, Chatterbox for dramatic ones. Offered, not built: making a
+voice from a description (Qwen3-TTS VoiceDesign), as a module of its own.
+
 **Next, waiting on Matt:** making 100+ models in one go. Prompts already batch (one per line, one job each); pictures don't,
 as each job takes one file. Offered on 2026-12-20, no answer yet: choose many files at once (one job each), chained steps
 (prompts to pictures to 3D models to game-ready), or a `modelr queue` command on the Mac. Ask which, and what the models are
@@ -60,6 +64,7 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - Whether the agent comes back after the Mac restarts.
 - Heat under a real load: GitHub's Macs are virtual, so they prove little about it.
 - Unloading Ollama's models before a module that needs the memory.
+- Voice lines with both models: how they sound, how long a line takes, and the effects.
 - Video, and the first FBX through Game-ready with Blender 5.3.
 - Whether the window still freezes during a long run (the log says), and how the progress bars' shares match real jobs.
 
@@ -68,6 +73,8 @@ To try the agent on the PC with fake modules instead: `Scripts/run-agent.sh`.
 - Source code at an exact commit, Python packages from a lock file with hashes, model files by revision with checksums.
 - Sound's packages are locked as they were on the day of its pinned commit (2026-11-25), so they match what the old script ran.
   Its model is Stability AI's, under their community license.
+- Voice's packages are locked as they were on 2026-12-24. mlx-audio downloads Chatterbox's speech tokenizer by itself as it loads,
+  so Modelr downloads it first, pinned, and the module's script hands it over; the tool runs with downloads turned off.
 - 3D model builds pixal3d.cpp from source. Its models are MIT, apart from the image encoder (Meta's DINOv3 license).
 - Game-ready takes a GLB or an FBX and saves the result as the same type, its baked textures inside either way (Matt,
   2026-12-20). An FBX keeps its direction; a GLB is turned around, as the 3D model generator makes everything face backwards.
@@ -105,8 +112,8 @@ shared requirements goes in `ModelRequirements(id)`, so each model is set up on 
 which are set up; the app shows the model on Make, as a choice when there are several, and remembers the last one chosen for
 each module. The job records its model.
 
-Adding a model to a module later is one entry in its `Models` and its requirements; the app needs nothing new. Every module
-has one model today; Game-ready uses Blender and lists none.
+Adding a model to a module later is one entry in its `Models` and its requirements; the app needs nothing new. Voice has
+two models, Image, Sound, 3D model and Video one each; Game-ready and Playtest use none.
 
 ## Cleaning up
 
