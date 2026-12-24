@@ -5,6 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The packages for speech. It ends up beside the modules' own files. -->
+    <None Include="Modelr.Kit.Speech.lock.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
   </ItemGroup>
 </Project>

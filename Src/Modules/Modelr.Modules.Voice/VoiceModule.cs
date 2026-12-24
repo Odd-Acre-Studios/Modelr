@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Modelr.Core.Modules;
 using Modelr.Kit;
 
@@ -9,22 +8,13 @@ namespace Modelr.Modules.Voice;
 /// A game character's line, in the voice of a short recording: several takes to choose from, each trimmed, given an
 /// effect such as a monster's and brought to the same loudness, so lines made on different days sit together in a game.
 /// </summary>
-public sealed partial class VoiceModule : IModule
+public sealed class VoiceModule : IModule
 {
     private const string Qwen = "qwen3-tts-base", Chatterbox = "chatterbox-v3";
     private const int LongestLine = 500, LongestRecording = 30, ShortestRecording = 3;
 
     // On its own line: beside the word it is for, the check for secrets takes it for one.
     private const string SpeechCodesVersion = "e0c9886f0e1c35ae85b1f27277416fb19fc72bec";
-
-    /// <summary>What both models take and make.</summary>
-    private const int Rate = 24_000;
-
-    /// <summary>How loud every line ends up, in LUFS: about what games use for speech.</summary>
-    private const double Loudness = -18;
-
-    private static readonly PythonEnvironment Python = new(Uv.Current, "mlx-audio", "3.12",
-        context => Path.Combine(context.ModuleFolder, "Modelr.Modules.Voice.lock.txt"), 700_000_000);
 
     // The model files as they were on 2026-12-24.
     private static readonly HuggingFaceFiles QwenFiles = new("mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16", "a6eb4f68e4b056f1215157bb696209bc82a6db48",
@@ -58,8 +48,6 @@ public sealed partial class VoiceModule : IModule
         new("model.safetensors", 494_868_984, "928726bc1f206a613d36b8f49e297eae9c5593a21bf9b92ddfe2c23f85eb92cc"),
     ], "Download the speech tokenizer Chatterbox uses, 0.5 GB, under the Apache 2.0 license");
 
-    private static readonly Homebrew Ffmpeg = new("ffmpeg", "ffmpeg", "Install ffmpeg with Homebrew, if it isn't there already");
-
     public ModuleDescription Description { get; } = new("voice", "Voice lines",
     [
         new("prompt", "What the character says", InputType.Text) { Required = true },
@@ -68,7 +56,7 @@ public sealed partial class VoiceModule : IModule
         {
             Required = true, Accepts = ["wav", "flac", "mp3"],
         },
-        new("words", "The exact words in that recording (only for Qwen3-TTS, for a closer match)", InputType.Text),
+        new("words", "The exact words in that recording, for a closer match (only for Qwen3-TTS, and not for one from Voice design)", InputType.Text),
         new("takes", "How many takes", InputType.Integer) { Default = "3", Min = 1, Max = 20 },
         new("intensity", "Intensity, from 0 (flat) to 1 (dramatic), only for Chatterbox", InputType.Number) { Default = "0.5", Min = 0, Max = 1 },
         new("effect", "Effect", InputType.Choice) { Choices = ["none", "deep", "monster", "ghost", "radio"], Default = "none" },
@@ -80,19 +68,19 @@ public sealed partial class VoiceModule : IModule
             new(Qwen, "Qwen3-TTS 1.7B")
             {
                 About = "Alibaba's voice model, for everyday lines such as townspeople's. It follows the recording's own mood, so use a recording for each.",
-                Facts = [new("Size", Size(QwenFiles)), new("Makes", "WAV, 24 kHz mono"), new("License", "Apache 2.0"),
+                Facts = [new("Size", Speech.Size(QwenFiles)), new("Makes", "WAV, 24 kHz mono"), new("License", "Apache 2.0"),
                     new("From", "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16")],
             },
             new(Chatterbox, "Chatterbox v3")
             {
                 About = "Resemble AI's voice model, for bosses and other dramatic lines: its intensity can be turned up.",
-                Facts = [new("Size", Size(ChatterboxFiles, TokenizerFiles)), new("Makes", "WAV, 24 kHz mono"), new("License", "MIT"),
+                Facts = [new("Size", Speech.Size(ChatterboxFiles, TokenizerFiles)), new("Makes", "WAV, 24 kHz mono"), new("License", "MIT"),
                     new("From", "mlx-community/chatterbox-multilingual-v3")],
             },
         ],
     };
 
-    public IReadOnlyList<IRequirement> Requirements { get; } = [Uv.Current, Python, Ffmpeg];
+    public IReadOnlyList<IRequirement> Requirements { get; } = [Uv.Current, Speech.Python, Speech.Ffmpeg];
 
     public IReadOnlyList<IRequirement> ModelRequirements(string model) =>
         model == Chatterbox ? [ChatterboxFiles, TokenizerFiles] : [QwenFiles];
@@ -103,31 +91,16 @@ public sealed partial class VoiceModule : IModule
         if (line.Length > LongestLine)
             throw new ModuleFailedException($"This line has {line.Length} characters, and {LongestLine} is the most at once. Put it on several lines.");
         bool chatterbox = run.Model == Chatterbox;
-        string words = run.Values.Optional("words") ?? "";
         string recording = await RecordingAsync(run, cancellationToken).ConfigureAwait(false);
-        string[] takes = [.. Enumerable.Range(1, (int)run.Values.Integer("takes")).Select(i => Path.Combine(run.WorkFolder, $"take-{i}.wav"))];
-
-        var progress = new ProgressLines(run, steps: takes.Length);
-        progress.Start();
-        await StepAsync(run, new ProgramStart(Python.Python(run),
+        // A voice Modelr designed says what its words are.
+        string words = run.Values.Optional("words")
+            ?? (chatterbox ? null : await Speech.WordsInAsync(run, run.Values.FilePath("recording")!, cancellationToken).ConfigureAwait(false)) ?? "";
+        IReadOnlyList<string> takes = await Speech.SpeakAsync(run, "Modelr.Modules.Voice.py",
         [
-            Path.Combine(run.ModuleFolder, "Modelr.Modules.Voice.py"), chatterbox ? "chatterbox" : "qwen",
-            (chatterbox ? ChatterboxFiles : QwenFiles).Folder(run), chatterbox ? TokenizerFiles.Folder(run) : "", recording, words, line,
-            $"{Random.Shared.Next(1_000_000)}", run.Values.Number("intensity").ToString(CultureInfo.InvariantCulture), .. takes,
-        ])
-        {
-            // Everything it needs is here already: it must never download anything itself.
-            Environment = new Dictionary<string, string?>(ToolFolders.PythonEnvironment(run)) { ["HF_HUB_OFFLINE"] = "1" },
-        }, "The line couldn't be spoken", cancellationToken, said =>
-        {
-            if (progress.Read(said))
-                run.Say(said);
-        }).ConfigureAwait(false);
-
-        int kept = 0;
-        for (int i = 1; i <= takes.Length; i++)
-            kept += await FinishAsync(run, takes[i - 1], i, cancellationToken).ConfigureAwait(false) ? 1 : 0;
-        if (kept == 0)
+            chatterbox ? "chatterbox" : "qwen", (chatterbox ? ChatterboxFiles : QwenFiles).Folder(run), chatterbox ? TokenizerFiles.Folder(run) : "",
+            recording, words, line, $"{Random.Shared.Next(1_000_000)}", run.Values.Number("intensity").ToString(CultureInfo.InvariantCulture),
+        ], (int)run.Values.Integer("takes"), cancellationToken).ConfigureAwait(false);
+        if (await Speech.KeepAsync(run, takes, Filter(run.Values.Text("effect")), cancellationToken).ConfigureAwait(false) == 0)
             throw new ModuleFailedException("No take came out right. Try again, or use a cleaner recording of the voice.");
     }
 
@@ -135,81 +108,28 @@ public sealed partial class VoiceModule : IModule
     private static async Task<string> RecordingAsync(IModuleRun run, CancellationToken cancellationToken)
     {
         string recording = Path.Combine(run.WorkFolder, "recording.wav");
-        await FfmpegAsync(run, ["-v", "error", "-y", "-i", run.Values.FilePath("recording")!, "-t", $"{LongestRecording + 1}", "-map", "0:a:0",
-            "-ac", "1", "-ar", $"{Rate}", "-c:a", "pcm_s16le", recording], "The recording couldn't be read", cancellationToken).ConfigureAwait(false);
-        double seconds = new FileInfo(recording).Length / (2.0 * Rate);
+        await Speech.FfmpegAsync(run, ["-v", "error", "-y", "-i", run.Values.FilePath("recording")!, "-t", $"{LongestRecording + 1}", "-map", "0:a:0",
+            "-ac", "1", "-ar", $"{Speech.Rate}", "-c:a", "pcm_s16le", recording], "The recording couldn't be read", cancellationToken).ConfigureAwait(false);
+        double seconds = new FileInfo(recording).Length / (2.0 * Speech.Rate);
         if (seconds is < ShortestRecording or > LongestRecording)
             throw new ModuleFailedException($"The recording should be from {ShortestRecording} to {LongestRecording} seconds long. About 10 is best.");
         return recording;
-    }
-
-    /// <summary>Trims a take, adds the effect and evens its loudness. False if there is nothing to keep.</summary>
-    private static async Task<bool> FinishAsync(IModuleRun run, string take, int number, CancellationToken cancellationToken)
-    {
-        if (!File.Exists(take))
-        {
-            run.Say($"Take {number} rambled on or was empty, so it was left out.");
-            return false;
-        }
-        string shaped = Path.ChangeExtension(take, ".shaped.wav");
-        await FfmpegAsync(run, ["-v", "error", "-y", "-i", take, "-filter_complex", Filter(run.Values.Text("effect")), "-c:a", "pcm_f32le", shaped],
-            "The take couldn't be trimmed", cancellationToken).ConfigureAwait(false);
-
-        List<string> said = [];
-        await FfmpegAsync(run, ["-i", shaped, "-af", "ebur128=framelog=quiet", "-f", "null", "-"], "The take couldn't be measured",
-            cancellationToken, said.Add).ConfigureAwait(false);
-        if (Measured(said) is not { } loudness || loudness < -60)
-        {
-            run.Say($"Take {number} came out silent, so it was left out.");
-            return false;
-        }
-        string output = run.NewOutput($"{run.Values.Text("name")}-{number}", "wav");
-        await FfmpegAsync(run, ["-v", "error", "-n", "-i", shaped, "-af", Invariant($"volume={Loudness - loudness:0.##}dB,alimiter=limit=0.89:level=false"),
-            "-ar", $"{Rate}", "-c:a", "pcm_s16le", output], "The take couldn't be saved", cancellationToken).ConfigureAwait(false);
-        run.Keep(output);
-        return true;
     }
 
     /// <summary>
     /// Silence off both ends, then the effect. A lower voice is played slower and sped up again without changing its pitch
     /// back, which also makes the speaker sound bigger. Only filters every ffmpeg has.
     /// </summary>
-    internal static string Filter(string effect)
+    internal static string Filter(string effect) => effect switch
     {
-        const string Quiet = "silenceremove=start_periods=1:start_threshold=-50dB:detection=peak";
-        const string Trim = $"[0]highpass=f=60,{Quiet},areverse,{Quiet},afade=t=in:d=0.02,areverse";
-        return effect switch
-        {
-            "deep" => $"{Trim},{Lower(0.85)}",
-            "monster" => $"{Trim},asplit[a][b];[a]{Lower(0.78)}[a1];[b]{Lower(0.55)},volume=0.7[b1];"
-                + "[a1][b1]amix=inputs=2:normalize=0,aecho=0.8:0.6:45:0.25",
-            "ghost" => $"{Trim},highpass=f=200,vibrato=f=4:d=0.15,aecho=0.8:0.75:90|180|320:0.5|0.35|0.25",
-            "radio" => $"{Trim},highpass=f=400,lowpass=f=3200,acompressor=threshold=0.1:ratio=6",
-            _ => Trim,
-        };
-    }
+        "deep" => $"{Speech.Trim},{Lower(0.85)}",
+        "monster" => $"{Speech.Trim},asplit[a][b];[a]{Lower(0.78)}[a1];[b]{Lower(0.55)},volume=0.7[b1];"
+            + "[a1][b1]amix=inputs=2:normalize=0,aecho=0.8:0.6:45:0.25",
+        "ghost" => $"{Speech.Trim},highpass=f=200,vibrato=f=4:d=0.15,aecho=0.8:0.75:90|180|320:0.5|0.35|0.25",
+        "radio" => $"{Speech.Trim},highpass=f=400,lowpass=f=3200,acompressor=threshold=0.1:ratio=6",
+        _ => Speech.Trim,
+    };
 
-    private static string Lower(double pitch) => Invariant($"asetrate={Rate * pitch:0},aresample={Rate},atempo={1 / pitch:0.####}");
-
-    /// <summary>The loudness of the whole file in LUFS, from the summary ffmpeg's ebur128 ends with, or null if it isn't there.</summary>
-    internal static double? Measured(IEnumerable<string> lines) => lines.Select(line => Integrated().Match(line)).Where(m => m.Success)
-        .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).Cast<double?>().LastOrDefault();
-
-    private static string Size(params HuggingFaceFiles[] files) => Invariant($"about {files.Sum(f => f.DownloadBytes) / 1e9:0.#} GB");
-
-    private static Task FfmpegAsync(IModuleRun run, string[] arguments, string failure, CancellationToken cancellationToken, Action<string>? onLine = null) =>
-        StepAsync(run, new ProgramStart(Ffmpeg.Program(run), ["-nostdin", .. arguments]), failure, cancellationToken, onLine);
-
-    private static async Task StepAsync(IModuleRun run, ProgramStart program, string failure, CancellationToken cancellationToken,
-        Action<string>? onLine = null)
-    {
-        int exit = await run.RunProgramAsync(program, cancellationToken, onLine).ConfigureAwait(false);
-        if (exit != 0)
-            throw new ModuleFailedException($"{failure} (it ended with {exit}). The lines above say why.");
-    }
-
-    private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
-
-    [GeneratedRegex(@"^\s*I:\s*(-?\d+(?:\.\d+)?) LUFS")]
-    private static partial Regex Integrated();
+    private static string Lower(double pitch) => string.Create(CultureInfo.InvariantCulture,
+        $"asetrate={Speech.Rate * pitch:0},aresample={Speech.Rate},atempo={1 / pitch:0.####}");
 }

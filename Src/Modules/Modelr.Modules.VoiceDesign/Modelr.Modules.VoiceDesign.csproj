@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A voice for a game character, made from a description, on the Mac's graphics. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\..\Modelr.Kit\Modelr.Kit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Modelr.Agent.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Named after the module, because every module's files share one folder. -->
+    <None Include="Modelr.Modules.VoiceDesign.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

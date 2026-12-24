@@ -1,10 +1,11 @@
 using Modelr.Core.Modules;
 using Modelr.Kit;
 using Modelr.Modules.Voice;
+using Modelr.Modules.VoiceDesign;
 
 namespace Modelr.Agent.Tests;
 
-/// <summary>The Voice module, with its programs stood in for: what it starts, and what it makes of what they do.</summary>
+/// <summary>The Voice and Voice design modules, with their programs stood in for: what they start, and what they make of it.</summary>
 public sealed class VoiceTests : IDisposable
 {
     private const string Qwen = "qwen3-tts-base", Chatterbox = "chatterbox-v3";
@@ -45,6 +46,45 @@ public sealed class VoiceTests : IDisposable
         await FluentActions.Awaiting(() => new VoiceModule().RunAsync(silent, Token)).Should().ThrowAsync<ModuleFailedException>().WithMessage("No take came out right*");
     }
 
+    /// <summary>A designed voice keeps its words inside it, and Voice lines finds them there, unless others are typed.</summary>
+    [Fact]
+    public async Task ADesignedVoiceBringsItsOwnWords()
+    {
+        const string Words = "Go = 5; #back\\slash \"you\", and stay close to the fire until the morning comes.";
+        var design = new FakeRun(_root, "qwen3-tts-voice-design") { Prompt = "old, slow", Words = Words.Replace(", and", ",\n and", StringComparison.Ordinal) };
+        await new VoiceDesignModule().RunAsync(design, Token);
+        ProgramStart python = design.Started[0];
+        python.Arguments[0].Should().EndWith("Modelr.Modules.VoiceDesign.py");
+        python.Arguments.Skip(2).Take(2).Should().Equal("old, slow", Words);
+        python.Environment["HF_HUB_OFFLINE"].Should().Be("1");
+        design.Kept.Should().Equal("boss-1.wav", "boss-2.wav", "boss-3.wav");
+        design.Started.Count(p => p.Arguments.Contains("comment=Modelr words: " + Words)).Should().Be(3);
+
+        // As ffmpeg writes it out.
+        const string Comment = "comment=Modelr words: Go \\= 5\\; \\#back\\\\slash \"you\", and stay close to the fire until the morning comes.";
+        var line = new FakeRun(_root, Qwen) { Comment = Comment };
+        await new VoiceModule().RunAsync(line, Token);
+        line.Python.Arguments[5].Should().Be(Words);
+
+        var typed = new FakeRun(_root, Qwen) { Comment = Comment, Words = "Others." };
+        await new VoiceModule().RunAsync(typed, Token);
+        typed.Python.Arguments[5].Should().Be("Others.");
+
+        var anyone = new FakeRun(_root, Qwen) { Comment = "comment=Read for LibriVox" };
+        await new VoiceModule().RunAsync(anyone, Token);
+        anyone.Python.Arguments[5].Should().BeEmpty("another file's comment isn't its words");
+    }
+
+    [Theory]
+    [InlineData(59)]
+    [InlineData(301)]
+    public async Task AVoiceNeedsEnoughToSayToBeCopied(int length)
+    {
+        var run = new FakeRun(_root, "qwen3-tts-voice-design") { Words = new string('a', length) };
+        await FluentActions.Awaiting(() => new VoiceDesignModule().RunAsync(run, Token)).Should().ThrowAsync<ModuleFailedException>().WithMessage("*from 60 to 300*");
+        run.Started.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(2)]
     [InlineData(31)]
@@ -71,15 +111,16 @@ public sealed class VoiceTests : IDisposable
         module.Requirements.Should().NotContain(r => r is HuggingFaceFiles);
         module.ModelRequirements(Qwen).Should().ContainSingle();
         module.ModelRequirements(Chatterbox).Should().HaveCount(2, "the model and its speech tokenizer");
-        foreach (HuggingFaceFiles files in module.Description.Models.SelectMany(m => module.ModelRequirements(m.Id)).Cast<HuggingFaceFiles>())
+        foreach (HuggingFaceFiles files in new IModule[] { module, new VoiceDesignModule() }
+            .SelectMany(m => m.Description.Models.SelectMany(model => m.ModelRequirements(model.Id))).Cast<HuggingFaceFiles>())
             files.Files.Should().OnlyContain(f => f.Bytes > 0 && f.Sha256!.Length == 64, files.Id);
     }
 
     [Fact]
     public void TheLoudnessIsReadFromFfmpegsSummary()
     {
-        VoiceModule.Measured(["[Parsed_ebur128_0 @ 0x1] Summary:", "  Integrated loudness:", "    I:         -23.5 LUFS", "    Threshold: -33.6 LUFS"]).Should().Be(-23.5);
-        VoiceModule.Measured(["nothing"]).Should().BeNull();
+        Speech.Measured(["[Parsed_ebur128_0 @ 0x1] Summary:", "  Integrated loudness:", "    I:         -23.5 LUFS", "    Threshold: -33.6 LUFS"]).Should().Be(-23.5);
+        Speech.Measured(["nothing"]).Should().BeNull();
     }
 
     [Theory]
@@ -99,6 +140,13 @@ public sealed class VoiceTests : IDisposable
 
         public string Effect { get; init; } = "none";
 
+        public string? Words { get; init; }
+
+        /// <summary>What ffmpeg finds inside the recording.</summary>
+        public string? Comment { get; init; }
+
+        public ProgramStart Python => Started.Single(p => p.Arguments[0].EndsWith(".py", StringComparison.Ordinal));
+
         public int RecordingSeconds { get; init; } = 10;
 
         public string Loudness { get; init; } = "-23.5";
@@ -114,7 +162,7 @@ public sealed class VoiceTests : IDisposable
         public InputValues Values => new(new Dictionary<string, string>
         {
             ["prompt"] = Prompt, ["name"] = "boss", ["takes"] = "3", ["intensity"] = "0.7", ["effect"] = Effect,
-        }, new Dictionary<string, string> { ["recording"] = "voice.flac" });
+        }.Concat(Words is null ? [] : [KeyValuePair.Create("words", Words)]).ToDictionary(), new Dictionary<string, string> { ["recording"] = "voice.flac" });
 
         public string? Model => model;
 
@@ -146,6 +194,11 @@ public sealed class VoiceTests : IDisposable
             {
                 foreach (string take in program.Arguments.Where(a => a.Contains("take-", StringComparison.Ordinal) && !Missing.Any(m => a.EndsWith($"take-{m}.wav", StringComparison.Ordinal))))
                     File.WriteAllText(take, "sound");
+            }
+            else if (program.Arguments.Contains("ffmetadata"))
+            {
+                onLine?.Invoke(";FFMETADATA1");
+                onLine?.Invoke(Comment ?? "encoder=Lavf61");
             }
             else if (last == "-")
             {

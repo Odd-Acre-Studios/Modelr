@@ -287,6 +287,7 @@ public sealed class KitTests : IDisposable
     [InlineData(typeof(Modelr.Modules.Model.ModelModule))]
     [InlineData(typeof(Modelr.Modules.Video.VideoModule))]
     [InlineData(typeof(Modelr.Modules.Voice.VoiceModule))]
+    [InlineData(typeof(Modelr.Modules.VoiceDesign.VoiceDesignModule))]
     public async Task AModulesSetupWorksOnAMac(Type module)
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("MODELR_REAL_SETUP") == "1", "Only on CI's Mac.");
