@@ -103,6 +103,20 @@ public sealed class PlatformTests : IDisposable
     }
 
     [Fact]
+    public void WhereAJobsResultsGoIsRememberedForTheNewestJobs()
+    {
+        string index = Path.Combine(_folder, "results.json");
+        new ResultFiles(index).SendTo(@"D:\reports", ["job-0001"]);
+        new ResultFiles(index).SendTo("", ["job-0002"]);
+        new ResultFiles(index).FolderOf("job-0001").Should().Be(@"D:\reports");
+        new ResultFiles(index).FolderOf("job-0002").Should().Be("", "the usual folder was asked for");
+        new ResultFiles(index).FolderOf("job-0003").Should().BeNull("it wasn't queued here");
+
+        new ResultFiles(index).SendTo("", Enumerable.Range(3, 1000).Select(n => $"job-{n:0000}"));
+        new ResultFiles(index).FolderOf("job-0001").Should().BeNull("it is the oldest of too many");
+    }
+
+    [Fact]
     public void StartWithWindowsPointsAtTheProgramAndCanBeTurnedOff()
     {
         // A key of the test's own, never the real Run key.

@@ -17,16 +17,22 @@ public sealed record AppSettings
     /// <summary>The model last chosen for each module, by module id, so it is chosen again next time.</summary>
     public IReadOnlyDictionary<string, string> Models { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>The folder on this PC last chosen for each module's results, by module id. None: the results folder.</summary>
+    public IReadOnlyDictionary<string, string> SaveTo { get; init; } = new Dictionary<string, string>();
+
     /// <summary>
-    /// The same settings, the model choices compared by what is in them rather than which list holds them. A new setting
+    /// The same settings, the choices for each module compared by what is in them rather than which list holds them. A new setting
     /// must be added here too.
     /// </summary>
     public bool Equals(AppSettings? other) =>
         other is not null && Connection == other.Connection && ResultsFolder == other.ResultsFolder && Window == other.Window
         && StartWithWindows == other.StartWithWindows
-        && Models.Count == other.Models.Count && Models.All(m => other.Models.TryGetValue(m.Key, out string? id) && id == m.Value);
+        && Same(Models, other.Models) && Same(SaveTo, other.SaveTo);
 
-    public override int GetHashCode() => HashCode.Combine(Connection, ResultsFolder, Window, StartWithWindows, Models.Count);
+    public override int GetHashCode() => HashCode.Combine(Connection, ResultsFolder, Window, StartWithWindows, Models.Count, SaveTo.Count);
+
+    private static bool Same(IReadOnlyDictionary<string, string> one, IReadOnlyDictionary<string, string> other) =>
+        one.Count == other.Count && one.All(p => other.TryGetValue(p.Key, out string? value) && value == p.Value);
 
         public AppSettings Valid() => this with
     {
@@ -34,6 +40,7 @@ public sealed record AppSettings
         ResultsFolder = ResultsFolder ?? "",
         Window = WindowPlacementRules.Normalize(Window),
         Models = Models ?? new Dictionary<string, string>(),
+        SaveTo = SaveTo ?? new Dictionary<string, string>(),
     };
 }
 

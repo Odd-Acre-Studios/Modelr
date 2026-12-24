@@ -138,6 +138,18 @@
                     </ItemsControl.DataTemplates>
                 </ItemsControl>
 
+                <!-- For every module: where on this PC the results go. The Mac never hears of it. -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Save to, on this PC (optional)" Classes="quiet" FontSize="13" />
+                    <DockPanel>
+                        <Button x:Name="ChooseSaveToButton" DockPanel.Dock="Right" Content="Choose..." Command="{Binding ChooseSaveToCommand}" Margin="8,0,0,0" />
+                        <TextBox x:Name="SaveToBox" Text="{Binding SaveTo}" PlaceholderText="{Binding SaveToHint}" />
+                    </DockPanel>
+                    <TextBlock Text="Remembered for next time. Left empty, results go to the usual folder." Classes="quiet" FontSize="12" />
+                    <TextBlock x:Name="SaveToProblem" Classes="problem" Text="{Binding SaveToProblem}" TextWrapping="Wrap"
+                               IsVisible="{Binding SaveToProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+
                 <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,18,0,0">
                     <DockPanel>
                         <Button x:Name="QueueButton" DockPanel.Dock="Right" Content="Make it" Command="{Binding QueueCommand}" Classes="accent"

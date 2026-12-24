@@ -134,7 +134,7 @@ public sealed class JobEngine(
     public JobDetailView Detail(Job job) => new(job, Percent(job), Results(job), store.Lines(job.Id));
 
     public static FileView View(StoredFile file) =>
-        new(file.Id, file.Name, file.Bytes, file.CreatedUtc) { Module = file.Module, About = file.About, FromPc = file.Module is null && file.JobId is null };
+        new(file.Id, file.Name, file.Bytes, file.CreatedUtc) { JobId = file.JobId, Module = file.Module, About = file.About, FromPc = file.Module is null && file.JobId is null };
 
     /// <summary>Whether a job that hasn't run yet, or is running, uses this file.</summary>
     public bool InUse(string fileId)

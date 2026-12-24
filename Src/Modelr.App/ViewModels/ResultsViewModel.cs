@@ -342,23 +342,42 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Where a result goes: the folder chosen when it was queued, or else the one its module last used, or else the usual.</summary>
+    private string FolderFor(FileView file)
+    {
+        string chosen = host.Results.FolderOf(file.JobId) ?? host.Settings.SaveTo.GetValueOrDefault(file.Module ?? "", "");
+        return chosen.Length > 0 ? chosen : Folder;
+    }
+
     /// <summary>Saves what isn't on this PC yet, one at a time, newest first.</summary>
     private async Task SaveAllAsync()
     {
-        if (_saving || !HasFolder)
+        if (_saving)
             return;
         _saving = true;
+        string note = "";
         try
         {
-            while (Results.FirstOrDefault(r => !r.IsSaved && r.OnMac) is { } next && host.Link.Client is { } client)
+            while (Results.FirstOrDefault(r => !r.IsSaved && r.OnMac && FolderFor(r.File).Length > 0) is { } next && host.Link.Client is { } client)
             {
-                string folder = Folder;
-                if (await Task.Run(() => host.Results.SaveAsync(client, next.File, folder, CancellationToken.None)) is { } path)
+                string folder = FolderFor(next.File);
+                string? path;
+                try
+                {
+                    path = await Task.Run(() => host.Results.SaveAsync(client, next.File, folder, CancellationToken.None));
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && HasFolder && folder != Folder)
+                {
+                    // Its drive may be gone, say. Better in the usual place than nowhere, or holding up the rest.
+                    path = await Task.Run(() => host.Results.SaveAsync(client, next.File, Folder, CancellationToken.None));
+                    note = $"{next.Name} couldn't be saved in {folder}, so it is in the results folder: {exception.Message}";
+                }
+                if (path is not null)
                     next.Saved(path);
                 else
                     Results.Remove(next); // removed meanwhile
             }
-            Message = "";
+            Message = note;
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {

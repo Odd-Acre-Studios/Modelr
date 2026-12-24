@@ -3,9 +3,12 @@
 **Now:** 0.11.0, released 2026-12-20, app and agent. Matt uses it every day on the real Mac: Image, 3D model, Game-ready
 and Sound all make things. Everything can be cleaned up (results, recent, finished jobs, files on the Mac).
 
-**Waiting to be tried on the real Mac:** 0.12.0 adds Playtest: a game plays itself many times without graphics, and a report
-says how it went. Modules can now see the heat (`IModuleContext.Heat`), so it plays fewer at a time before the agent has to
-stop it. Tested on Linux with a fake game and a real one; not yet on a Mac, nor the signing one needs (`GameBuild.SignAsync`).
+**Playtest works on the real Mac,** 2026-12-24 (0.12.0): 20 runs of a real game in 25 seconds. Modules can see the
+heat (`IModuleContext.Heat`), so it plays fewer at a time before the agent has to stop it; that has not happened there yet.
+
+**0.13.0:** every form has "Save to, on this PC": the folder those results go to, remembered for each module. The app keeps it by
+job (`ResultFiles.SendTo`), and the agent now says which job made a file, so update both. A folder that has gone away by then:
+the usual results folder, and a message.
 
 **Next, waiting on Matt:** making 100+ models in one go. Prompts already batch (one per line, one job each); pictures don't,
 as each job takes one file. Offered on 2026-12-20, no answer yet: choose many files at once (one job each), chained steps

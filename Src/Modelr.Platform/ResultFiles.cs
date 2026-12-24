@@ -12,6 +12,9 @@ namespace Modelr.Platform;
 /// </summary>
 public sealed class ResultFiles(string indexFile)
 {
+    /// <summary>Of this many jobs is remembered where their results go: far more than can be waiting.</summary>
+    private const int JobsKept = 1000;
+
     private readonly Lock _gate = new();
     private Index? _index;
 
@@ -96,6 +99,28 @@ public sealed class ResultFiles(string indexFile)
         }
     }
 
+    /// <summary>Remembers which folder these jobs' results go to once they are made. Empty is the results folder.</summary>
+    public void SendTo(string folder, IEnumerable<string> jobIds)
+    {
+        lock (_gate)
+        {
+            Index index = Load();
+            foreach (string id in jobIds)
+                index.Folders[id] = folder;
+            // A job's id starts with when it was made, so the first in order are the oldest.
+            foreach (string old in index.Folders.Keys.Order(StringComparer.Ordinal).SkipLast(JobsKept).ToList())
+                index.Folders.Remove(old);
+            Write(index);
+        }
+    }
+
+    /// <summary>The folder chosen when this job was queued, empty for the results folder, or null if it wasn't queued here.</summary>
+    public string? FolderOf(string? jobId)
+    {
+        lock (_gate)
+            return jobId is null ? null : Load().Folders.GetValueOrDefault(jobId);
+    }
+
     /// <summary>Saves a result into the folder if it isn't there yet. Returns where it is, or null if it was removed.</summary>
     public async Task<string?> SaveAsync(AgentClient client, FileView file, string folder, CancellationToken cancellationToken)
     {
@@ -164,6 +189,9 @@ public sealed class ResultFiles(string indexFile)
         public Dictionary<string, SavedResult> Saved { get; set; } = [];
 
         public HashSet<string> Removed { get; set; } = [];
+
+        /// <summary>Where each job's results go, by the job's id.</summary>
+        public Dictionary<string, string> Folders { get; set; } = [];
 
         public HashSet<string> NotRecent { get; set; } = [];
 

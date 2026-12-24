@@ -12,7 +12,10 @@ public sealed partial class MakeView : UserControl
         DataContextChanged += (_, _) =>
         {
             if (DataContext is MakeViewModel make)
+            {
                 make.AskForFile ??= AskWindowsAsync;
+                make.AskForFolder ??= () => ResultsView.AskForFolderAsync(this, "Choose where these results are saved on this PC");
+            }
         };
     }
 

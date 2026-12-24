@@ -79,6 +79,9 @@ public sealed record FileView(string Id, string Name, long Bytes, DateTimeOffset
     /// <summary>The module that made it; null for a file sent from the PC. Kept with the file, so clearing jobs keeps it.</summary>
     public string? Module { get; init; }
 
+    /// <summary>The job that made it, so the PC can put it where that job's results go. Null from an agent before 0.13.</summary>
+    public string? JobId { get; init; }
+
     /// <summary>What it was made from, such as its prompt, to show beside it.</summary>
     public string? About { get; init; }
 

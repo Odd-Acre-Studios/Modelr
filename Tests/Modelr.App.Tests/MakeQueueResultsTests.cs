@@ -109,6 +109,78 @@ public sealed class MakeQueueResultsTests : IDisposable
         Queue(ui).Finished.Select(f => f.View.Job.Values["name"]).Should().OnlyContain(n => n == "beaver-pelt-fake", "named from the file, with the module's ending");
     });
 
+    /// <summary>Asked for by Matt, 2026-12-24: a report went to the usual folder and had to be moved by hand.</summary>
+    [Fact]
+    public Task ResultsGoToTheFolderGivenOnTheFormAndItIsRememberedForThatModule() => TestApp.Run(async () =>
+    {
+        string mine = Path.Combine(_folder, "..", "mine", "reports");
+        mine = Path.GetFullPath(mine);
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.Named<TextBox>("SaveToBox").PlaceholderText.Should().Be(_folder, "that is where they go otherwise");
+        ui.Type("prompt", "a fox");
+        ui.Type("name", "fox");
+        Make(ui).AskForFolder = () => Task.FromResult<string?>(mine);
+        ui.Click("ChooseSaveToButton");
+        ui.Named<TextBox>("SaveToBox").Text.Should().Be(mine);
+        ui.Picture("make-save-to");
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "it is saved");
+        Directory.GetFiles(mine).Select(Path.GetFileName).Should().Equal("fox.txt");
+
+        // The next goes to the usual folder, and the first stays where it was asked for.
+        ui.Store.Saved.SaveTo.Should().Contain("fake", mine);
+        ui.Type("SaveToBox", " ");
+        ui.Click("QueueButton");
+        await ui.UntilAsync(() => Results(ui).Results.Count(r => r.IsSaved) == 2, "the second is saved");
+        Directory.GetFiles(_folder).Should().HaveCount(1);
+        Directory.GetFiles(mine).Should().HaveCount(1);
+        ui.Store.Saved.SaveTo.Should().BeEmpty();
+    });
+
+    [Fact]
+    public Task AFolderThatCantBeUsedIsSaidBeforeAnythingIsQueued() => TestApp.Run(async () =>
+    {
+        Directory.CreateDirectory(_folder);
+        string file = Path.Combine(_folder, "a-file");
+        File.WriteAllText(file, "x");
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.Type("prompt", "a fox");
+        ui.Type("name", "fox");
+
+        ui.Type("SaveToBox", "reports");
+        ui.Click("QueueButton");
+        ui.Text("SaveToProblem").Should().StartWith("Give the whole path");
+        ui.Type("SaveToBox", Path.Combine(file, "inside"));
+        ui.Click("QueueButton");
+        ui.Text("SaveToProblem").Should().StartWith("That folder can't be used");
+        ui.Text("MakeMessage").Should().Be("Nothing was queued.");
+        (Queue(ui).Waiting.Count + Queue(ui).Finished.Count).Should().Be(0);
+    });
+
+    /// <summary>A drive unplugged while the Mac was working must not lose the result, or hold up the others.</summary>
+    [Fact]
+    public Task AResultWhoseFolderIsGoneGoesToTheUsualOneAndSaysSo() => TestApp.Run(async () =>
+    {
+        string mine = Path.Combine(Path.GetDirectoryName(_folder)!, "mine");
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent, folder: _folder);
+        Choose(ui, "Fake");
+        ui.Type("prompt", "a fox");
+        ui.Type("name", "fox");
+        ui.Named<ComboBox>("do").SelectedItem = "parent-leave"; // setup: takes two seconds
+        ui.Type("SaveToBox", mine);
+        ui.Click("QueueButton");
+        Directory.Delete(mine);
+        File.WriteAllText(mine, "in the way");
+        await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "it is saved all the same");
+        Directory.GetFiles(_folder).Select(Path.GetFileName).Should().Equal("fox.txt");
+        Results(ui).Message.Should().Contain("fox.txt couldn't be saved in " + mine);
+    });
+
     [Fact]
     public Task AFileOnThePcIsNeverOverwrittenAndNothingIsSavedTwice() => TestApp.Run(async () =>
     {

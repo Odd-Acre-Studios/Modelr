@@ -334,6 +334,64 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     [ObservableProperty]
     public partial string HowMany { get; set; } = "1";
 
+    /// <summary>The folder on this PC its results go to. Empty is the results folder.</summary>
+    [ObservableProperty]
+    public partial string SaveTo { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string? SaveToProblem { get; private set; }
+
+    public string SaveToHint => host.Settings.ResultsFolder is { Length: > 0 } folder ? folder : "The folder chosen on the Results page";
+
+    /// <summary>Picks a folder on this PC. The view sets it; tests answer in its place.</summary>
+    public Func<Task<string?>>? AskForFolder { get; set; }
+
+    [RelayCommand]
+    private async Task ChooseSaveTo()
+    {
+        if (AskForFolder is null || await AskForFolder() is not { } folder)
+            return;
+        SaveTo = folder;
+        SaveToProblem = null;
+    }
+
+    /// <summary>
+    /// The folder to save to, made if it isn't there and remembered for this module; or null, having said why it can't be used.
+    /// Found out now, and not once the result is made.
+    /// </summary>
+    private string? UseSaveTo(string module)
+    {
+        // Windows' "Copy as path" puts quotes around it.
+        string folder = SaveTo.Trim().Trim('"');
+        SaveToProblem = null;
+        if (folder.Length > 0)
+        {
+            if (!Path.IsPathFullyQualified(folder))
+            {
+                SaveToProblem = @"Give the whole path, such as D:\Games\Reports.";
+                return null;
+            }
+            try
+            {
+                Directory.CreateDirectory(folder);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                SaveToProblem = "That folder can't be used: " + exception.Message;
+                return null;
+            }
+        }
+        SaveTo = folder;
+        if (host.Settings.SaveTo.GetValueOrDefault(module, "") != folder)
+        {
+            Dictionary<string, string> all = new(host.Settings.SaveTo) { [module] = folder };
+            if (folder.Length == 0)
+                all.Remove(module);
+            host.Change(s => s with { SaveTo = all });
+        }
+        return folder;
+    }
+
     [ObservableProperty]
     public partial string Message { get; private set; } = "";
 
@@ -427,6 +485,8 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         {
             Inputs.Clear();
             Message = "";
+            SaveToProblem = null;
+            SaveTo = host.Settings.SaveTo.GetValueOrDefault(Selected?.Module.Id ?? "", "");
             bool first = true;
             foreach (InputDescription input in Selected?.Module.Description?.Inputs ?? [])
             {
@@ -449,6 +509,7 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         OnPropertyChanged(nameof(NeedsSetup));
         OnPropertyChanged(nameof(SetupPlan));
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(SaveToHint));
     }
 
     [RelayCommand]
@@ -461,6 +522,11 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         if (!int.TryParse(HowMany.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int times) || times is < 1 or > JobRules.MostAtOnce)
         {
             Say($"How many should be from 1 to {JobRules.MostAtOnce}.", problem: true);
+            return;
+        }
+        if (UseSaveTo(module.Id) is not { } folder)
+        {
+            Say("Nothing was queued.", problem: true);
             return;
         }
         // Files chosen on this PC go to the Mac first, as part of making: one click, not two.
@@ -494,6 +560,7 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
                     Say((queued > 0 ? $"{queued} queued, then: " : "") + problem.Message, problem: true);
                     return;
                 }
+                host.Results.SendTo(folder, added.Select(a => a.Job.Id));
                 queued += added.Count;
             }
         }
