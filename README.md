@@ -4,7 +4,7 @@ A Windows app that runs AI tools on your Mac: pictures, sound, 3D models and vid
 keeps the queue, so it carries on when the PC is off. Each tool is a separate module.
 
 **Status:** early development. The app connects to the Mac, shows its health, keeps the agent up to date, and has modules for
-pictures, sound, 3D models, game-ready models and video.
+pictures, sound, 3D models, game-ready models, video, and letting a game playtest itself.
 
 ## The app
 

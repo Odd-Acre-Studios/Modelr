@@ -19,7 +19,8 @@ the files back. Each tool is a separate module. Adding one doesn't affect the ot
 
 The agent keeps working through its queue when the PC is off.
 
-The first five modules are Image, Sound, 3D model, Game-ready and Video, built in that order (`STANDARDS.md`).
+The first five modules are Image, Sound, 3D model, Game-ready and Video, built in that order (`STANDARDS.md`). Playtest
+came after them.
 
 ## Nothing about one person's setup is in the code
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace Modelr.FakeTool;
 
@@ -36,9 +37,62 @@ internal static class Program
             case ["read"]:
                 Console.WriteLine("input: " + (await Console.In.ReadLineAsync() ?? "none"));
                 return 0;
+            // A game that can play itself, as the playtest module starts one.
+            case ["-batchmode", "-nographics", "-logFile", "-", "-playtest", var plan, "-playtest-out", var folder]:
+                return await PlayAsync(plan, folder);
             default:
                 return 2;
         }
+    }
+
+    /// <summary>Does what the scenario says, once for each word: a number after a word means only for that seed.</summary>
+    private static async Task<int> PlayAsync(string planFile, string folder)
+    {
+        using JsonDocument plan = JsonDocument.Parse(await File.ReadAllTextAsync(planFile));
+        int seed = plan.RootElement.GetProperty("seed").GetInt32();
+        double minutes = plan.RootElement.GetProperty("minutes").GetDouble();
+        // The short trial run comes first, and only "trial" is about that.
+        string[] words = [.. plan.RootElement.GetProperty("scenario").GetString()!.Split(' ')
+            .Where(w => (minutes < 1) == w.StartsWith("trial-", StringComparison.Ordinal)).Select(w => w.Replace("trial-", "", StringComparison.Ordinal))];
+        bool Told(string what) => words.Contains(what) || words.Contains(what + seed.ToString(CultureInfo.InvariantCulture));
+
+        Console.WriteLine("Loading level 0");
+        Console.WriteLine("[playtest] progress 10");
+        if (Told("refuse"))
+        {
+            Console.WriteLine("[playtest] failed: 'moon=9' isn't something this game can test.");
+            return 3;
+        }
+        if (Told("crash"))
+        {
+            Console.Error.WriteLine("NullReferenceException in Dragon.Update");
+            return 139;
+        }
+        if (Told("freeze"))
+        {
+            // Stuck, but with plenty to say.
+            while (true)
+            {
+                Console.WriteLine("path not found, trying again");
+                await Task.Delay(50);
+            }
+        }
+        if (Told("slow"))
+            await Task.Delay(1500);
+        if (Told("silent"))
+            return 0;
+        Console.WriteLine("[playtest] progress 90");
+        string fingerprint = Told("chance") ? Guid.NewGuid().ToString("N") : seed.ToString("x8", CultureInfo.InvariantCulture);
+        await File.WriteAllTextAsync(Path.Combine(folder, "result.json"), JsonSerializer.Serialize(new
+        {
+            contract = 1,
+            outcome = seed % 2 == 0 ? "cleared" : "died",
+            fingerprint,
+            errors = Told("error") ? ["the <b>dragon</b> has no teeth"] : Array.Empty<string>(),
+            numbers = new[] { new { name = "Kills", value = seed * 10 } },
+        }));
+        Console.WriteLine("[playtest] done");
+        return 0;
     }
 
     private static Process Start(params string[] args)

@@ -114,13 +114,13 @@ public sealed class ModuleTests
         {
             entry.Module!.Description.Makes.Should().NotBeEmpty(entry.Id);
             entry.Module.Requirements.Select(r => r.Id).Should().OnlyHaveUniqueItems(entry.Id);
-            // Each AI model says what it is, how big it is and its license, to choose by. Game-ready uses Blender, no model.
+            // Each AI model says what it is, how big it is and its license, to choose by. Game-ready and Playtest use none.
             foreach (ModelDescription model in entry.Module.Description.Models)
             {
                 model.About.Should().NotBeNullOrWhiteSpace(model.Id);
                 model.Facts.Select(f => f.Name).Should().Contain(["Size", "Makes", "License", "From"], model.Id);
             }
-            if (entry.Id != "game-ready")
+            if (entry.Id is not ("game-ready" or "playtest"))
                 entry.Module.Description.Models.Should().NotBeEmpty(entry.Id + " says which model it uses");
         }
         agent.Host.Modules.Entries.Where(e => e.Module is null).Select(e => e.Id).Should().Equal("BrokenModule");

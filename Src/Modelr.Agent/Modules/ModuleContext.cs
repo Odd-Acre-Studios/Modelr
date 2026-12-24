@@ -7,7 +7,7 @@ namespace Modelr.Agent.Modules;
 /// <summary>What a module gets from the agent.</summary>
 internal sealed class ModuleContext(
     string moduleFolder, string toolsFolder, string workFolder, ProgramRunner programs, Action<string> say, Action<int> progress,
-    Func<string, string?>? secrets = null, string? earlierInstall = null)
+    Func<string, string?>? secrets = null, string? earlierInstall = null, Func<int?>? heat = null)
     : IModuleContext
 {
     public string ModuleFolder { get; } = moduleFolder;
@@ -19,6 +19,8 @@ internal sealed class ModuleContext(
     public string? Secret(string name) => secrets?.Invoke(name);
 
     public string? EarlierInstall { get; } = earlierInstall is not null && Directory.Exists(earlierInstall) ? earlierInstall : null;
+
+    public int? Heat => heat?.Invoke();
 
     public void Say(string line) => say(line);
 
@@ -59,6 +61,8 @@ internal sealed class ModuleRun(ModuleContext context, InputValues values, Agent
     public string? Secret(string name) => context.Secret(name);
 
     public string? EarlierInstall => context.EarlierInstall;
+
+    public int? Heat => context.Heat;
 
     public void Say(string line) => context.Say(line);
 

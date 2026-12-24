@@ -307,7 +307,7 @@ public sealed class JobEngine(
         try
         {
             var context = new ModuleContext(entry.Folder, folders.Tools, work, programs,
-                line => Say(running, line), percent => Progress(running, percent), secrets.Read, EarlierInstall());
+                line => Say(running, line), percent => Progress(running, percent), secrets.Read, EarlierInstall(), () => Heat);
             // The one it was queued with; or its first, for a job from before there was a choice.
             string? model = job.Model ?? module.Description.Models.FirstOrDefault()?.Id;
             if (model is not null && module.Description.Models.All(m => m.Id != model))

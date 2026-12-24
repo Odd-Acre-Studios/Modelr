@@ -67,6 +67,12 @@ public interface IModuleContext
     /// </summary>
     string? Secret(string name);
 
+    /// <summary>
+    /// How warm the Mac is right now, from 0 (fine) up, or null where that isn't known. The agent stops a job when it gets
+    /// too hot. One that can do less at a time can use this to never get there.
+    /// </summary>
+    int? Heat => null;
+
     /// <summary>Shows a line in the job's live output.</summary>
     void Say(string line);
 

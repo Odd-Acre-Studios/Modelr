@@ -55,6 +55,7 @@ public sealed class ModuleTint : IValueConverter
         ["model"] = new SolidColorBrush(Color.Parse("#A78BFA")),
         ["game-ready"] = new SolidColorBrush(Color.Parse("#B7E36B")),
         ["video"] = new SolidColorBrush(Color.Parse("#F2B84B")),
+        ["playtest"] = new SolidColorBrush(Color.Parse("#F472B6")),
     };
 
     private static readonly IBrush Other = new SolidColorBrush(Color.Parse("#8E8C88"));

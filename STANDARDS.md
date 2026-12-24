@@ -47,6 +47,12 @@ files, its tests.
 | 3D model | Picture | Textured `.glb`, and the picture without its background | pixal3d.cpp and its models (8.4 GB) |
 | Game-ready | `.glb`, triangles, height | Light `.glb` | Blender 5.3+, its Python script |
 | Video | Prompt, optional starting picture | 4 second clip | ltx-2-mlx and its model (75 GB), ffmpeg |
+| Playtest | A game's playtest build (`.zip`), what to test, how many runs | A report (`.html`) and its data (`.zip`) | Nothing |
+
+**A game for Playtest** is a zip with `playtest.json` at the top: `contract` (1), `name`, `version`, `platform` (`macos-arm64`),
+`program`. It is started with `-batchmode -nographics -logFile - -playtest <plan.json> -playtest-out <folder>`, prints
+`[playtest] progress 42` as it goes or `[playtest] failed: why`, writes `result.json` and ends with 0. The records in
+`Modelr.Modules.Playtest/Contract.cs` are the files. Nothing about one game belongs in the module.
 
 ## Code
 

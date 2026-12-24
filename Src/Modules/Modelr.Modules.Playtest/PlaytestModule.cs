@@ -1,0 +1,201 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Runtime.ExceptionServices;
+using System.Text.Json;
+using Modelr.Core.Modules;
+
+namespace Modelr.Modules.Playtest;
+
+/// <summary>
+/// Lets a game play itself many times at once, without graphics and faster than real time, and reports how it went: how the
+/// runs ended, the game's own numbers, and every error. Each run is a process of its own, so one that crashes or freezes costs
+/// only itself. Works with any game whose build follows <see cref="Contract"/>.
+/// </summary>
+public sealed class PlaytestModule : IModule
+{
+    /// <summary>Enough game time to load, start and get going, to find out before the long part whether it works.</summary>
+    private const double TrialMinutes = 0.25;
+
+    /// <summary>If this many fail before any works, the rest would too.</summary>
+    private const int HopelessAfter = 5;
+
+    private const long MemoryForACopy = 2_000_000_000;
+
+    public ModuleDescription Description { get; } = new("playtest", "Game playtest",
+    [
+        new("build", "Game build for playtests (zip)", InputType.File) { Required = true, Accepts = ["zip"] },
+        new("name", "File name", InputType.Name) { Required = true, NameFrom = "build", NameSuffix = "-report" },
+        new("scenario", "What to test, in the game's own words, such as: land=1 level=20", InputType.Text),
+        new("runs", "How many runs", InputType.Integer) { Default = "8", Min = 1, Max = 10_000 },
+        new("minutes", "Longest run, in minutes of the game", InputType.Number) { Default = "10", Min = 0.1, Max = 600 },
+        new("copies", "At the same time (0 lets the Mac decide)", InputType.Integer) { Default = "0", Min = 0, Max = 64 },
+        new("seed", "First seed (the same one plays the same way again)", InputType.Integer) { Default = "1", Min = 0, Max = 1_000_000_000 },
+    ])
+    { Makes = ["html", "zip"] };
+
+    public IReadOnlyList<IRequirement> Requirements { get; } = [];
+
+    /// <summary>How long a run may get no further before it counts as frozen.</summary>
+    internal TimeSpan Patience { get; set; } = TimeSpan.FromMinutes(3);
+
+    public async Task RunAsync(IModuleRun run, CancellationToken cancellationToken)
+    {
+        GameBuild build = await GameBuild.UnpackAsync(run, run.Values.FilePath("build")!, cancellationToken).ConfigureAwait(false);
+        var batch = new Batch(build, run.Values.Optional("scenario") ?? "", (int)run.Values.Integer("runs"), run.Values.Number("minutes"),
+            (int)run.Values.Integer("seed"));
+        bool repeatable = await TryOutAsync(run, batch, cancellationToken).ConfigureAwait(false);
+
+        List<RunOutcome> done = [];
+        var clock = Stopwatch.StartNew();
+        try
+        {
+            await PlayAllAsync(run, batch, done, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Also when it is canceled or too hot: hours of finished runs are worth keeping.
+            if (done.Count > 0)
+                Save(run, new Report(batch, [.. done.OrderBy(d => d.Seed)], repeatable, clock.Elapsed));
+        }
+        int worked = done.Count(d => d.Result is not null);
+        if (worked == 0)
+            throw new ModuleFailedException($"None of the runs worked. The first problem: {done[0].Problem} The zip has what the game said.");
+        run.Say($"{worked} of {batch.Runs} runs worked, in {Report.Time(clock.Elapsed)}.");
+    }
+
+    /// <summary>
+    /// Plays the same short run twice: a problem shows in seconds rather than after hours, and it tells whether the same seed
+    /// really gives the same run.
+    /// </summary>
+    private async Task<bool> TryOutAsync(IModuleRun run, Batch batch, CancellationToken cancellationToken)
+    {
+        run.Say("Trying it out with a short run...");
+        var plan = new Plan(Contract.Version, batch.FirstSeed, Math.Min(TrialMinutes, batch.Minutes), batch.Scenario);
+        RunOutcome[] tries = await Task.WhenAll(new[] { "trial-a", "trial-b" }.Select(name =>
+            new GameRun(run, batch.Build, plan, Path.Combine(run.WorkFolder, name), Patience, _ => { }).PlayAsync(cancellationToken)))
+            .ConfigureAwait(false);
+        if (tries.FirstOrDefault(t => t.Result is null) is { } failed)
+        {
+            foreach (string line in failed.LastLines.TakeLast(40))
+                run.Say(line);
+            throw new ModuleFailedException("The game didn't get through a short first run. " + failed.Problem);
+        }
+        bool repeatable = tries[0].Result!.Fingerprint is { Length: > 0 } print && print == tries[1].Result!.Fingerprint;
+        run.Say(repeatable ? "It works, and the same seed plays the same way."
+            : "It works, but the same seed played differently the second time, so a run can't be repeated exactly.");
+        return repeatable;
+    }
+
+    private async Task PlayAllAsync(IModuleRun run, Batch batch, List<RunOutcome> done, CancellationToken cancellationToken)
+    {
+        int copies = Math.Min(Copies(run.Values.Integer("copies")), batch.Runs);
+        run.Say($"Playing {batch.Runs} runs, {copies} at the same time.");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        int[] percents = new int[batch.Runs];
+        List<Task<RunOutcome>> playing = [];
+        int next = 0;
+        int allowed = copies;
+        try
+        {
+            while (next < batch.Runs || playing.Count > 0)
+            {
+                int now = Cooler(copies, run.Heat);
+                if (now != allowed)
+                    run.Say(now < allowed ? $"The Mac is getting warm: {now} at a time until it cools down." : $"Cooler again: {now} at a time.");
+                allowed = now;
+                while (next < batch.Runs && playing.Count < allowed)
+                    playing.Add(PlayOneAsync(next++));
+                Task<RunOutcome> finished = await Task.WhenAny(playing).ConfigureAwait(false);
+                playing.Remove(finished);
+                RunOutcome outcome = await finished.ConfigureAwait(false);
+                done.Add(outcome);
+                run.Say($"Run {done.Count} of {batch.Runs}, seed {outcome.Seed}: {outcome.Result?.Outcome ?? outcome.Problem}");
+                if (done.Count >= HopelessAfter && done.All(d => d.Result is null))
+                {
+                    run.Say($"The first {done.Count} runs all failed, so the rest were left out.");
+                    return;
+                }
+            }
+        }
+        finally
+        {
+            // Nothing may be left running, whichever way this ends.
+            await stop.CancelAsync().ConfigureAwait(false);
+            await Task.WhenAll((IEnumerable<Task>)playing).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            // Canceled is expected here. One that wouldn't stop is not, and the agent has to hear of it.
+            if (playing.FirstOrDefault(p => p.IsFaulted)?.Exception?.InnerException is { } problem)
+                ExceptionDispatchInfo.Throw(problem);
+        }
+
+        async Task<RunOutcome> PlayOneAsync(int index)
+        {
+            var plan = new Plan(Contract.Version, batch.FirstSeed + index, batch.Minutes, batch.Scenario);
+            string folder = Path.Combine(run.WorkFolder, $"run-{plan.Seed}");
+            RunOutcome outcome = await new GameRun(run, batch.Build, plan, folder, Patience, percent => Show(index, percent))
+                .PlayAsync(stop.Token).ConfigureAwait(false);
+            Show(index, 100);
+            Tidy(folder);
+            return outcome;
+        }
+
+        void Show(int index, int percent)
+        {
+            lock (percents)
+            {
+                percents[index] = percent;
+                run.Progress((int)(percents.Sum(p => (long)p) / batch.Runs));
+            }
+        }
+    }
+
+    /// <summary>All but two processors, so the Mac still answers, unless there is too little memory for that many.</summary>
+    private static int Copies(long asked) => asked > 0 ? (int)asked
+        : (int)Math.Max(1, Math.Min(Environment.ProcessorCount - 2, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / MemoryForACopy));
+
+    /// <summary>Fewer when it gets warm, so the agent doesn't have to stop everything when it gets hot.</summary>
+    internal static int Cooler(int copies, int? heat) => heat switch
+    {
+        null or <= 0 => copies,
+        1 => Math.Max(1, copies / 2),
+        _ => 1,
+    };
+
+    /// <summary>The answer is in memory by now, and the folders of thousands of runs would add up.</summary>
+    private static void Tidy(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Still held open for a moment. The agent clears it with the rest when the job is over.
+        }
+    }
+
+    private static void Save(IModuleRun run, Report report)
+    {
+        string name = run.Values.Text("name");
+        string page = run.NewOutput(name, "html");
+        File.WriteAllText(page, report.Html());
+        run.Keep(page);
+
+        string zip = run.NewOutput(name, "zip");
+        using (ZipArchive archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        {
+            Add(archive, "results.json", JsonSerializer.Serialize(report.Data(), Contract.Json));
+            foreach (RunOutcome failed in report.Runs.Where(r => r.Result is null))
+                Add(archive, $"seed-{failed.Seed}.log", failed.Problem + "\n\n" + string.Join('\n', failed.LastLines));
+        }
+        run.Keep(zip);
+    }
+
+    private static void Add(ZipArchive archive, string name, string text)
+    {
+        using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+        writer.Write(text);
+    }
+}
+
+/// <summary>What a job plays.</summary>
+internal sealed record Batch(GameBuild Build, string Scenario, int Runs, double Minutes, int FirstSeed);

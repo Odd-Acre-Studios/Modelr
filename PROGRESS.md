@@ -3,6 +3,10 @@
 **Now:** 0.11.0, released 2026-12-20, app and agent. Matt uses it every day on the real Mac: Image, 3D model, Game-ready
 and Sound all make things. Everything can be cleaned up (results, recent, finished jobs, files on the Mac).
 
+**Waiting to be tried on the real Mac:** 0.12.0 adds Playtest: a game plays itself many times without graphics, and a report
+says how it went. Modules can now see the heat (`IModuleContext.Heat`), so it plays fewer at a time before the agent has to
+stop it. Tested on Linux with a fake game and a real one; not yet on a Mac, nor the signing one needs (`GameBuild.SignAsync`).
+
 **Next, waiting on Matt:** making 100+ models in one go. Prompts already batch (one per line, one job each); pictures don't,
 as each job takes one file. Offered on 2026-12-20, no answer yet: choose many files at once (one job each), chained steps
 (prompts to pictures to 3D models to game-ready), or a `modelr queue` command on the Mac. Ask which, and what the models are
