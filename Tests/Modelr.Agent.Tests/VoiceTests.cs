@@ -116,6 +116,16 @@ public sealed class VoiceTests : IDisposable
             files.Files.Should().OnlyContain(f => f.Bytes > 0 && f.Sha256!.Length == 64, files.Id);
     }
 
+    /// <summary>ffmpeg finds no loudness in less than 0.4 seconds, so a grunt was taken for silence and left out.</summary>
+    [Fact]
+    public async Task AGruntIsMeasuredSeveralTimesInARowSoItIsLongEnough()
+    {
+        var run = new FakeRun(_root, Qwen) { Prompt = "Hup." };
+        await new VoiceModule().RunAsync(run, Token);
+        run.Started.Where(p => p.Arguments[^1] == "-" && p.Arguments.Contains("null")).Should().HaveCount(3)
+            .And.OnlyContain(p => p.Arguments.Any(a => a.StartsWith("aloop=loop=4:", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void TheLoudnessIsReadFromFfmpegsSummary()
     {

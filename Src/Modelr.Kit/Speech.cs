@@ -75,8 +75,10 @@ public static partial class Speech
         await FfmpegAsync(run, ["-v", "error", "-y", "-i", take, "-filter_complex", filter, "-c:a", "pcm_f32le", shaped],
             "The take couldn't be trimmed", cancellationToken).ConfigureAwait(false);
 
+        // Loudness is measured over 0.4 seconds at a time, so anything shorter, such as a grunt, would come out silent.
+        // Five times in a row it is long enough, and its loudness stays the same.
         List<string> said = [];
-        await FfmpegAsync(run, ["-i", shaped, "-af", "ebur128=framelog=quiet", "-f", "null", "-"], "The take couldn't be measured",
+        await FfmpegAsync(run, ["-i", shaped, "-af", "aloop=loop=4:size=2000000,ebur128=framelog=quiet", "-f", "null", "-"], "The take couldn't be measured",
             cancellationToken, said.Add).ConfigureAwait(false);
         if (Measured(said) is not { } loudness || loudness < -60)
         {

@@ -15,7 +15,8 @@ recording. Two models through mlx-audio: Qwen3-TTS for everyday lines, Chatterbo
 
 **0.15.0, Voice design** (built 2026-12-24, not tried on the real Mac yet): new voices from a description. The one kept is used as
 Voice lines' recording; its words are kept inside the WAV (`Speech.WordsInAsync`), so they needn't be typed. What both share
-(mlx-audio, running it, trimming, loudness) is `Speech` in the Kit.
+(mlx-audio, running it, trimming, loudness) is `Speech` in the Kit. 0.15.2 keeps takes shorter than 0.4 seconds, such as a
+grunt: ffmpeg finds no loudness in so little sound, so they had been left out as silent.
 
 **Next, waiting on Matt:** making 100+ models in one go. Prompts already batch (one per line, one job each); pictures don't,
 as each job takes one file. Offered on 2026-12-20, no answer yet: choose many files at once (one job each), chained steps
