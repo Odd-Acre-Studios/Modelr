@@ -149,7 +149,7 @@ public sealed class CleanUpTests : IDisposable
         ui.TypeLines("prompt", prompts);
         ui.Type("name", name);
         ui.Named<ComboBox>("do").SelectedItem = "picture";
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Results(ui).Results.Count(r => r.IsSaved) >= before + prompts.Length, "they are made and saved");
     }
 

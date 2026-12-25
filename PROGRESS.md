@@ -51,6 +51,9 @@ made from, before building.
 
 - Intermittent test failures on GitHub's Windows machines have twice been real races in the app, not flaky tests: find the
   race and write a test that forces it, failing on the old code, before calling it fixed.
+- 0.15.1 (2026-12-24) fixes a third: a late list of files could take a new result off the list. Several more were in the tests
+  themselves (a tooltip or a button still off taking a click, a port taken, a leftover event taking the window thread). Not
+  explained: 0.15.0's first release run, "Waited too long until it connects". A wait that runs out now says how things stood.
 - Every workflow job has a time limit (20 to 45 minutes), after a release once hung in its tests for over 15.
 - Blender (5.2 on Windows) now and then crashes in OpenVDB while rebuilding a surface; Game-ready tries once more.
 - The progress bars' shares are estimates from each tool's source, not timed on the Mac.

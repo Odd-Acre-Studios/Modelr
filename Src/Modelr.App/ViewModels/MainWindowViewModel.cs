@@ -266,7 +266,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         JobsView jobs = await client.JobsAsync(CancellationToken.None);
         Make.Show(modules, [.. jobs.Finished.SelectMany(j => j.Results)]);
         if (fetch == _jobsFetched)
-            await ShowJobsAsync(client, jobs);
+            await ShowJobsAsync(client, jobs, fetch);
         });
         if (Agent is { State: not UpdateState.Idle })
             await FollowAsync();
@@ -370,11 +370,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         int fetch = ++_jobsFetched;
         JobsView jobs = await client.JobsAsync(CancellationToken.None);
         if (fetch == _jobsFetched)
-            await ShowJobsAsync(client, jobs);
+            await ShowJobsAsync(client, jobs, fetch);
     }
 
     /// <summary>The jobs, and the files on the Mac: what Results, Make's file lists and the Mac's files show.</summary>
-    private async Task ShowJobsAsync(AgentClient client, JobsView jobs)
+    /// <param name="fetch">Which asking this is, as the files are asked for after the jobs and can be overtaken too.</param>
+    private async Task ShowJobsAsync(AgentClient client, JobsView jobs, int fetch)
     {
         await Queue.ShowAsync(jobs, Name);
         List<FileView>? files;
@@ -386,6 +387,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             files = null; // an agent from before it listed its files: its jobs' results will do
         }
+        if (fetch != _jobsFetched)
+            return; // asked for again meanwhile: that answer is newer, and may already be showing
         if (files is null)
         {
             Results.Show(jobs, Name);

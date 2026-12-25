@@ -16,8 +16,9 @@ internal sealed class LocalAgent : IAsyncDisposable
 
     private HttpListener? _releases;
 
-    /// <summary>The same after a restart, as it is on the Mac.</summary>
-    public int Port { get; } = FreePort();
+    /// <summary>One the system gives it when it first starts, as one picked beforehand can be taken meanwhile. The same after a
+    /// restart, as it is on the Mac.</summary>
+    public int Port { get; private set; }
 
     public FakeMac Mac { get; } = new();
 
@@ -38,6 +39,7 @@ internal sealed class LocalAgent : IAsyncDisposable
             options = options with { InstallFolder = Install(), LatestRelease = Releases(), ReleaseFiles = "http://127.0.0.1:1/{0}/{1}" };
         _host = new AgentHost(options, new Quiet(), Mac, _ => new NoModels());
         await _host.StartAsync();
+        Port = _host.Port;
     }
 
     private string Install()

@@ -70,10 +70,15 @@ internal sealed class UiHarness : IAsyncDisposable
         var ssh = new FakeSsh();
         store ??= new MemoryStore { Saved = saved ?? new AppSettings() };
         var sink = new MemorySink();
+        // This test's own window thread, found now: looked up later, from another thread, it could be claimed by that one.
+        Dispatcher thread = Dispatcher.UIThread;
         var host = new AppHost(sink, store, _ => ssh, _ => agentPort is { } port ? new DirectTunnel(port) : agent is null ? Refused() : new DirectTunnel(agent.Port),
-            updater ?? new FakeUpdater(), TimeProvider.System, action => Dispatcher.UIThread.Post(action), devCopy: true,
+            updater ?? new FakeUpdater(), TimeProvider.System, action => thread.Post(action), devCopy: true,
             new ResultFiles(Path.Combine(Scratch, "results.json")), new FakeShell(), on => StartsWithWindows = on, Scratch);
         var window = new MainWindow(host) { DataContext = new MainWindowViewModel(host) };
+        // Here a tooltip is drawn inside the window, under the pointer. On a slow computer one opens in the middle of a click and
+        // takes it. On a real screen it is beside the pointer, in a window of its own.
+        ToolTip.SetServiceEnabled(window, false);
         window.Show();
         host.Start();
         Dispatcher.UIThread.RunJobs();
@@ -131,6 +136,16 @@ internal sealed class UiHarness : IAsyncDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>
+    /// A click once the button can be: one that asks the Mac is off until its answer is back, which on a slow computer can be
+    /// after the result it asked for is already here.
+    /// </summary>
+    public async Task ClickWhenReadyAsync(string name)
+    {
+        await UntilAsync(() => Named<Control>(name).IsEffectivelyEnabled, name + " can be clicked");
+        Click(name);
+    }
+
     private static TopLevel Root(Control control) => TopLevel.GetTopLevel(control) ?? throw new InvalidOperationException("It isn't showing.");
 
     public void Type(string name, string text)
@@ -147,10 +162,36 @@ internal sealed class UiHarness : IAsyncDisposable
         while (!condition())
         {
             if (DateTime.UtcNow > until)
-                throw new TimeoutException("Waited too long until " + what + ".");
+                throw new TimeoutException($"Waited too long until {what}. {Situation()}");
             await Task.Delay(20);
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    /// <summary>How things stood when a wait ran out: a failure on another computer can't be looked at any other way.</summary>
+    private string Situation()
+    {
+        var window = (MainWindowViewModel)Window.DataContext!;
+        string agent = "not asked";
+        try
+        {
+            if (Host.Link.Client is { } client)
+            {
+                Core.Api.JobsView jobs = Task.Run(() => client.JobsAsync(CancellationToken.None)).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+                agent = $"{(jobs.Running is null ? 0 : 1)} running, {jobs.Queued.Count} queued, finished: {string.Join(", ", jobs.Finished.Select(j => $"{j.Job.State} with {j.Results.Count}"))}";
+            }
+        }
+        catch (Exception exception)
+        {
+            agent = exception.Message; // whatever it is, it is part of the answer
+        }
+        return $"""
+            Link: {window.Link}, {window.Make.Modules.Count} modules. Problem: '{window.ProblemText}'. Make says '{window.Make.Message}'.
+            The window has {(window.Queue.Running is null ? 0 : 1)} running, {window.Queue.Waiting.Count} waiting, {window.Queue.Finished.Count} finished, and {window.Results.Results.Count} results, {window.Results.Results.Count(r => r.IsSaved)} saved. Results says '{window.Results.Message}'.
+            The agent has {agent}.
+            The log ends:
+            {string.Join("\n", Sink.Text.Split('\n').TakeLast(15))}
+            """;
     }
 
     /// <summary>Saves a picture of the window when MODELR_SCREENSHOTS names a folder.</summary>
@@ -163,6 +204,7 @@ internal sealed class UiHarness : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Window.Close();
+        ((MainWindowViewModel)Window.DataContext!).Results.Dispose(); // stops watching its folder
         await Task.Run(async () => await Host.DisposeAsync());
         if (Directory.Exists(Scratch))
             Directory.Delete(Scratch, recursive: true);

@@ -5,6 +5,7 @@ using Modelr.App.ViewModels;
 using Modelr.Core.Api;
 using Modelr.Core.Jobs;
 using Modelr.Core.Settings;
+using Modelr.Platform;
 using Modelr.TestSupport;
 
 namespace Modelr.App.Tests;
@@ -22,8 +23,8 @@ public sealed class MakeQueueResultsTests : IDisposable
         Choose(ui, "Fake");
         ui.TypeLines("prompt", "a red fox", "a \"blue\" $fox");
         ui.Type("name", "fox");
-        ui.Click("QueueButton");
-        ui.Text("MakeMessage").Should().Be("Queued 2.");
+        await ui.ClickWhenReadyAsync("QueueButton");
+        await ui.UntilAsync(() => ui.Text("MakeMessage") == "Queued 2.", "both are queued");
 
         ui.Click("ResultsTab");
         ui.Text("NoFolder").Should().Contain("Choose a folder");
@@ -52,7 +53,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Type("prompt", "a fox");
         ui.Type("name", "fox");
         ui.Named<ComboBox>("do").SelectedItem = "picture"; // setup: what the job makes
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         ui.Click("ResultsTab");
         await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved && r.Preview is not null), "the picture is here, with its preview");
 
@@ -64,7 +65,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         Make(ui).Selected!.Name.Should().Be("Fake");
         ui.Named<ComboBox>("picture").SelectedItem.Should().BeOfType<FileChoice>().Which.Name.Should().Be("fox.png");
         ui.Type("prompt", "now from the picture");
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Queue(ui).Finished.Count(f => f.View.Job.State == JobState.Succeeded) == 2, "it ran with the picture");
         (await agent.Client().JobsAsync(CancellationToken.None)).Finished[0].Job.Values["picture"]
             .Should().Be(Results(ui).Results.Single(r => r.Name == "fox.png").File.Id);
@@ -99,11 +100,11 @@ public sealed class MakeQueueResultsTests : IDisposable
 
         ui.Type("prompt", "from my picture");
         ui.Named<ComboBox>("do").SelectedItem = "picture";
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => ui.Text("MakeMessage") == "Queued.", "it is sent, then queued, in one go");
         chosen.NeedsSending.Should().BeFalse();
         string sent = chosen.OnMac!.Id;
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Queue(ui).Finished.Count == 2, "both ran");
         Queue(ui).Finished.Select(f => f.View.Job.Values["picture"]).Should().OnlyContain(id => id == sent, "it was sent once, and used by both");
         Queue(ui).Finished.Select(f => f.View.Job.Values["name"]).Should().OnlyContain(n => n == "beaver-pelt-fake", "named from the file, with the module's ending");
@@ -125,14 +126,14 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Click("ChooseSaveToButton");
         ui.Named<TextBox>("SaveToBox").Text.Should().Be(mine);
         ui.Picture("make-save-to");
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "it is saved");
         Directory.GetFiles(mine).Select(Path.GetFileName).Should().Equal("fox.txt");
 
         // The next goes to the usual folder, and the first stays where it was asked for.
         ui.Store.Saved.SaveTo.Should().Contain("fake", mine);
         ui.Type("SaveToBox", " ");
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Results(ui).Results.Count(r => r.IsSaved) == 2, "the second is saved");
         Directory.GetFiles(_folder).Should().HaveCount(1);
         Directory.GetFiles(mine).Should().HaveCount(1);
@@ -152,10 +153,10 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Type("name", "fox");
 
         ui.Type("SaveToBox", "reports");
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         ui.Text("SaveToProblem").Should().StartWith("Give the whole path");
         ui.Type("SaveToBox", Path.Combine(file, "inside"));
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         ui.Text("SaveToProblem").Should().StartWith("That folder can't be used");
         ui.Text("MakeMessage").Should().Be("Nothing was queued.");
         (Queue(ui).Waiting.Count + Queue(ui).Finished.Count).Should().Be(0);
@@ -173,7 +174,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Type("name", "fox");
         ui.Named<ComboBox>("do").SelectedItem = "parent-leave"; // setup: takes two seconds
         ui.Type("SaveToBox", mine);
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         Directory.Delete(mine);
         File.WriteAllText(mine, "in the way");
         await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "it is saved all the same");
@@ -192,7 +193,7 @@ public sealed class MakeQueueResultsTests : IDisposable
             Choose(ui, "Fake");
             ui.Type("prompt", "a fox");
             ui.Type("name", "fox");
-            ui.Click("QueueButton");
+            await ui.ClickWhenReadyAsync("QueueButton");
             ui.Click("ResultsTab");
             await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "it is saved");
         }
@@ -209,7 +210,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         Choose(ui, "Fake");
         ui.Type("name", "../escape");
         ui.Type("count", "9");
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
 
         ui.Text("MakeMessage").Should().Contain("need attention");
         Make(ui).Inputs.Where(i => i.Problem is not null).Select(i => i.Input.Id).Should().BeEquivalentTo("prompt", "name", "count");
@@ -246,7 +247,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.TypeLines("prompt", "first", "second", "third");
         ui.Type("name", "fox");
         ui.Named<ComboBox>("do").SelectedItem = "sleep"; // setup only: what the job does, not what is being tried
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
 
         ui.Click("QueueTab");
         await ui.UntilAsync(() => Queue(ui).Waiting.Count == 3, "they wait");
@@ -295,7 +296,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Type("prompt", "which model?");
         ui.Type("name", "which");
         ui.Named<ComboBox>("do").SelectedItem = "model";
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         ui.Click("ResultsTab");
         await ui.UntilAsync(() => Results(ui).Results.Any(r => r.IsSaved), "the result is here");
         File.ReadAllText(Results(ui).Results[0].LocalPath!).Should().Be("detailed");
@@ -315,7 +316,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.TypeLines("prompt", "A red fox, sitting", "the blue whale");
         var name = (NameInputViewModel)Make(ui).Inputs.Single(i => i.Input.Id == "name");
         name.Suggestion.Should().Be("red-fox-sitting", "from the first prompt");
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Queue(ui).Finished.Count == 2, "both ran");
         Queue(ui).Finished.Select(f => f.View.Job.Values["name"]).Should().BeEquivalentTo(["red-fox-sitting", "blue-whale"], "each prompt its own");
 
@@ -337,7 +338,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Type("prompt", "slowly");
         ui.Type("name", "slow");
         ui.Named<ComboBox>("do").SelectedItem = "progress";
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         ProgressBar now = ui.Named<ProgressBar>("NowProgress");
         await ui.UntilAsync(() => now.Value == 30, "the bar beside Make shows 30%");
         now.IsIndeterminate.Should().BeFalse();
@@ -348,7 +349,7 @@ public sealed class MakeQueueResultsTests : IDisposable
 
         ui.Click("MakeTab");
         ui.Named<ComboBox>("do").SelectedItem = "sleep";
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Queue(ui).Running?.View.Job.Values["do"] == "sleep", "the next one runs");
         ui.Named<ProgressBar>("NowProgress").IsIndeterminate.Should().BeTrue("it doesn't say how far it has got");
         ui.Click("CancelNowButton");
@@ -367,12 +368,12 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.Type("prompt", "a fox");
         ui.Type("name", "fox");
         ui.Named<ComboBox>("do").SelectedItem = "picture";
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         ComboBox pictures = ui.Named<ComboBox>("picture");
         await ui.UntilAsync(() => pictures.Items.Count == 1, "the picture just made is offered, without opening anything again");
 
         ui.Named<ComboBox>("do").SelectedItem = "chatty";
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Queue(ui).Running?.View.Job.Values["do"] == "chatty" && Queue(ui).Running!.Percent == 100, "the busy job has said everything");
         var clock = System.Diagnostics.Stopwatch.StartNew();
         pictures.IsDropDownOpen = true;
@@ -402,13 +403,47 @@ public sealed class MakeQueueResultsTests : IDisposable
             new(new Job(id, JobKind.Run, "fake", new Dictionary<string, string> { ["prompt"] = id }, DateTimeOffset.UtcNow) { State = state }, null, []);
         JobView running = View("first", JobState.Running);
 
+        // Not the window's own queue: that one is still being filled from the agent, which has no jobs.
+        var queue = new QueueViewModel(ui.Host);
         // The older one: a new job running, so it goes to fetch that job's output, and waits.
-        Task older = Queue(ui).ShowAsync(new JobsView(running, [], []), id => id);
+        Task older = queue.ShowAsync(new JobsView(running, [], []), id => id);
         // The newer one, meanwhile: the same job running, and two more waiting.
-        await Queue(ui).ShowAsync(new JobsView(running, [View("second", JobState.Queued), View("third", JobState.Queued)], []), id => id);
+        await queue.ShowAsync(new JobsView(running, [View("second", JobState.Queued), View("third", JobState.Queued)], []), id => id);
         await older;
 
-        Queue(ui).Waiting.Select(w => w.View.Job.Id).Should().Equal(["second", "third"], "the newer lists stay");
+        queue.Waiting.Select(w => w.View.Job.Id).Should().Equal(["second", "third"], "the newer lists stay");
+    });
+
+    /// <summary>
+    /// The same for the list of files: one that arrives late must not take away a result that a newer one has shown, as
+    /// nothing would bring it back until the next change (found on 2026-12-24, looking for why tests failed on GitHub).
+    /// </summary>
+    [Fact]
+    public Task AnOlderListOfFilesNeverTakesAwayANewerResult() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        using var slow = new HoldingProxy(agent.Port);
+        await using UiHarness ui = UiHarness.Start(new AppSettings { Connection = UiHarness.Details }, agentPort: slow.Port);
+        await ui.UntilAsync(() => ui.Text("LinkText") == "Connected to the Mac" && Make(ui).Modules.Count > 0, "it connects");
+        using AgentClient direct = agent.Client();
+
+        // Something changes, so the app asks for the files. There are none yet, and that answer is slow to come.
+        slow.HoldNext("/files");
+        await direct.PauseAsync(true, CancellationToken.None);
+        await ui.UntilAsync(() => slow.Held.IsCompleted, "the older list is on its way");
+        await direct.PauseAsync(false, CancellationToken.None);
+        Choose(ui, "Fake");
+        ui.Type("prompt", "a fox");
+        ui.Type("name", "fox");
+        await ui.ClickWhenReadyAsync("QueueButton");
+        await ui.UntilAsync(() => Results(ui).Results.Count == 1 && Queue(ui).Finished.Count == 1, "a newer list shows what was made");
+        await Task.Delay(500); // for any other update still on its way
+
+        slow.Release();
+        await ui.UntilAsync(() => slow.Delivered.IsCompleted, "the older list arrives");
+        await Task.Delay(500);
+        Dispatcher.UIThread.RunJobs();
+        Results(ui).Results.Should().ContainSingle("the newer list stays");
     });
 
     /// <summary>
@@ -424,11 +459,11 @@ public sealed class MakeQueueResultsTests : IDisposable
         ui.TypeLines("prompt", "a red fox", "a blue fox", "a green fox");
         ui.Type("name", "fox");
         ui.Named<ComboBox>("do").SelectedItem = "picture";
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Results(ui).Results.Count(r => r.Preview is not null) == 3, "three pictures");
         ui.Named<ComboBox>("do").SelectedItem = "sleep";
         ui.TypeLines("prompt", "a slow fox", "a waiting fox", "another waiting fox");
-        ui.Click("QueueButton");
+        await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Queue(ui).Running is not null && Queue(ui).Waiting.Count == 2, "one running, two waiting");
         ui.Picture("make");
         foreach (string page in (string[])["QueueTab", "ResultsTab", "HealthTab", "SettingsTab"])

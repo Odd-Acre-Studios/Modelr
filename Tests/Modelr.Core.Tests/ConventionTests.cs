@@ -89,7 +89,8 @@ public sealed partial class ConventionTests
                 string name = ButtonName().Match(button.Value).Groups[1].Value;
                 name.Should().NotBeEmpty("a test needs a name to click it by: " + button.Value);
                 // Click("Name"), or a button on one row of a list, found by its name and clicked.
-                tests.Should().Match(t => t.Contains($"Click(\"{name}\")") || t.Contains($"\"{name}\"));"), name + " is clicked by a test");
+                tests.Should().Match(t => t.Contains($"Click(\"{name}\")") || t.Contains($"ClickWhenReadyAsync(\"{name}\")")
+                    || t.Contains($"\"{name}\"));"), name + " is clicked by a test");
             }
         }
     }
