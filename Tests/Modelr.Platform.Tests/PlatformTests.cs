@@ -100,6 +100,39 @@ public sealed class PlatformTests : IDisposable
         }
     }
 
+    /// <summary>The rest of a person's PATH is theirs: it has to come out exactly as it went in.</summary>
+    [Theory]
+    [InlineData(@"C:\one;%USERPROFILE%\bin;;C:\two words", @"C:\one;%USERPROFILE%\bin;;C:\two words;C:\Modelr\cli")]
+    [InlineData(@"%USERPROFILE%\bin;", @"%USERPROFILE%\bin;C:\Modelr\cli;")]
+    [InlineData(@"C:\one;c:\modelr\CLI\;C:\two", @"C:\one;c:\modelr\CLI\;C:\two")]
+    [InlineData(null, @"C:\Modelr\cli")]
+    public void TheCommandIsAddedToThePathOnceAndTakenOffAgain(string? before, string after)
+    {
+        string name = @"Software\Modelr.Tests\" + Guid.NewGuid().ToString("N");
+        using Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(name);
+        try
+        {
+            if (before is not null)
+                key.SetValue("Path", before, Microsoft.Win32.RegistryValueKind.ExpandString);
+            var path = new CommandPath(name);
+            path.Add(CommandPath.FolderIn(@"C:\Modelr\"));
+            path.Add(@"C:\Modelr\cli");
+            Now().Should().Be(after);
+            key.GetValueKind("Path").Should().Be(Microsoft.Win32.RegistryValueKind.ExpandString);
+
+            path.Remove(@"C:\Modelr\cli");
+            if (before != after)
+                Now().Should().Be(before ?? "");
+            Now().Should().NotContainEquivalentOf("modelr");
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+
+        string? Now() => key.GetValue("Path", null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+    }
+
     [Fact]
     public void ASecondCopyIsTurnedAway()
     {

@@ -1,5 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The command line -> modelr-cli, typed as "modelr". Which command, and how it looks; what each does is in Modelr.Client. -->
+  <!-- Built twice: for the Mac, where it only looks after the agent, and for Windows, where it also makes things, through the
+       app's own connection. The Windows one is only built on Windows. -->
+  <PropertyGroup>
+    <TargetFramework />
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(TargetFrameworks);$(ModelrWindowsTfm)</TargetFrameworks>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == '$(ModelrWindowsTfm)'">
+    <SupportedOSPlatformVersion>$(ModelrMinWindows)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>modelr-cli</AssemblyName>
@@ -15,6 +26,20 @@
     <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
     <ProjectReference Include="..\Modelr.Client\Modelr.Client.csproj" />
   </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == '$(ModelrWindowsTfm)'">
+    <ProjectReference Include="..\Modelr.Platform\Modelr.Platform.csproj" />
+  </ItemGroup>
+
+  <!--
+    What is typed: cli\modelr.exe, which starts the program in the folder above it. Not beside it, where the app is Modelr.exe:
+    to Windows that is the same name.
+  -->
+  <Target Name="AddTypedName" AfterTargets="Publish" Condition="'$(TargetFramework)' == '$(ModelrWindowsTfm)'">
+    <MakeDir Directories="$(PublishDir)cli" />
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(PublishDir)cli\modelr.exe" AppBinaryName="..\modelr-cli.dll"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" />
+  </Target>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Modelr.Cli.Tests" />

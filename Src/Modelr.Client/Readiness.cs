@@ -1,4 +1,5 @@
 using Modelr.Core.Api;
+using Modelr.Core.Health;
 using Modelr.Core.Modules;
 
 namespace Modelr.Client;
@@ -27,6 +28,12 @@ public sealed record Readiness(ModuleView Module, string? Model)
             return string.Join("\n", missing.Select(r => "- " + r.Plan)) + $"\n\nAbout {SizeText.Of(missing.Sum(r => r.DownloadBytes))} in all.";
         }
     }
+
+    /// <summary>What can be done with it now, in a few words.</summary>
+    public ReportLine Line => new(Module.Id, $"{Module.Description?.Name ?? Module.Id}: " + (Module.State == ModuleState.Unavailable
+            ? "can't be used: " + Module.Problem
+            : IsReady ? "ready" : "needs setting up, about " + SizeText.Of(Module.Missing.Concat(ModelMissing).Sum(r => r.DownloadBytes))),
+        IsReady ? GaugeTone.Normal : Module.State == ModuleState.Unavailable ? GaugeTone.Bad : GaugeTone.Warm);
 
     public static IReadOnlyList<RequirementView> MissingFor(ModuleView module, string? model) =>
         module.Models.FirstOrDefault(m => m.Id == model)?.Missing ?? [];

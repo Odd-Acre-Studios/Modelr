@@ -13,6 +13,9 @@ out="${1:-artifacts/app}"
 version="$(sed -nE 's|.*<VersionPrefix>([^<]+)</VersionPrefix>.*|\1|p' Directory.Build.props)"
 
 rm -rf "$out"
+# The command line first, into the same folder: they share .NET, and the app needs more of it.
+tfm="$(sed -nE 's|.*<ModelrWindowsTfm>([^<]+)</ModelrWindowsTfm>.*|\1|p' Directory.Build.props)"
+dotnet publish Src/Modelr.Cli --framework "$tfm" --configuration Release --runtime win-x64 --self-contained true --output "$out/publish"
 dotnet publish Src/Modelr.App --configuration Release --runtime win-x64 --self-contained true --output "$out/publish"
 vpk pack --packId Modelr --packVersion "$version" --packDir "$out/publish" --mainExe Modelr.exe --runtime win-x64 \
     --packTitle Modelr --packAuthors "Odd Acre Studios" --icon Src/Modelr.App/Assets/icon.ico --outputDir "$out/Releases"

@@ -35,6 +35,10 @@ public sealed class VelopackUpdater : IUpdater
     /// </summary>
     public static bool IsRunningInstalled() => new VelopackUpdater().IsInstalled;
 
+    /// <summary>The same for the command line, which is started from a folder where Velopack wouldn't know itself.</summary>
+    public static bool IsInstalledIn(string folder) =>
+        File.Exists(Path.Combine(folder, "sq.version")) && File.Exists(Path.Combine(folder, "..", "Update.exe"));
+
     public async Task<string?> CheckAsync(CancellationToken cancellationToken)
     {
         if (_manager is null)

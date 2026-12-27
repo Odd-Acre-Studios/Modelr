@@ -5,7 +5,7 @@ using Spectre.Console.Cli;
 
 namespace Modelr.Cli.Commands;
 
-internal sealed class StatusCommand(IAnsiConsole console) : AgentCommand(console)
+internal sealed class StatusCommand(IAnsiConsole console, Surroundings around) : AgentCommand(console, around)
 {
     protected override async Task<bool> RunAsync(AgentClient client, CancellationToken cancellationToken)
     {
@@ -14,7 +14,7 @@ internal sealed class StatusCommand(IAnsiConsole console) : AgentCommand(console
     }
 }
 
-internal sealed class HealthCommand(IAnsiConsole console) : AgentCommand(console)
+internal sealed class HealthCommand(IAnsiConsole console, Surroundings around) : AgentCommand(console, around)
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
 
@@ -53,7 +53,7 @@ internal sealed class HealthCommand(IAnsiConsole console) : AgentCommand(console
     }
 }
 
-internal sealed class CheckCommand(IAnsiConsole console) : AgentCommand(console)
+internal sealed class CheckCommand(IAnsiConsole console, Surroundings around) : AgentCommand(console, around)
 {
     protected override async Task<bool> RunAsync(AgentClient client, CancellationToken cancellationToken)
     {
@@ -63,7 +63,7 @@ internal sealed class CheckCommand(IAnsiConsole console) : AgentCommand(console)
     }
 }
 
-internal sealed class UpdateCommand(IAnsiConsole console) : AgentCommand(console)
+internal sealed class UpdateCommand(IAnsiConsole console, Surroundings around) : AgentCommand(console, around)
 {
     protected override Task<bool> RunAsync(AgentClient client, CancellationToken cancellationToken) =>
         AgentUpdate.RunAsync(client, Console.WriteLine, cancellationToken);

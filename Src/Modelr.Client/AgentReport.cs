@@ -22,6 +22,24 @@ public static class AgentReport
         return lines;
     }
 
+    /// <summary>The queue, a line for each job, called by the end of its id: what runs, what waits, and the last few finished.</summary>
+    public static async Task<IReadOnlyList<ReportLine>> QueueLinesAsync(AgentClient client, CancellationToken cancellationToken)
+    {
+        QueueView queue = (await client.StatusAsync(cancellationToken).ConfigureAwait(false)).Queue;
+        JobsView jobs = await client.JobsAsync(cancellationToken).ConfigureAwait(false);
+        List<ReportLine> lines = [new("Queue", (queue.Paused ? "paused" : "running") + (queue.Reason is { } reason ? ". " + reason : ""),
+            queue.Paused ? GaugeTone.Warm : GaugeTone.Normal)];
+        IEnumerable<JobView> all = jobs.Running is { } running ? [running, .. jobs.Queued, .. jobs.Finished.Take(FinishedShown)] : [.. jobs.Queued, .. jobs.Finished.Take(FinishedShown)];
+        lines.AddRange(all.Select(j => new ReportLine(ShortId(j.Job), $"{JobText.Title(j.Job, j.Job.Module)}. {JobText.State(j)}",
+            JobText.IsTrouble(j.Job) ? GaugeTone.Bad : GaugeTone.Normal)));
+        return lines;
+    }
+
+    private const int FinishedShown = 10;
+
+    /// <summary>The end of a job's id: enough to tell it from the others, and short enough to type.</summary>
+    public static string ShortId(Job job) => job.Id[^6..];
+
     /// <summary>The gauges as they are now. Empty just after the agent starts, before it has read any.</summary>
     public static async Task<IReadOnlyList<ReportLine>> HealthAsync(AgentClient client, CancellationToken cancellationToken)
     {

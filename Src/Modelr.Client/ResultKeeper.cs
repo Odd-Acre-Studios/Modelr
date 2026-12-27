@@ -1,5 +1,6 @@
 using Modelr.Core.Api;
 using Modelr.Core.Diagnostics;
+using Modelr.Core.Health;
 using Modelr.Core.Jobs;
 
 namespace Modelr.Client;
@@ -51,6 +52,8 @@ public sealed class ResultKeeper(Preferences preferences, ResultFiles files, Dia
     /// <summary>Saves a result where it belongs, if it isn't here yet.</summary>
     public async Task<SavedHere> SaveAsync(AgentClient client, FileView file, CancellationToken cancellationToken)
     {
+        // Another program may be queuing right now, and have yet to record where this goes.
+        (await files.QueuingAsync(cancellationToken)).Dispose();
         string folder = FolderFor(file), usual = Folder;
         try
         {
@@ -62,6 +65,49 @@ public sealed class ResultKeeper(Preferences preferences, ResultFiles files, Dia
             string? path = await Task.Run(() => files.SaveAsync(client, file, usual, cancellationToken), cancellationToken);
             return new(path, $"{file.Name} couldn't be saved in {folder}, so it is in the results folder: {exception.Message}");
         }
+    }
+
+    /// <summary>Saves a result, and says where it is in words.</summary>
+    public async Task<(ReportLine Line, bool Worked)> SaveAndSayAsync(AgentClient client, FileView file, CancellationToken cancellationToken)
+    {
+        if (FolderFor(file).Length == 0)
+            return (new("On the Mac", file.Name + ". No folder is chosen for results here: choose one in the app, or with --save-to.", GaugeTone.Warm), true);
+        (string? path, string? note) = await SaveAsync(client, file, cancellationToken);
+        return path is null
+            ? (new("Not kept", file.Name + " was removed from the results here.", GaugeTone.Warm), true)
+            : (new("Saved", path + (note is null ? "" : $" ({note})"), note is null ? GaugeTone.Normal : GaugeTone.Warm), true);
+    }
+
+    /// <summary>Saves every result that isn't on this PC yet. Returns whether all of them could be.</summary>
+    public async Task<bool> SaveMissingAsync(AgentClient client, Action<ReportLine> say, CancellationToken cancellationToken)
+    {
+        bool all = true;
+        IReadOnlyList<KeptResult> missing = [.. List(From(await client.FilesAsync(cancellationToken))).Where(r => files.PathOf(r.File.Id) is null)];
+        foreach (KeptResult result in missing)
+        {
+            try
+            {
+                (ReportLine line, bool worked) = await SaveAndSayAsync(client, result.File, cancellationToken);
+                say(line);
+                all &= worked;
+            }
+            catch (Exception exception) when (exception is AgentException or UnauthorizedAccessException or IOException and not HttpIOException)
+            {
+                say(new("Not saved", $"{result.File.Name}: {exception.Message}", GaugeTone.Bad)); // the next may be fine
+                all = false;
+            }
+        }
+        if (missing.Count == 0)
+            say(new("Saved", "Everything is already here."));
+        return all;
+    }
+
+    /// <summary>The results as a report: each one's name, and where it is.</summary>
+    public async Task<IReadOnlyList<ReportLine>> ReportAsync(AgentClient client, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<KeptResult> all = List(From(await client.FilesAsync(cancellationToken)));
+        return all.Count == 0 ? [new("Results", "none yet")]
+            : [.. all.Select(r => new ReportLine(r.File.Name, files.PathOf(r.File.Id) is { } path ? path + (r.OnMac ? "" : " (only on this PC)") : "on the Mac"))];
     }
 
     /// <summary>Takes results off the list. Their files stay, here and on the Mac.</summary>

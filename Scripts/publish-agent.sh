@@ -16,7 +16,7 @@ stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 # Both into one folder: they share .NET, so the commands add little. The agent last, as it needs more of it.
 for project in Modelr.Cli Modelr.Agent; do
-    dotnet publish "Src/$project" --configuration Release --runtime osx-arm64 --self-contained true \
+    dotnet publish "Src/$project" --framework net10.0 --configuration Release --runtime osx-arm64 --self-contained true \
         -p:VersionPrefix="$version" --output "$stage"
 done
 find "$stage" -name '*.pdb' -delete

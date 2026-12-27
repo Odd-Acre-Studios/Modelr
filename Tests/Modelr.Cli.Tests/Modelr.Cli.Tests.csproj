@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="AwesomeAssertions" />
   </ItemGroup>
@@ -17,5 +18,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Src\Modelr.Cli\Modelr.Cli.csproj" />
+    <!-- The real agent, with every module, for the commands that make things. -->
+    <ProjectReference Include="..\..\Src\Modelr.Agent\Modelr.Agent.csproj" />
+    <ProjectReference Include="..\Modelr.Modules.Fake\Modelr.Modules.Fake.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Modelr.Client.Tests\LocalAgent.cs" Link="LocalAgent.cs" />
+    <Compile Include="..\Shared\LocalSite.cs" Link="LocalSite.cs" />
+    <Compile Include="..\Shared\TestFolder.cs" Link="TestFolder.cs" />
   </ItemGroup>
 </Project>

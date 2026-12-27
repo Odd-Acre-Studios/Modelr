@@ -32,6 +32,20 @@ It shows what it will do and asks first. It needs your password once, to start t
 ~/modelr/modelr help      # every command
 ```
 
+## From a terminal on your PC
+
+The app comes with a command, `modelr`, that uses its connection, settings and results. Open the app once, then a new terminal:
+
+```bash
+modelr modules                                  # what can be made
+modelr make image --help                        # its options
+modelr make image "a red fox" --save-to foxes   # make it, watch it, and save it here
+modelr help                                     # every command
+```
+
+Ctrl+C stops watching; the Mac goes on. `modelr save` gets the results later. For scripts: 0 means it worked, 1 it didn't, 2 it was
+mistyped, and 130 it was stopped.
+
 ## Build
 
 Needs the .NET 10 SDK.

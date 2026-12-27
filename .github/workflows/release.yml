@@ -82,6 +82,12 @@ jobs:
           if ($app.HasExited) { throw "It ended with code $($app.ExitCode)." }
           if (-not ($log -match 'App: v.* started') -or ($log -match '\[ERROR\]')) { throw 'It did not start properly.' }
           $app.Kill()
+      - name: So does its command, by the name that is typed
+        run: |
+          version="$(./packed/publish/cli/modelr.exe version)"
+          echo "$version"
+          grep -q "<VersionPrefix>$version</VersionPrefix>" Directory.Build.props
+          ./packed/publish/cli/modelr.exe help | grep "make "
       - uses: actions/upload-artifact@v7
         with:
           name: app

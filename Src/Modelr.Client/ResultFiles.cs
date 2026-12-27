@@ -106,6 +106,12 @@ public sealed class ResultFiles(string indexFile)
         return true;
     });
 
+    /// <summary>
+    /// Held while jobs are queued and it is recorded where their results go. A quick job can be done before that is recorded, and
+    /// another program would then save its results in the wrong folder.
+    /// </summary>
+    public Task<IDisposable> QueuingAsync(CancellationToken cancellationToken) => FileLock.TakeAsync(indexFile + ".queuing", cancellationToken);
+
     /// <summary>The folder chosen when this job was queued, empty for the results folder, or null if it wasn't queued here.</summary>
     public string? FolderOf(string? jobId)
     {

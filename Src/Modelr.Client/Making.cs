@@ -21,6 +21,9 @@ public sealed record MakeRequest(ModuleDescription Module)
     public string SaveTo { get; init; } = "";
 
     public string? Model { get; init; }
+
+    /// <summary>Whether to offer the same folder next time, as a form does. A command says it each time, and leaves the form alone.</summary>
+    public bool Remember { get; init; } = true;
 }
 
 /// <summary>How it went, in words, and what to show beside each input.</summary>
@@ -78,7 +81,7 @@ public sealed class Making(Preferences preferences, ResultFiles results, DiagLog
         ModuleDescription module = request.Module;
         if (!int.TryParse(request.HowMany.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int times) || times is < 1 or > JobRules.MostAtOnce)
             return new($"How many should be from 1 to {JobRules.MostAtOnce}.") { IsProblem = true };
-        (string? folder, string? folderProblem) = UseFolder(module.Id, request.SaveTo);
+        (string? folder, string? folderProblem) = UseFolder(module.Id, request.SaveTo, request.Remember);
         if (folder is null)
             return new("Nothing was queued.") { IsProblem = true, SaveToProblem = folderProblem };
         // Files chosen on this PC go to the Mac first, as part of making: one click, not two.
@@ -101,6 +104,7 @@ public sealed class Making(Preferences preferences, ResultFiles results, DiagLog
         {
             foreach (Dictionary<string, string> values in jobs)
             {
+                using IDisposable queuing = await results.QueuingAsync(cancellationToken);
                 (IReadOnlyList<JobView> added, ApiProblem? problem) = await client.QueueAsync(
                     new NewJob(module.Id) { Values = values, Times = times, Model = request.Model }, cancellationToken);
                 if (problem is not null)
@@ -176,7 +180,7 @@ public sealed class Making(Preferences preferences, ResultFiles results, DiagLog
     /// The folder to save to, made if it isn't there and remembered for this module; or null, and why it can't be used. Found
     /// out now, and not once the result is made.
     /// </summary>
-    private (string? Folder, string? Problem) UseFolder(string module, string typed)
+    private (string? Folder, string? Problem) UseFolder(string module, string typed, bool remember)
     {
         // Windows' "Copy as path" puts quotes around it.
         string folder = typed.Trim().Trim('"');
@@ -193,7 +197,7 @@ public sealed class Making(Preferences preferences, ResultFiles results, DiagLog
                 return (null, "That folder can't be used: " + exception.Message);
             }
         }
-        if (RememberedFolder(module) != folder)
+        if (remember && RememberedFolder(module) != folder)
         {
             preferences.Change(s =>
             {

@@ -83,7 +83,7 @@ public sealed class AgentLink(Func<ConnectionSettings, ITunnel> open, DiagLog lo
             }
             catch (Win32Exception exception)
             {
-                problem = "That ssh program couldn't be started: " + exception.Message;
+                problem = NoSsh(exception);
             }
             finally
             {
@@ -120,17 +120,25 @@ public sealed class AgentLink(Func<ConnectionSettings, ITunnel> open, DiagLog lo
         {
             if (Client is null)
                 client.Dispose();
-            // What was going through ssh can fail a moment before ssh itself ends and says why.
-            if (await Task.WhenAny(tunnel.Closed, Task.Delay(TimeSpan.FromSeconds(1), cancellationToken)).ConfigureAwait(false) == tunnel.Closed)
-                return await tunnel.Closed.ConfigureAwait(false);
-            return exception is TimeoutException
-                ? exception.Message
-                : "The Mac is reachable, but the agent isn't answering. Check that it's installed and that the port is right.";
+            return await ExplainAsync(exception, tunnel, cancellationToken).ConfigureAwait(false);
         }
     }
 
+    internal static string NoSsh(Win32Exception exception) => "That ssh program couldn't be started: " + exception.Message;
+
+    /// <summary>Why connecting failed, or the connection ended.</summary>
+    internal static async Task<string> ExplainAsync(Exception exception, ITunnel tunnel, CancellationToken cancellationToken)
+    {
+        // What was going through ssh can fail a moment before ssh itself ends and says why.
+        if (await Task.WhenAny(tunnel.Closed, Task.Delay(TimeSpan.FromSeconds(1), cancellationToken)).ConfigureAwait(false) == tunnel.Closed)
+            return await tunnel.Closed.ConfigureAwait(false);
+        return exception is TimeoutException
+            ? exception.Message
+            : "The Mac is reachable, but the agent isn't answering. Check that it's installed and that the port is right.";
+    }
+
     /// <summary>Waits for ssh to sign in and the agent to answer.</summary>
-    private static async Task AnswerAsync(AgentClient client, ITunnel tunnel, CancellationToken cancellationToken)
+    internal static async Task AnswerAsync(AgentClient client, ITunnel tunnel, CancellationToken cancellationToken)
     {
         DateTime until = DateTime.UtcNow + FirstAnswer;
         while (true)

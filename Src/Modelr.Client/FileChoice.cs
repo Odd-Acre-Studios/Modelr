@@ -36,6 +36,20 @@ public sealed class FileChoice
     public static bool Takes(InputDescription input, string name) =>
         input.Accepts.Contains(Path.GetExtension(name).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The file a person means: a path on this PC, or the name or id of one on the Mac. Of several with that name, the newest.</summary>
+    public static async Task<(FileChoice? File, string? Problem)> FindAsync(
+        AgentClient client, InputDescription input, string typed, CancellationToken cancellationToken)
+    {
+        string text = typed.Trim().Trim('"');
+        if (File.Exists(text))
+            return Problem(input, text) is { } wrong ? (null, wrong) : (Pc(Path.GetFullPath(text)), null);
+        FileView? found = (await client.FilesAsync(cancellationToken)).Where(f => f.Id == text || f.Name.Equals(text, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(f => f.CreatedUtc).FirstOrDefault();
+        if (found is null)
+            return (null, $"There is no file {text} here, or of that name on the Mac.");
+        return Problem(input, found.Name) is { } unfit ? (null, unfit) : (Mac(found), null);
+    }
+
     /// <summary>Why an input can't take a file of this name, or null if it can.</summary>
     public static string? Problem(InputDescription input, string name) =>
         Takes(input, name) ? null : $"This takes {string.Join(", ", input.Accepts)} files.";

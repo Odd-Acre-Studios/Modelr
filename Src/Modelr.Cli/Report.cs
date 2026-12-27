@@ -17,12 +17,14 @@ internal static class Report
     /// <summary>Not gray: some terminal colors make gray the same as the background.</summary>
     private static readonly Style Faint = new(decoration: Decoration.Dim);
 
-    public static IRenderable Draw(IReadOnlyList<ReportLine> lines) => new Rows(lines.Select(Line));
+    public static IRenderable Draw(IReadOnlyList<ReportLine> lines) => Draw(lines, Math.Max(NameWidth, lines.Select(l => l.Name.Length + 1).DefaultIfEmpty().Max()));
 
-    private static Paragraph Line(ReportLine line)
+    private static Rows Draw(IReadOnlyList<ReportLine> lines, int nameWidth) => new(lines.Select(line => Line(line, nameWidth)));
+
+    private static Paragraph Line(ReportLine line, int nameWidth)
     {
         var drawn = new Paragraph();
-        drawn.Append(line.Name.PadRight(NameWidth), Faint);
+        drawn.Append(line.Name.PadRight(nameWidth), Faint);
         Style tone = line.Tone switch
         {
             GaugeTone.Bad => new Style(Color.Red, decoration: Decoration.Bold),

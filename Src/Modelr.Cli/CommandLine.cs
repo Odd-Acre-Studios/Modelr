@@ -38,8 +38,13 @@ internal static class CommandLine
         return console;
     }
 
-    public static async Task<int> RunAsync(IReadOnlyList<string> args, IAnsiConsole console, CancellationToken cancellationToken)
+    public static async Task<int> RunAsync(IReadOnlyList<string> args, IAnsiConsole console, Surroundings around, CancellationToken cancellationToken)
     {
+        // A module's options are its own, and only the agent knows them: they are set aside for the command to read.
+        bool making = around.Place is not null && args is ["make", { } module, ..] && !module.StartsWith('-');
+        var rest = new Rest(making ? [.. args.Skip(2)] : []);
+        if (making)
+            args = [.. args.Take(2)];
         var app = new CommandApp();
         app.Configure(config =>
         {
@@ -47,10 +52,16 @@ internal static class CommandLine
             config.SetApplicationName("modelr");
             config.SetApplicationVersion(Version);
             config.PropagateExceptions();
+            config.Settings.Registrar.RegisterInstance(around);
+            config.Settings.Registrar.RegisterInstance(rest);
+            if (around.Place is not null)
+                AddMaking(config);
             config.AddCommand<StatusCommand>("status").WithDescription("The version, the queue, and what is keeping it from updating, if anything");
             config.AddCommand<HealthCommand>("health").WithDescription("Live gauges; Ctrl+C to stop");
-            config.AddCommand<CheckCommand>("check").WithDescription("Look for a newer version now");
-            config.AddCommand<UpdateCommand>("update").WithDescription("Look, and install a newer version if there is one");
+            config.AddCommand<CheckCommand>("check").WithDescription(around.Place is null ? "Look for a newer version now" : "Look for a newer version of the agent now");
+            config.AddCommand<UpdateCommand>("update").WithDescription(around.Place is null
+                ? "Look, and install a newer version if there is one"
+                : "Install a newer version of the agent on the Mac, if there is one. The app updates itself");
             config.AddCommand<VersionCommand>("version").WithDescription("The installed version, even if the agent isn't running");
         });
         try
@@ -64,16 +75,33 @@ internal static class CommandLine
             console.WriteLine("See what there is with: modelr help");
             return Mistyped;
         }
+        catch (MistypedException exception)
+        {
+            console.WriteLine(exception.Message);
+            return Mistyped;
+        }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
             return Stopped;
         }
         catch (Exception exception) when (exception is AgentException || AgentControl.IsLost(exception))
         {
-            console.WriteLine($"Version {Version} is installed, but it isn't answering.");
-            console.WriteLine("If it was just started or updated, try again in a moment.");
-            console.WriteLine("Its log is data/logs/agent.log, and anything from before it started is in data/logs/start.log.");
+            foreach (string line in around.Explain(exception))
+                console.WriteLine(line);
             return Failed;
         }
+    }
+
+    private static void AddMaking(IConfigurator config)
+    {
+        config.AddCommand<ModulesCommand>("modules").WithDescription("What can be made, and whether it is set up");
+        config.AddCommand<MakeCommand>("make").WithDescription("Make something. Its options: modelr make <MODULE> --help");
+        config.AddCommand<SetupCommand>("setup").WithDescription("Set a module up on the Mac");
+        config.AddCommand<QueueCommand>("queue").WithDescription("What is being made, what waits, and what was made last");
+        config.AddCommand<PauseCommand>("pause").WithDescription("Pause the queue");
+        config.AddCommand<ResumeCommand>("resume").WithDescription("Let the queue go on");
+        config.AddCommand<CancelCommand>("cancel").WithDescription("Cancel a job");
+        config.AddCommand<ResultsCommand>("results").WithDescription("Everything made, and where it is");
+        config.AddCommand<SaveCommand>("save").WithDescription("Save the results that aren't on this PC yet");
     }
 }

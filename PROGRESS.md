@@ -29,7 +29,11 @@ way. Both use Spectre.Console and hold no logic. The GUI keeps the name Modelr o
 3. The Mac's commands on Spectre.Console, in `Src/Modelr.Cli` (done in 0.16.0, waiting on Matt). Same commands, exit codes and
    words; only the help, a mistyped command and `modelr-agent`'s own usage read differently. An older Mac's `modelr` script calls
    the agent, which hands the command to `modelr-cli`, until the new version proves itself and replaces the script.
-4. The Windows CLI, its options built from each module's description.
+4. The Windows command line (built for 0.17.0, waiting on Matt). `modelr make <module>` takes each module's own inputs as options, so
+   a new module needs nothing here. It ships inside the app; the installed app adds its `cli` folder to the user's PATH at each start
+   and uninstalling takes it off (`CommandPath`). `cli/modelr.exe` starts `modelr-cli.dll` in the folder above: beside `Modelr.exe`
+   it would have the same name. A copy run from the code uses the Dev settings, as the app's does. While jobs are queued and their
+   folder recorded, `ResultFiles.QueuingAsync` keeps the other program from saving a quick result in the wrong folder.
 5. Delete `Tests/Golden` and its lines in the two test projects.
 
 **Next, waiting on Matt:** making 100+ models in one go. Prompts already batch (one per line, one job each); pictures don't,

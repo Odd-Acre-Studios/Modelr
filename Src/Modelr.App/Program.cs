@@ -15,8 +15,12 @@ internal static class Program
     public static void Main(string[] args)
     {
         // First: Velopack's install, update and uninstall steps run here and end the program.
-        // Uninstalling removes Start with Windows, which would otherwise point at nothing.
-        VelopackApp.Build().OnBeforeUninstallFastCallback(_ => new AutoStart().Apply(false, "")).Run();
+        // Uninstalling removes Start with Windows and the modelr command, which would otherwise point at nothing.
+        VelopackApp.Build().OnBeforeUninstallFastCallback(_ =>
+        {
+            new AutoStart().Apply(false, "");
+            new CommandPath().Remove(CommandPath.FolderIn(AppContext.BaseDirectory));
+        }).Run();
         IsDevCopy = !VelopackUpdater.IsRunningInstalled();
 
         Instance = SingleInstance.ForThisBuild(debug: IsDevCopy);

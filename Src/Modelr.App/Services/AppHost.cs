@@ -13,14 +13,16 @@ namespace Modelr.App.Services;
 public sealed class AppHost : IAsyncDisposable
 {
     private readonly Action<bool>? _startWithWindows;
+    private readonly Action? _addCommand;
     private readonly IDisposable? _sink;
 
     /// <param name="post">Runs something on the UI thread.</param>
     public AppHost(IDiagSink sink, IAppSettingsStore store, Func<DiagLog, ISshTools> ssh, Func<ConnectionSettings, ITunnel> open,
         IUpdater updater, TimeProvider time, Action<Action> post, bool devCopy, ResultFiles results, IShell shell,
-        Action<bool>? startWithWindows = null, string dataFolder = "")
+        Action<bool>? startWithWindows = null, string dataFolder = "", Action? addCommand = null)
     {
         _startWithWindows = startWithWindows;
+        _addCommand = addCommand;
         DataFolder = dataFolder;
         Results = results;
         Shell = shell;
@@ -30,7 +32,6 @@ public sealed class AppHost : IAsyncDisposable
         Log = new DiagLog(sink, new LogRedactor());
         Preferences = new Preferences(store, Log);
         Preferences.Changed += FollowSettings;
-        HideDetails();
         Ssh = ssh(Log);
         Link = new AgentLink(open, Log);
         Agent = new AgentControl(() => Link.Client, Log);
@@ -86,7 +87,8 @@ public sealed class AppHost : IAsyncDisposable
         var updater = new VelopackUpdater();
         Action<bool>? startWithWindows = updater.IsInstalled && Environment.ProcessPath is { } exe ? on => new AutoStart().Apply(on, exe) : null;
         return new AppHost(new FileDiagSink(paths.Logs, "modelr"), new AppSettingsFile(paths.Settings), log => new SshTools(log),
-            SshTunnel.Open, updater, TimeProvider.System, post, devCopy, new ResultFiles(paths.Results), new WindowsShell(), startWithWindows, paths.Root);
+            SshTunnel.Open, updater, TimeProvider.System, post, devCopy, new ResultFiles(paths.Results), new WindowsShell(), startWithWindows, paths.Root,
+            updater.IsInstalled ? () => new CommandPath().Add(CommandPath.FolderIn(AppContext.BaseDirectory)) : null);
     }
 
     public void Start()
@@ -94,6 +96,8 @@ public sealed class AppHost : IAsyncDisposable
         Log.AppStarted(Version, DevCopy);
         // Every time, so an update that moves the program re-points Windows at it.
         _startWithWindows?.Invoke(Settings.StartWithWindows);
+        // Also every time: a new Windows user, or something that rewrote the list, only needs the app opened once.
+        _addCommand?.Invoke();
         Updates.Start();
         Link.Use(Settings.Connection);
     }
@@ -114,12 +118,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         if (Settings.StartWithWindows != before.StartWithWindows)
             _startWithWindows?.Invoke(Settings.StartWithWindows);
-        HideDetails();
         if (Settings.Connection != before.Connection)
             Link.Use(Settings.Connection);
     }
-
-    /// <summary>Keeps this Mac's details out of the log.</summary>
-    private void HideDetails() =>
-        Log.Redactor.Hide([Settings.Connection.Address, Settings.Connection.User, Settings.Connection.Alias]);
 }

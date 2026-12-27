@@ -60,6 +60,22 @@ public sealed class AgentControl(Func<AgentClient?> client, DiagLog log)
         return AskAsync(agent => agent.CancelAsync(job, CancellationToken.None));
     }
 
+    /// <summary>Cancels the job running or waiting whose id ends in this, as the queue report shows it.</summary>
+    public async Task<Answer<bool>> CancelByShortIdAsync(string typed)
+    {
+        Answer<JobsView> jobs = await AskAsync(agent => agent.JobsAsync(CancellationToken.None));
+        if (!jobs.Worked)
+            return new(false, jobs.Problem, jobs.Lost);
+        List<string> found = [.. jobs.Value!.Queued.Append(jobs.Value.Running).OfType<JobView>().Select(j => j.Job.Id)
+            .Where(id => typed.Length > 0 && id.EndsWith(typed, StringComparison.OrdinalIgnoreCase))];
+        return found switch
+        {
+            [var job] => await CancelAsync(job),
+            [] => new(false, $"No job that is running or waiting ends in '{typed}'."),
+            _ => new(false, $"{found.Count} jobs end in '{typed}'. Type more of it."),
+        };
+    }
+
     /// <summary>Moves a waiting job up (-1) or down (+1). At the end already, it stays.</summary>
     public async Task<Answer<bool>> MoveAsync(IReadOnlyList<string> waiting, string job, int by)
     {

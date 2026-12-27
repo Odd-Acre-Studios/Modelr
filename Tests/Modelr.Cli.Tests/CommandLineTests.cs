@@ -108,13 +108,13 @@ public sealed class CommandLineTests
         using var stopped = new CancellationTokenSource();
         await stopped.CancelAsync();
         (IAnsiConsole console, _) = Console();
-        (await CommandLine.RunAsync(["status", "--port", "1"], console, stopped.Token)).Should().Be(130);
+        (await CommandLine.RunAsync(["status", "--port", "1"], console, new OnTheMac(), stopped.Token)).Should().Be(130);
     }
 
     private static async Task<(int Code, string[] Said)> RunAsync(string[] args)
     {
         (IAnsiConsole console, StringWriter text) = Console();
-        int code = await CommandLine.RunAsync(args, console, TestContext.Current.CancellationToken);
+        int code = await CommandLine.RunAsync(args, console, new OnTheMac(), TestContext.Current.CancellationToken);
         return (code, Said(text));
     }
 
