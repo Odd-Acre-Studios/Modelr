@@ -28,16 +28,25 @@ internal readonly record struct ProcessIdentity(int Id, DateTime Started)
 internal static partial class ProcessTable
 {
     /// <summary>Everything these processes started, and what those started in turn.</summary>
-    public static IReadOnlySet<int> Descendants(IEnumerable<int> roots)
+    public static IReadOnlySet<ProcessIdentity> Descendants(IEnumerable<ProcessIdentity> roots) =>
+        Descendants(Snapshot(), roots, ProcessIdentity.Of, parentsCanBeStale: OperatingSystem.IsWindows());
+
+    /// <param name="parentsCanBeStale">
+    /// Windows never updates a process's parent, and gives the numbers of ended ones out again. So something unrelated, even part
+    /// of Windows, can seem to be the child of a program we just started, and would be ended with it. A real child is never older
+    /// than its parent. Elsewhere, one whose parent ends gets another at once.
+    /// </param>
+    internal static IReadOnlySet<ProcessIdentity> Descendants(IEnumerable<(int Id, int Parent)> running, IEnumerable<ProcessIdentity> roots,
+        Func<int, ProcessIdentity?> identify, bool parentsCanBeStale)
     {
-        ILookup<int, int> children = Snapshot().ToLookup(p => p.Parent, p => p.Id);
-        HashSet<int> found = [];
-        var waiting = new Queue<int>(roots);
-        while (waiting.TryDequeue(out int parent))
+        ILookup<int, int> children = running.ToLookup(p => p.Parent, p => p.Id);
+        HashSet<ProcessIdentity> found = [];
+        var waiting = new Queue<ProcessIdentity>(roots);
+        while (waiting.TryDequeue(out ProcessIdentity parent))
         {
-            foreach (int child in children[parent])
+            foreach (int id in children[parent.Id])
             {
-                if (found.Add(child))
+                if (identify(id) is { } child && (!parentsCanBeStale || child.Started >= parent.Started) && found.Add(child))
                     waiting.Enqueue(child);
             }
         }

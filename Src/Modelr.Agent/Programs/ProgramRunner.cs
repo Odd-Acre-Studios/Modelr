@@ -30,8 +30,10 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
         process.StandardInput.Close(); // nobody is there to answer a question
         Task output = Task.WhenAll(ReadAsync(process.StandardOutput, onLine), ReadAsync(process.StandardError, onLine));
         HashSet<ProcessIdentity> started = [];
+        // Known on Windows even once it has ended, as it is still held here. Elsewhere it isn't, and isn't needed.
+        var root = new ProcessIdentity(process.Id, OperatingSystem.IsWindows() ? process.StartTime : default);
         using var exited = new CancellationTokenSource();
-        Task watching = WatchAsync(process.Id, started, exited.Token);
+        Task watching = WatchAsync(root, started, exited.Token);
         try
         {
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
@@ -40,7 +42,7 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
         {
             await exited.CancelAsync().ConfigureAwait(false);
             await watching.ConfigureAwait(false);
-            await StopAllAsync(process, started).ConfigureAwait(false);
+            await StopAllAsync(process, root, started).ConfigureAwait(false);
             // Everything has stopped, so the output ends at once; the limit is only in case something else holds the pipe.
             if (await Task.WhenAny(output, Task.Delay(StopLimit, CancellationToken.None)).ConfigureAwait(false) == output)
                 await output.ConfigureAwait(false);
@@ -86,7 +88,7 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
             onLine(line);
     }
 
-    private static async Task WatchAsync(int root, HashSet<ProcessIdentity> started, CancellationToken cancellationToken)
+    private static async Task WatchAsync(ProcessIdentity root, HashSet<ProcessIdentity> started, CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -95,18 +97,14 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
         }
     }
 
-    private static void Note(int root, HashSet<ProcessIdentity> started)
+    private static void Note(ProcessIdentity root, HashSet<ProcessIdentity> started)
     {
         // From the ones already known too: one whose parent has gone can still start more.
-        int[] roots = [root, .. started.Where(p => p.IsRunning).Select(p => p.Id)];
-        foreach (int id in ProcessTable.Descendants(roots))
-        {
-            if (ProcessIdentity.Of(id) is { } identity)
-                started.Add(identity);
-        }
+        ProcessIdentity[] roots = [root, .. started.Where(p => p.IsRunning)];
+        started.UnionWith(ProcessTable.Descendants(roots));
     }
 
-    private async Task StopAllAsync(Process process, HashSet<ProcessIdentity> started)
+    private async Task StopAllAsync(Process process, ProcessIdentity root, HashSet<ProcessIdentity> started)
     {
         bool leftBehind = process.HasExited;
         var clock = Stopwatch.StartNew();
@@ -114,7 +112,7 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
         {
             if (!process.HasExited)
             {
-                Note(process.Id, started);
+                Note(root, started);
                 Kill(process);
             }
             List<ProcessIdentity> left = [.. started.Where(p => p.IsRunning)];

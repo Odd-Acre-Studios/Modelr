@@ -7,7 +7,7 @@ name: Mac
 on:
   push:
     branches: [main]
-    paths: [Src/Modelr.Agent/**, Src/Modelr.Core/**, Src/Modelr.Files/**, Src/Modelr.Kit/**, Src/Modules/**, Deploy/**, Tests/Modelr.Agent.Tests/**, Tests/install-test.sh, Scripts/publish-agent.sh, "*.props", global.json, .github/workflows/mac.yml]
+    paths: [Src/Modelr.Agent/**, Src/Modelr.Cli/**, Src/Modelr.Client/**, Src/Modelr.Core/**, Src/Modelr.Files/**, Src/Modelr.Kit/**, Src/Modules/**, Deploy/**, Tests/Modelr.Agent.Tests/**, Tests/Modelr.Cli.Tests/**, Tests/Modelr.Client.Tests/**, Tests/Shared/**, Tests/install-test.sh, Scripts/publish-agent.sh, "*.props", global.json, .github/workflows/mac.yml]
   workflow_dispatch:
 
 permissions:
