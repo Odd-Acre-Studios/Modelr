@@ -1,3 +1,5 @@
+using Modelr.Core.Health;
+
 namespace Modelr.Core.Api;
 
 public enum UpdateState
@@ -39,20 +41,26 @@ public static class ReleaseVersion
 /// <summary>An update in words.</summary>
 public static class UpdateText
 {
-    public static IReadOnlyList<string> Lines(UpdateView update, DateTimeOffset now)
+    public static IReadOnlyList<string> Lines(UpdateView update, DateTimeOffset now) =>
+        [.. Report(update, now).Select(line => line.Name.PadRight(10) + line.Text)];
+
+    public static IReadOnlyList<ReportLine> Report(UpdateView update, DateTimeOffset now)
     {
-        List<string> lines = ["Version   " + update.Current];
-        lines.Add("Newest    " + (update.Latest, update.Available) switch
-        {
-            (null, _) => "not known yet",
-            ({ } latest, true) => latest + ", ready to install",
-            ({ } latest, false) => latest + (latest == update.Current ? ", you have it" : ""),
-        });
-        lines.Add("Checked   " + (update.CheckedUtc is { } time ? Ago(now - time) : "never"));
+        List<ReportLine> lines =
+        [
+            new("Version", update.Current),
+            new("Newest", (update.Latest, update.Available) switch
+            {
+                (null, _) => "not known yet",
+                ({ } latest, true) => latest + ", ready to install",
+                ({ } latest, false) => latest + (latest == update.Current ? ", you have it" : ""),
+            }),
+            new("Checked", update.CheckedUtc is { } time ? Ago(now - time) : "never"),
+        ];
         if (State(update) is { } state)
-            lines.Add("Update    " + state);
+            lines.Add(new("Update", state));
         if (update.Holdup is { } holdup)
-            lines.Add("Holdup    " + holdup);
+            lines.Add(new("Holdup", holdup, GaugeTone.Warm));
         return lines;
     }
 

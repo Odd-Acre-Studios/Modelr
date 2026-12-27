@@ -5,6 +5,7 @@
     <Project Path="Src/Modelr.Files/Modelr.Files.csproj" />
     <Project Path="Src/Modelr.Kit/Modelr.Kit.csproj" />
     <Project Path="Src/Modelr.Client/Modelr.Client.csproj" />
+    <Project Path="Src/Modelr.Cli/Modelr.Cli.csproj" />
     <Project Path="Src/Modelr.Agent/Modelr.Agent.csproj" />
   </Folder>
   <Folder Name="/Src/Modules/">
@@ -20,6 +21,7 @@
   <Folder Name="/Tests/">
     <Project Path="Tests/Modelr.Core.Tests/Modelr.Core.Tests.csproj" />
     <Project Path="Tests/Modelr.Client.Tests/Modelr.Client.Tests.csproj" />
+    <Project Path="Tests/Modelr.Cli.Tests/Modelr.Cli.Tests.csproj" />
     <Project Path="Tests/Modelr.Agent.Tests/Modelr.Agent.Tests.csproj" />
     <Project Path="Tests/Modelr.Modules.Fake/Modelr.Modules.Fake.csproj" />
     <Project Path="Tests/Modelr.FakeTool/Modelr.FakeTool.csproj" />

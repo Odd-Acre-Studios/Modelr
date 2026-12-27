@@ -18,7 +18,7 @@ public sealed class RestartTests : IDisposable
     [Fact]
     public async Task AJobCutOffMidwayIsInterruptedNotRerunAndTheQueueCarriesOn()
     {
-        int port = FreePort();
+        int port = LocalSite.FreePort();
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
         Process agent = await StartAsync(port, http);
         string cutOff = await QueueAsync(http, "sleep");
@@ -102,11 +102,4 @@ public sealed class RestartTests : IDisposable
 
     private static async Task<JobDetailView> JobAsync(HttpClient http, string id) =>
         (await http.GetFromJsonAsync<JobDetailView>("/jobs/" + id, ApiJson.Options, Token))!;
-
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
-    }
 }

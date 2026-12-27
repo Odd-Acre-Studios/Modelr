@@ -23,4 +23,8 @@
     <!-- Found by the agent like any other module, because it lands in the same folder. -->
     <ProjectReference Include="..\Modelr.Modules.Fake\Modelr.Modules.Fake.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\LocalSite.cs" Link="LocalSite.cs" />
+    <Using Include="Modelr.TestSupport" />
+  </ItemGroup>
 </Project>

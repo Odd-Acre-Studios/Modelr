@@ -40,7 +40,7 @@ public sealed class MacCommandTests
         await CheckAsync(nameof(CommandsThatOnlyLook),
             new("the version", "version", []),
             new("help", "help", []),
-            new("a command it doesn't know", "dance", []),
+            new("a command it doesn't know", "dance", []) { Alone = true }, // the answer repeats what was typed
             new("status, with nothing going on", "status", [("/status", Status(UpToDate, Idle)), ("/jobs", NoJobs)]),
             new("status, never checked for updates", "status", [("/status", Status(new("1.0.0", UpdateState.Idle), Idle)), ("/jobs", NoJobs)]),
             new("status, with jobs and an update held up", "status",

@@ -11,7 +11,7 @@ public sealed record AgentOptions(string DataFolder)
 
     public const string Usage = """
         Usage: modelr-agent --data <folder> [--port <number>] [--install <folder>] [--modules <extra folder>]...
-               modelr-agent status | health | check | update | version [--port <number>]
+               modelr-agent version
         """;
 
     /// <summary>Where it is installed, which is what lets it update itself. Null for a copy run from the code.</summary>

@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Src\Modelr.Agent\Modelr.Agent.csproj" />
+    <!-- The commands, which the agent expects beside it. -->
+    <ProjectReference Include="..\..\Src\Modelr.Cli\Modelr.Cli.csproj" />
     <!-- Found by the agent like any other module, because it lands in the same folder. -->
     <ProjectReference Include="..\Modelr.Modules.Fake\Modelr.Modules.Fake.csproj" />
   </ItemGroup>
@@ -26,5 +28,9 @@
     <Compile Include="..\Golden\Golden.cs" Link="Golden\Golden.cs" />
     <Compile Include="..\Golden\MacArea.cs" Link="Golden\MacArea.cs" />
     <Compile Include="..\Golden\MacCommandTests.cs" Link="Golden\MacCommandTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\LocalSite.cs" Link="LocalSite.cs" />
+    <Using Include="Modelr.TestSupport" />
   </ItemGroup>
 </Project>

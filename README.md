@@ -29,6 +29,7 @@ It shows what it will do and asks first. It needs your password once, to start t
 ~/modelr/modelr health    # live gauges
 ~/modelr/modelr check     # look for a newer version now
 ~/modelr/modelr update    # install it
+~/modelr/modelr help      # every command
 ```
 
 ## Build

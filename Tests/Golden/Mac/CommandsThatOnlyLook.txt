@@ -10,11 +10,19 @@ $ modelr version
 
 == help
 $ modelr help
-modelr status     the version, the queue, and what is keeping it from updating, if anything
-modelr health     live gauges; Ctrl+C to stop
-modelr check      look for a newer version now
-modelr update     look, and install a newer version if there is one
-modelr version    the installed version, even if the agent isn't running
+USAGE:
+    modelr [OPTIONS] <COMMAND>
+
+OPTIONS:
+    -h, --help       Prints help information   
+    -v, --version    Prints version information
+
+COMMANDS:
+    status     The version, the queue, and what is keeping it from updating, if anything
+    health     Live gauges; Ctrl+C to stop                                              
+    check      Look for a newer version now                                             
+    update     Look, and install a newer version if there is one                        
+    version    The installed version, even if the agent isn't running
 
 == ends with
 0
@@ -24,11 +32,13 @@ modelr version    the installed version, even if the agent isn't running
 
 == a command it doesn't know
 $ modelr dance
-modelr status     the version, the queue, and what is keeping it from updating, if anything
-modelr health     live gauges; Ctrl+C to stop
-modelr check      look for a newer version now
-modelr update     look, and install a newer version if there is one
-modelr version    the installed version, even if the agent isn't running
+
+Error: Unknown command 'dance'.
+
+       dance
+       ^^^^^ No such command
+
+See what there is with: modelr help
 
 == ends with
 2

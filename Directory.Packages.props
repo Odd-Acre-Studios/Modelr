@@ -20,6 +20,10 @@
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
+    <!-- The command line: reading commands, help, color and live gauges. MIT. -->
+    <PackageVersion Include="Spectre.Console" Version="0.57.2" />
+    <PackageVersion Include="Spectre.Console.Cli" Version="0.57.2" />
+
     <!-- The app's installer and updates (MIT); vpk in release.yml and Scripts/pack.sh must match. -->
     <PackageVersion Include="Velopack" Version="1.2.161" />
 

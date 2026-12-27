@@ -15,7 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
-    <ProjectReference Include="..\Modelr.Client\Modelr.Client.csproj" />
     <ProjectReference Include="..\Modelr.Files\Modelr.Files.csproj" />
     <ProjectReference Include="..\Modelr.Kit\Modelr.Kit.csproj" />
     <!-- Every module there is. ModuleCatalog finds them at run time, so adding one changes nothing here. -->

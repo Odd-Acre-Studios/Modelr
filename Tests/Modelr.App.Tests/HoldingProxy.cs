@@ -17,7 +17,7 @@ internal sealed class HoldingProxy : IDisposable
     public HoldingProxy(int agentPort)
     {
         _agent = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{agentPort}") };
-        (_listener, Port) = Listen();
+        (_listener, Port) = LocalSite.Start();
         _ = AcceptAsync();
     }
 
@@ -45,27 +45,6 @@ internal sealed class HoldingProxy : IDisposable
         Release();
         _listener.Close();
         _agent.Dispose();
-    }
-
-    private static (HttpListener Listener, int Port) Listen()
-    {
-        while (true)
-        {
-            using var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-            var listener = new HttpListener { Prefixes = { $"http://127.0.0.1:{port}/" } };
-            try
-            {
-                listener.Start();
-                return (listener, port);
-            }
-            catch (HttpListenerException)
-            {
-                // Taken since: another will do.
-            }
-        }
     }
 
     private async Task AcceptAsync()

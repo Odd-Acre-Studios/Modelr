@@ -4,7 +4,7 @@ $ modelr --dance yes
 
 == errors
 Usage: modelr-agent --data <folder> [--port <number>] [--install <folder>] [--modules <extra folder>]...
-       modelr-agent status | health | check | update | version [--port <number>]
+       modelr-agent version
 
 == ends with
 2
@@ -18,7 +18,7 @@ $ modelr --port 5
 
 == errors
 Usage: modelr-agent --data <folder> [--port <number>] [--install <folder>] [--modules <extra folder>]...
-       modelr-agent status | health | check | update | version [--port <number>]
+       modelr-agent version
 
 == ends with
 2

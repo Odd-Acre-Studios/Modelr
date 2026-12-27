@@ -23,10 +23,12 @@ The desktop app and it share one client library with no screen code, over the ag
 way. Both use Spectre.Console and hold no logic. The GUI keeps the name Modelr on both, so a Mac one (`Modelr.app`) could come later.
 
 1. Golden tests of what it does now, in `Tests/Golden` (done). They don't cover `modelr health` live in a terminal.
-2. The logic moved out of the view models and the Mac's commands into `Src/Modelr.Client` (done, waiting on Matt; no release, as
+2. The logic moved out of the view models and the Mac's commands into `Src/Modelr.Client` (done; no release, as
    nothing a person sees changed). Settings and saved results are safe with two programs open (`SharingTests`). Setting up the
    connection stays in the app: it is only done once, on Windows. The app still watches an agent update by itself, as it redraws.
-3. The Mac's commands on Spectre.Console: same commands and exit codes; show Matt how the text changes.
+3. The Mac's commands on Spectre.Console, in `Src/Modelr.Cli` (done in 0.16.0, waiting on Matt). Same commands, exit codes and
+   words; only the help, a mistyped command and `modelr-agent`'s own usage read differently. An older Mac's `modelr` script calls
+   the agent, which hands the command to `modelr-cli`, until the new version proves itself and replaces the script.
 4. The Windows CLI, its options built from each module's description.
 5. Delete `Tests/Golden` and its lines in the two test projects.
 
@@ -65,8 +67,9 @@ made from, before building.
 - Intermittent test failures on GitHub's Windows machines have twice been real races in the app, not flaky tests: find the
   race and write a test that forces it, failing on the old code, before calling it fixed.
 - 0.15.1 (2026-12-24) fixes a third: a late list of files could take a new result off the list. Several more were in the tests
-  themselves (a tooltip or a button still off taking a click, a port taken, a leftover event taking the window thread). Not
-  explained: 0.15.0's first release run, "Waited too long until it connects". A wait that runs out now says how things stood.
+  themselves (a tooltip or a button still off taking a click, a port taken (`LocalSite` now tries another), a leftover event taking the window thread). Not
+  explained: 0.15.0's first release run, "Waited too long until it connects". A wait that runs out now says how things stood. Nor for certain:
+  `ModelFilesAreCheckedAndADamagedOneIsNeverKept` failing once on Linux on 2026-12-26, before `LocalSite`; its message was lost.
 - Every workflow job has a time limit (20 to 45 minutes), after a release once hung in its tests for over 15.
 - Blender (5.2 on Windows) now and then crashes in OpenVDB while rebuilding a surface; Game-ready tries once more.
 - The progress bars' shares are estimates from each tool's source, not timed on the Mac.

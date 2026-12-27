@@ -1,6 +1,5 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
-using Modelr.Agent.Commands;
-using Modelr.Client;
 using Modelr.Files;
 
 namespace Modelr.Agent;
@@ -27,6 +26,10 @@ internal static class Program
             : await ServeAsync(args, stopping.Token);
     }
 
+    /// <summary>
+    /// Its version, which installing and updating ask for. Any other command is for modelr-cli beside it: a Mac installed before
+    /// there was one still has a "modelr" that comes here, until this version has proved itself and replaces it.
+    /// </summary>
     private static async Task<int> CommandAsync(string command, string[] args, CancellationToken cancellationToken)
     {
         if (command == "version")
@@ -34,16 +37,10 @@ internal static class Program
             Console.WriteLine(AgentHost.Version);
             return 0;
         }
-        int port = args is ["--port", var text] && int.TryParse(text, out int given) ? given : AgentOptions.DefaultPort;
-        using var client = new AgentClient(port);
-        try
-        {
-            return await new AgentCommands(client, Console.Out).RunAsync(command, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return 130;
-        }
+        using var program = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "modelr-cli"), [command, .. args]))!;
+        // Ctrl+C reaches it too: it stops by itself, and says how it ended.
+        await program.WaitForExitAsync(CancellationToken.None);
+        return program.ExitCode;
     }
 
     private static async Task<int> ServeAsync(string[] args, CancellationToken stopping)

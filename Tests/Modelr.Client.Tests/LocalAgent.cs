@@ -51,9 +51,7 @@ internal sealed class LocalAgent : IAsyncDisposable
 
     private string Releases()
     {
-        int port = FreePort();
-        _releases = new HttpListener { Prefixes = { $"http://127.0.0.1:{port}/" } };
-        _releases.Start();
+        (_releases, int port) = LocalSite.Start();
         _ = AnswerAsync(_releases, $$"""{"tag_name":"v{{Offered}}"}""");
         return $"http://127.0.0.1:{port}/";
     }
@@ -73,13 +71,6 @@ internal sealed class LocalAgent : IAsyncDisposable
         {
             // Closed.
         }
-    }
-
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 
     /// <summary>Straight to the agent, to check what it really holds.</summary>

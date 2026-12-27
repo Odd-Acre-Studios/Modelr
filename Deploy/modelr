@@ -1,5 +1,9 @@
 #!/bin/bash
-# The agent's commands: modelr status | health | check | update | version
+# The Mac's commands. "modelr help" lists them.
 root="$(cd "$(dirname "$0")" && pwd)"
-version="$(tr -d '[:space:]' < "$root/current")"
-exec "$root/versions/$version/modelr-agent" "${1:-help}" --port "$(tr -d '[:space:]' < "$root/port")"
+here="$root/versions/$(tr -d '[:space:]' < "$root/current")"
+MODELR_PORT="$(tr -d '[:space:]' < "$root/port")"
+export MODELR_PORT
+# A version from before the commands had a program of their own: after going back to one, say.
+[ -x "$here/modelr-cli" ] || exec "$here/modelr-agent" "${1:-help}" --port "$MODELR_PORT"
+exec "$here/modelr-cli" "$@"

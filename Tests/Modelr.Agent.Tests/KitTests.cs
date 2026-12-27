@@ -45,10 +45,8 @@ public sealed class KitTests : IDisposable
     {
         byte[] good = [1, 2, 3, 4, 5], damaged = [1, 2, 3, 4, 6];
         string sha = Convert.ToHexStringLower(SHA256.HashData(good));
-        using var site = new HttpListener();
-        int port = FreePort();
-        site.Prefixes.Add($"http://127.0.0.1:{port}/");
-        site.Start();
+        (HttpListener listener, int port) = LocalSite.Start();
+        using HttpListener site = listener;
         byte[] serving = damaged;
         _ = Task.Run(async () =>
         {
@@ -86,10 +84,8 @@ public sealed class KitTests : IDisposable
         string largeSha = Convert.ToHexStringLower(SHA256.HashData(large));
         string smallBlob = Convert.ToHexStringLower(SHA1.HashData([.. System.Text.Encoding.ASCII.GetBytes($"blob {small.Length}\0"), .. small]));
         List<string> asked = [];
-        using var site = new HttpListener();
-        int port = FreePort();
-        site.Prefixes.Add($"http://127.0.0.1:{port}/");
-        site.Start();
+        (HttpListener listener, int port) = LocalSite.Start();
+        using HttpListener site = listener;
         _ = Task.Run(async () =>
         {
             while (site.IsListening)
@@ -327,10 +323,16 @@ public sealed class KitTests : IDisposable
         return output;
     }
 
-    private static int FreePort()
+    /// <summary>Two tests side by side can find the same port free: the second takes another, instead of failing.</summary>
+    [Fact]
+    public void ATestSiteWhosePortWasJustTakenUsesAnother()
     {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
+        (HttpListener first, int taken) = LocalSite.Start();
+        using HttpListener one = first;
+        var ports = new Queue<int>([taken, LocalSite.FreePort(), LocalSite.FreePort(), LocalSite.FreePort()]);
+        (HttpListener second, int port) = LocalSite.Start(ports.Dequeue);
+        using HttpListener two = second;
+        port.Should().NotBe(taken);
+        ports.Should().HaveCountLessThan(3);
     }
 }

@@ -107,11 +107,13 @@ public sealed class UpdateTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "previous"), "0.0.2");
         File.WriteAllText(Path.Combine(_root, "trying"), AgentHost.Version);
         File.WriteAllText(Path.Combine(_root, "versions", AgentHost.Version, "start.sh"), "new starter");
+        File.WriteAllText(Path.Combine(_root, "versions", AgentHost.Version, "modelr"), "new commands");
         await using TestAgent agent = await StartAsync();
         await TestAgent.UntilAsync(() => Task.FromResult(!File.Exists(Path.Combine(_root, "trying"))), "it is confirmed");
         await TestAgent.UntilAsync(() => Task.FromResult(!Directory.Exists(Path.Combine(_root, "versions", "0.0.1"))), "the oldest goes");
         Directory.Exists(Path.Combine(_root, "versions", "0.0.2")).Should().BeTrue("it is the one to go back to");
         Text("start.sh").Should().Be("new starter");
+        Text("modelr").Should().Be("new commands", "a Mac installed long ago gets them too");
     }
 
     [Theory]
@@ -225,16 +227,12 @@ public sealed class UpdateTests : IDisposable
 
     private sealed class FakeReleases : IDisposable
     {
-        private readonly HttpListener _listener = new();
+        private readonly HttpListener _listener;
 
         public FakeReleases()
         {
-            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            Address = $"http://127.0.0.1:{((IPEndPoint)probe.LocalEndpoint).Port}/";
-            probe.Stop();
-            _listener.Prefixes.Add(Address);
-            _listener.Start();
+            (_listener, int port) = LocalSite.Start();
+            Address = $"http://127.0.0.1:{port}/";
             _ = AnswerAsync();
         }
 

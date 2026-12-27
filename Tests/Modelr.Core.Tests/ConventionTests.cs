@@ -37,7 +37,7 @@ public sealed partial class ConventionTests
     public void WhatThePersonCanDoIsOnlyInTheClient()
     {
         File.ReadAllText(RepositoryPaths.Resolve("Src/Modelr.Client/Modelr.Client.csproj")).Should().NotContain("PackageReference").And.NotContain("Windows");
-        foreach (string folder in new[] { "Src/Modelr.App", "Src/Modelr.Agent/Commands" })
+        foreach (string folder in new[] { "Src/Modelr.App", "Src/Modelr.Cli" })
         {
             foreach (string file in Directory.EnumerateFiles(RepositoryPaths.Resolve(folder), "*.cs", SearchOption.AllDirectories))
                 OwnWork().Matches(File.ReadAllText(file)).Select(m => m.Value).Should().BeEmpty(Path.GetFileName(file) + " leaves it to Modelr.Client");

@@ -31,23 +31,29 @@ public sealed class InstallFolder(string root)
         Write("current", version);
     }
 
-    /// <summary>The running version works: keep it, take its start.sh, and clear out all but the one before.</summary>
+    /// <summary>The running version works: keep it, take its scripts, and clear out all but the one before.</summary>
     public void Confirm(string version)
     {
-        string starter = Path.Combine(VersionFolder(version), "start.sh");
-        if (File.Exists(starter))
-        {
-            // Renamed into place, because the one being replaced is running right now.
-            string fresh = Path.Combine(root, "start.sh.new");
-            File.Copy(starter, fresh, overwrite: true);
-            File.Move(fresh, Path.Combine(root, "start.sh"), overwrite: true);
-        }
+        Take(version, "start.sh");
+        Take(version, "modelr");
         Delete("trying");
         foreach (string folder in Directory.EnumerateDirectories(Versions))
         {
             if (Path.GetFileName(folder) is var name && name != version && name != Previous)
                 Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>Puts a script that came with a version in place of the one there.</summary>
+    private void Take(string version, string script)
+    {
+        string from = Path.Combine(VersionFolder(version), script);
+        if (!File.Exists(from))
+            return;
+        // Renamed into place, because the one being replaced can be running right now.
+        string fresh = Path.Combine(root, script + ".new");
+        File.Copy(from, fresh, overwrite: true);
+        File.Move(fresh, Path.Combine(root, script), overwrite: true);
     }
 
     private string? Read(string name)
