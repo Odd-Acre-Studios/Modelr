@@ -1,7 +1,10 @@
 # Modelr
 
-Read `BRIEF.md` before doing anything. It says what to build. `STANDARDS.md` says how, based on Matt's other apps. Follow it
-for structure, modules, tests and code style.
+Start at `Docs/README.md`: find your task in its tables and open only that page. Don't read the rest of `Docs`.
+
+- Before changing code, read `STANDARDS.md`, and follow it for structure, modules, tests and code style.
+- Before deciding what something should do, read `BRIEF.md`: what Modelr is for, and the rules it keeps.
+- When you change what something does, change its page in `Docs` too.
 
 This folder can be moved. Use paths relative to it, never its full location.
 

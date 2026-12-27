@@ -1,6 +1,7 @@
 # Modelr: a desktop app for AI tools on a Mac
 
-What Modelr does. `STANDARDS.md` says how it is built.
+What Modelr is for, and the rules it keeps. `STANDARDS.md` says how it is built, and [Docs](Docs/README.md) how each part
+works now.
 
 ## What it's for
 
@@ -19,8 +20,7 @@ the files back. Each tool is a separate module. Adding one doesn't affect the ot
 
 The agent keeps working through its queue when the PC is off.
 
-The first five modules are Image, Sound, 3D model, Game-ready and Video, built in that order (`STANDARDS.md`). Playtest,
-Voice and Voice design came after them.
+What there is: [Docs/modules](Docs/modules/README.md).
 
 ## Nothing about one person's setup is in the code
 
@@ -36,16 +36,12 @@ in through the app. The code has no real values in it, not even as defaults or e
 
 ## Connection
 
-Set up in the app, under Settings:
+Set up in the app, under Settings: [Docs/connection.md](Docs/connection.md). The rules it keeps:
 
-1. **Details:** address, port, user, and the name you want for the alias.
-2. **Create alias:** shows exactly what it will add to your SSH config, then adds it after you agree. It keeps a backup,
-   writes only its own marked section, and never changes another entry. If the name is taken, it says so.
-3. **Create key:** for a Mac that doesn't accept a key from this PC yet. It makes one and opens a terminal to
-   copy it over. You type the Mac's password there, so Modelr never sees it.
-4. **Test connection:** says what works and what to fix.
-5. **Connect via SSH:** opens a terminal on the Mac, using the alias.
-6. **Install agent:** shows what it will do on the Mac, then does it after you agree.
+- It shows exactly what it will add to your SSH config, and adds it after you agree. It keeps a backup, writes only its own
+  marked section, and never changes another entry.
+- You type the Mac's password only in ssh's own window. Modelr never sees it.
+- Installing the agent shows what it will do on the Mac, and does it after you agree.
 
 A Mac's identity is confirmed the first time, and Modelr never turns that check off. If it changes later, Modelr stops and
 says so.
@@ -71,24 +67,7 @@ says so.
 
 ### API
 
-Use ids, never paths.
-
-| Call | Does |
-|---|---|
-| `GET /status` | Version and update, heat, free disk space, current job, language models in memory |
-| `GET /health` | The gauges, for the last few minutes |
-| `GET /update`, `POST /update/check`, `POST /update` | Which version, whether there is a newer one, what is holding it up; look now; install it |
-| `GET /modules` | Every module, its inputs, and whether it is ready |
-| `GET /modules/{id}/setup` | What setting it up would install and download |
-| `POST /jobs` | Queue a job: run a module, or set one up |
-| `GET /jobs`, `GET /jobs/{id}` | Queue and history |
-| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/move` | Manage the queue |
-| `POST /queue/pause`, `POST /queue/resume` | Hold or continue |
-| `GET /events` | Live updates (server-sent events): progress lines, state, heat, health |
-| `POST /files` | Send an input file from the PC |
-| `GET /files/{id}` | Fetch a result, with range support |
-| `GET /settings`, `PUT /settings` | The agent's settings |
-| `PUT /secrets/{name}`, `DELETE /secrets/{name}` | Set or remove a secret. There is no call to read one |
+Use ids, never paths. No call returns a secret. Every call: [Docs/agent/api.md](Docs/agent/api.md).
 
 ### Health
 

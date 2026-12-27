@@ -24,13 +24,8 @@
     <ProjectReference Include="..\Modelr.Modules.Fake\Modelr.Modules.Fake.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Temporary: goes with Tests/Golden. -->
-    <Compile Include="..\Golden\Golden.cs" Link="Golden\Golden.cs" />
-    <Compile Include="..\Golden\MacArea.cs" Link="Golden\MacArea.cs" />
-    <Compile Include="..\Golden\MacCommandTests.cs" Link="Golden\MacCommandTests.cs" />
-  </ItemGroup>
-  <ItemGroup>
     <Compile Include="..\Shared\LocalSite.cs" Link="LocalSite.cs" />
+    <Compile Include="..\Modelr.Core.Tests\RepositoryPaths.cs" Link="RepositoryPaths.cs" />
     <Compile Include="..\Shared\TestFolder.cs" Link="TestFolder.cs" />
     <Using Include="Modelr.TestSupport" />
   </ItemGroup>

@@ -1,7 +1,8 @@
 # Modelr standards
 
 How Modelr is built. Taken from Matt's other Avalonia apps (Klakr, NetWatchr, RingView, StreamWall) and ServerCenter's
-agent, all equally good references. Where this is silent, do what they do. `BRIEF.md` says what to build.
+agent, all equally good references. Where this is silent, do what they do. `BRIEF.md` says what to build, and
+[Docs](Docs/README.md) how each part works: open only the page you need.
 
 ## Layout
 
@@ -42,21 +43,13 @@ files, its tests.
 - Modules never call each other. Joining them up is a workflow that passes results along.
 - The contract tests run against every module found.
 
-| Module | Takes | Makes | Needs |
-|---|---|---|---|
-| Image | Prompt | 1024x1024 picture | mflux and its model (15 GB) |
-| Sound | Description, seconds, how many, effect or music, once or loop | Trimmed, leveled WAVs | Stable Audio 3 and its larger model, ffmpeg |
-| 3D model | Picture | Textured `.glb`, and the picture without its background | pixal3d.cpp and its models (8.4 GB) |
-| Game-ready | `.glb`, triangles, height | Light `.glb` | Blender 5.3+, its Python script |
-| Video | Prompt, optional starting picture | 4 second clip | ltx-2-mlx and its model (75 GB), ffmpeg |
-| Voice | A line, a recording of a voice and its words, takes, intensity, effect | Trimmed WAVs of the same loudness | mlx-audio, Qwen3-TTS (4.5 GB) or Chatterbox (3.2 GB), ffmpeg |
-| Voice design | A description of a voice, what it says, how many | Recordings of new voices, with their words inside, for Voice | mlx-audio, Qwen3-TTS VoiceDesign (4.5 GB), ffmpeg |
-| Playtest | A game's playtest build (`.zip`), what to test, how many runs | A report (`.html`) and its data (`.zip`) | Nothing |
+Which there are: [Docs/modules](Docs/modules/README.md). How to add one: [Docs/modules/adding.md](Docs/modules/adding.md).
 
-**A game for Playtest** is a zip with `playtest.json` at the top: `contract` (1), `name`, `version`, `platform` (`macos-arm64`),
-`program`. It is started with `-batchmode -nographics -logFile - -playtest <plan.json> -playtest-out <folder>`, prints
-`[playtest] progress 42` as it goes or `[playtest] failed: why`, writes `result.json` and ends with 0. The records in
-`Modelr.Modules.Playtest/Contract.cs` are the files. Nothing about one game belongs in the module.
+## Docs
+
+- A change to what something does changes its page in the same commit. `DocsTests` and `ModuleDocsTests` check what they can.
+- One page for one subject, and a fact on one page only. Start with what it is and which files hold it, and give an example.
+- Reference goes in `Docs`; `PROGRESS.md` holds only what is going on now.
 
 ## Code
 

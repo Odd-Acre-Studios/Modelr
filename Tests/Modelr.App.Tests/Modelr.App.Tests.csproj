@@ -32,12 +32,6 @@
     <ProjectReference Include="..\Modelr.Modules.Fake\Modelr.Modules.Fake.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Temporary: goes with Tests/Golden. -->
-    <Compile Include="..\Golden\Golden.cs" Link="Golden\Golden.cs" />
-    <Compile Include="..\Golden\WindowsArea.cs" Link="Golden\WindowsArea.cs" />
-    <Compile Include="..\Golden\WindowTests.cs" Link="Golden\WindowTests.cs" />
-  </ItemGroup>
-  <ItemGroup>
     <Compile Include="..\Shared\LocalSite.cs" Link="LocalSite.cs" />
     <Compile Include="..\Shared\TestFolder.cs" Link="TestFolder.cs" />
     <Using Include="Modelr.TestSupport" />

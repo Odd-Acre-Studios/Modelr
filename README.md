@@ -43,8 +43,7 @@ modelr make image "a red fox" --save-to foxes   # make it, watch it, and save it
 modelr help                                     # every command
 ```
 
-Ctrl+C stops watching; the Mac goes on. `modelr save` gets the results later. For scripts: 0 means it worked, 1 it didn't, 2 it was
-mistyped, and 130 it was stopped.
+Ctrl+C stops watching; the Mac goes on, and `modelr save` gets the results later. Every command: [Docs/cli](Docs/cli/README.md).
 
 ## Build
 
@@ -55,7 +54,7 @@ dotnet test --solution Modelr.slnx
 ./Scripts/run-agent.sh          # the agent on this computer, with a fake module to try it
 ```
 
-[BRIEF.md](BRIEF.md) says what it does, [STANDARDS.md](STANDARDS.md) how it's built, [PROGRESS.md](PROGRESS.md) where it's up
-to.
+[Docs](Docs/README.md) says how everything works, one short page for each thing. [BRIEF.md](BRIEF.md) says what it is for,
+[STANDARDS.md](STANDARDS.md) how it's built, and [PROGRESS.md](PROGRESS.md) where it's up to.
 
 MIT License. Copyright (c) 2026 Odd Acre Studios.
