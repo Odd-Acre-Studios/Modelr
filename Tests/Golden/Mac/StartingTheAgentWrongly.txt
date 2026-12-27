@@ -1,0 +1,26 @@
+== an option it doesn't know
+$ modelr --dance yes
+
+
+== errors
+Usage: modelr-agent --data <folder> [--port <number>] [--install <folder>] [--modules <extra folder>]...
+       modelr-agent status | health | check | update | version [--port <number>]
+
+== ends with
+2
+
+== asked the agent
+
+
+== no data folder
+$ modelr --port 5
+
+
+== errors
+Usage: modelr-agent --data <folder> [--port <number>] [--install <folder>] [--modules <extra folder>]...
+       modelr-agent status | health | check | update | version [--port <number>]
+
+== ends with
+2
+
+== asked the agent

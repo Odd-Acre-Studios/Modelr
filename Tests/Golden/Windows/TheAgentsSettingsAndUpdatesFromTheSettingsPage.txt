@@ -1,0 +1,60 @@
+== # a limit that isn't a number
+The download limit should be a whole number of megabits a second, or 0 for no limit.
+
+== sent to the agent
+
+== Make says
+
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+
+== remembered
+{"Models":{},"SaveTo":{}}
+
+== # the download limit, and the token saved and removed
+
+== sent to the agent
+PUT /settings {"heatLimit":2,"waitForPrograms":[],"earlierInstall":"ai-studio","downloadLimitMbps":50,"ollamaPort":11434}
+PUT /secrets/huggingface {"value":"hf_notarealtoken"}
+DELETE /secrets/huggingface
+
+== Make says
+
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+
+== remembered
+{"Models":{},"SaveTo":{}}
+
+== # an agent update that fails
+Version   <version>
+Newest    9.9.9, ready to install
+Checked   just now
+Holdup    The update didn't go in: No connection could be made because the target machine actively refused it. (127.0.0.1:1)
+
+== sent to the agent
+POST /update/check
+POST /update
+
+== Make says
+
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+
+== remembered
+{"Models":{},"SaveTo":{}}

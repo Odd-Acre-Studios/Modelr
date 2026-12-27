@@ -1,0 +1,91 @@
+== # an empty form
+
+== sent to the agent
+
+== Make says
+Some of the values need attention.
+prompt: This is needed.
+name: This is needed.
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+
+== remembered
+{"Models":{},"SaveTo":{}}
+
+== # a name and a number it doesn't take
+
+== sent to the agent
+
+== Make says
+Some of the values need attention.
+name: Use up to 80 letters, digits, - and _.
+count: This should be 5 or less.
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+
+== remembered
+{"Models":{},"SaveTo":{}}
+
+== # none at all
+
+== sent to the agent
+
+== Make says
+How many should be from 1 to 100.
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+
+== remembered
+{"Models":{},"SaveTo":{}}
+
+== # half a path to save to
+
+== sent to the agent
+
+== Make says
+Nothing was queued.
+save to: Give the whole path, such as D:\Games\Reports.
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+
+== remembered
+{"Models":{},"SaveTo":{}}
+
+== # a file where the folder should be
+
+== sent to the agent
+
+== Make says
+Nothing was queued.
+save to: That folder can't be used: Cannot create '<folder>\in-the-way' because a file or directory with the same name already exists.
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+<folder>\in-the-way: x
+
+== remembered
+{"Models":{},"SaveTo":{}}

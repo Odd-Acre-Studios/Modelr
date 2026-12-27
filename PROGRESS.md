@@ -18,6 +18,17 @@ Voice lines' recording; its words are kept inside the WAV (`Speech.WordsInAsync`
 (mlx-audio, running it, trimming, loudness) is `Speech` in the Kit. 0.15.2 keeps takes shorter than 0.4 seconds, such as a
 grunt: ffmpeg finds no loudness in so little sound, so they had been left out as silent.
 
+**Now: a command line for everything** (decided 2026-12-26). `modelr-cli.exe` on Windows, typed as `modelr`, runs every module.
+The desktop app and it share one client library with no screen code, over the agent's API; the Mac's commands are built the same
+way. Both use Spectre.Console and hold no logic. The GUI keeps the name Modelr on both, so a Mac one (`Modelr.app`) could come later.
+
+1. Golden tests of what it does now, in `Tests/Golden` (done, waiting on Matt). They don't cover `modelr health` live in a terminal.
+2. Move the logic out of the view models and the Mac's commands into the shared library. The app and the CLI open at once must not
+   lose each other's saved results (`ResultFiles` keeps its list in memory) or save one twice.
+3. The Mac's commands on Spectre.Console: same commands and exit codes; show Matt how the text changes.
+4. The Windows CLI, its options built from each module's description.
+5. Delete `Tests/Golden` and its lines in the two test projects.
+
 **Next, waiting on Matt:** making 100+ models in one go. Prompts already batch (one per line, one job each); pictures don't,
 as each job takes one file. Offered on 2026-12-20, no answer yet: choose many files at once (one job each), chained steps
 (prompts to pictures to 3D models to game-ready), or a `modelr queue` command on the Mac. Ask which, and what the models are

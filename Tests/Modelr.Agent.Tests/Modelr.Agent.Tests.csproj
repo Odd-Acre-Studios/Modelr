@@ -21,4 +21,10 @@
     <!-- Found by the agent like any other module, because it lands in the same folder. -->
     <ProjectReference Include="..\Modelr.Modules.Fake\Modelr.Modules.Fake.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Temporary: goes with Tests/Golden. -->
+    <Compile Include="..\Golden\Golden.cs" Link="Golden\Golden.cs" />
+    <Compile Include="..\Golden\MacArea.cs" Link="Golden\MacArea.cs" />
+    <Compile Include="..\Golden\MacCommandTests.cs" Link="Golden\MacCommandTests.cs" />
+  </ItemGroup>
 </Project>

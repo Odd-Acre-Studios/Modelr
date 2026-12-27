@@ -1,0 +1,59 @@
+== already up to date
+$ modelr update
+Already up to date (1.0.0).
+
+== ends with
+0
+
+== asked the agent
+POST /update
+
+
+== it goes in, after a job, through a restart
+$ modelr update
+checking for a newer version
+downloading 1.1.0
+1.1.0 is downloaded and waiting. A job is running.
+restarting into 1.1.0
+Updated from 1.0.0 to 1.1.0.
+
+== ends with
+0
+
+== asked the agent
+POST /update
+GET /update
+GET /update
+GET /update
+GET /update
+GET /update
+GET /update
+GET /update
+
+
+== the new version doesn't last, and it goes back
+$ modelr update
+restarting into 1.1.0
+Still on 1.0.0. 1.1.0 didn't start, so it went back.
+
+== ends with
+1
+
+== asked the agent
+POST /update
+GET /update
+GET /update
+GET /update
+
+
+== the download fails
+$ modelr update
+downloading 1.1.0
+Still on 1.0.0. The download failed.
+
+== ends with
+1
+
+== asked the agent
+POST /update
+GET /update

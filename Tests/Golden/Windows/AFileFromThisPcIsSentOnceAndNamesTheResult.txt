@@ -1,0 +1,69 @@
+== # a file of the wrong type
+
+== sent to the agent
+
+== Make says
+
+picture: This takes png files.
+
+== Results says
+
+
+== jobs on the Mac
+
+== on this PC, after fetching 0
+<folder>\Beaver Pelt.png: a picture
+<folder>\notes.txt: x
+
+== remembered
+{"Models":{},"SaveTo":{}}
+
+== # queued with a picture from this PC
+
+== sent to the agent
+POST /files?name=Beaver%20Pelt.png <68 bytes>
+POST /jobs {"module":"fake","kind":"run","values":{"prompt":"from my picture","name":"beaver-pelt-fake","do":"write","picture":"<id 1>","count":"1"},"times":1,"model":"quick"}
+
+== Make says
+Queued.
+
+== Results says
+
+beaver-pelt-fake.txt: , from my picture
+
+== jobs on the Mac
+Run fake quick Succeeded: count=1, do=write, name=beaver-pelt-fake, prompt=from my picture
+
+== on this PC, after fetching 1
+<folder>\Beaver Pelt.png: a picture
+<folder>\notes.txt: x
+<folder>\results\beaver-pelt-fake.txt: from my picture
+
+== remembered
+{"Models":{},"SaveTo":{}}
+
+== # and again
+
+== sent to the agent
+POST /jobs {"module":"fake","kind":"run","values":{"prompt":"again","name":"beaver-pelt-fake","do":"write","picture":"<id 1>","count":"1"},"times":1,"model":"quick"}
+
+== Make says
+Queued.
+
+== Results says
+
+beaver-pelt-fake-2.txt: , again
+beaver-pelt-fake.txt: , from my picture
+
+== jobs on the Mac
+Run fake quick Succeeded: count=1, do=write, name=beaver-pelt-fake, prompt=again
+Run fake quick Succeeded: count=1, do=write, name=beaver-pelt-fake, prompt=from my picture
+
+== on this PC, after fetching 2
+<folder>\Beaver Pelt.png: a picture
+<folder>\notes.txt: x
+<folder>\results\beaver-pelt-fake-2.txt: again
+<folder>\results\beaver-pelt-fake.txt: from my picture
+
+== remembered
+{"Models":{},"SaveTo":{}}

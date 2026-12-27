@@ -29,6 +29,12 @@ internal sealed class HoldingProxy : IDisposable
     /// <summary>Done once the app has been sent it after all.</summary>
     public Task Delivered => _delivered.Task;
 
+    /// <summary>Told of every request as the app makes it: how, where, and what with.</summary>
+    public Action<string, string, byte[]>? Seen { get; set; }
+
+    /// <summary>Answers in the agent's place, given how and where: a status and some JSON, or null to let the agent answer.</summary>
+    public Func<string, string, (int Status, string Json)?>? Instead { get; set; }
+
     /// <summary>Keeps back the next answer to this request, as it was when asked.</summary>
     public void HoldNext(string path) => Volatile.Write(ref _hold, path);
 
@@ -82,9 +88,19 @@ internal sealed class HoldingProxy : IDisposable
             string path = context.Request.RawUrl!;
             bool hold = Volatile.Read(ref _hold) is { } wanted && wanted == path && Interlocked.CompareExchange(ref _hold, null, wanted) == wanted;
             using var request = new HttpRequestMessage(new HttpMethod(context.Request.HttpMethod), path);
+            var body = new MemoryStream();
+            await context.Request.InputStream.CopyToAsync(body).ConfigureAwait(false);
+            Seen?.Invoke(context.Request.HttpMethod, path, body.ToArray());
+            if (Instead?.Invoke(context.Request.HttpMethod, path) is { } instead)
+            {
+                context.Response.StatusCode = instead.Status;
+                context.Response.ContentType = "application/json";
+                context.Response.Close(System.Text.Encoding.UTF8.GetBytes(instead.Json), willBlock: false);
+                return;
+            }
             if (context.Request.HasEntityBody)
             {
-                request.Content = new StreamContent(context.Request.InputStream);
+                request.Content = new ByteArrayContent(body.ToArray());
                 request.Content.Headers.TryAddWithoutValidation("Content-Type", context.Request.ContentType);
             }
             using HttpResponseMessage answer = await _agent.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
