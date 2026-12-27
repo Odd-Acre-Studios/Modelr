@@ -26,12 +26,12 @@ internal static class Program
                 Console.WriteLine("sleeping " + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
                 await Task.Delay(TimeSpan.FromSeconds(int.Parse(seconds, CultureInfo.InvariantCulture)));
                 return 0;
-            // Starts another that sleeps, and waits with it or leaves it behind.
+            // Starts another that sleeps, and waits with it, leaves it behind after a while, or is gone at once.
             case ["parent", var then]:
                 using (Process child = Start("sleep", "120"))
                 {
                     Console.WriteLine("child " + child.Id.ToString(CultureInfo.InvariantCulture));
-                    await Task.Delay(TimeSpan.FromSeconds(then == "leave" ? 2 : 120));
+                    await Task.Delay(TimeSpan.FromSeconds(then switch { "quit" => 0, "leave" => 2, _ => 120 }));
                 }
                 return 0;
             case ["read"]:

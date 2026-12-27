@@ -3,7 +3,9 @@ using System.Globalization;
 using System.Net;
 using Modelr.Agent.Programs;
 using Modelr.Core.Api;
+using Modelr.Core.Diagnostics;
 using Modelr.Core.Jobs;
+using Modelr.Core.Modules;
 
 namespace Modelr.Agent.Tests;
 
@@ -134,6 +136,29 @@ public sealed class JobTests
 
         child.IsRunning.Should().BeFalse("its parent had gone, but the agent had noted it");
         agent.Sink.Text.Should().Contain("program(s) a job left running");
+    }
+
+    /// <summary>
+    /// What it leaves behind is looked for twice a second, and a busy computer is slower than that. Windows still knows afterwards
+    /// who started what.
+    /// </summary>
+    [Fact]
+    public async Task OnWindowsAProgramStartedJustBeforeItsParentEndedIsStoppedToo()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Elsewhere, one whose parent has gone can't be traced back.");
+        var sink = new MemorySink();
+        var runner = new ProgramRunner(new DiagLog(sink, new LogRedactor()));
+        var tool = new ProgramStart("dotnet", [Path.Combine(AppContext.BaseDirectory, "Modelr.FakeTool.dll"), "parent", "quit"]);
+        // More than once: the very first look is slow enough to see it by luck.
+        for (int time = 1; time <= 3; time++)
+        {
+            ProcessIdentity? child = null;
+            await runner.RunAsync(tool, line => child ??= ProcessIdentity.Of(int.Parse(line["child ".Length..], CultureInfo.InvariantCulture)), Token);
+
+            child.Should().NotBeNull("it said which one it started");
+            child!.Value.IsRunning.Should().BeFalse("nothing a program started outlives it");
+        }
+        sink.Text.Should().Contain("program(s) a job left running");
     }
 
     [Fact]

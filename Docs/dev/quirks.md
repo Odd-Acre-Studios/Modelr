@@ -12,6 +12,7 @@ Each looked like a flaky test and was real.
 | GitHub's Windows machine froze in 6 of 10 runs (0.16.0) | Windows reuses process numbers, so the agent ended programs that weren't its own | `ProcessTableTests` |
 | "Couldn't be saved" was gone in seconds (0.16.1) | Each refresh cleared the message | `ResultMessageTests` |
 | A quick result could go to the wrong folder (0.17.0) | Another program saw it before its folder was recorded | `AResultIsNotSavedWhileAnotherProgramIsStillSayingWhereItGoes` |
+| 0.18.0's first two release runs: a job's leftover program kept running | On a busy machine no look fell between its start and its parent's end. On Windows there is now one more look at the end; on a Mac it can't be traced back | `OnWindowsAProgramStartedJustBeforeItsParentEndedIsStoppedToo` |
 
 Not explained: 0.15.0's first release run, "Waited too long until it connects"; and `ModelFilesAreCheckedAndADamagedOneIsNeverKept`, once on Linux on
 2026-12-26, before `LocalSite`.

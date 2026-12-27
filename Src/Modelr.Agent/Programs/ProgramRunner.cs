@@ -110,11 +110,11 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
         var clock = Stopwatch.StartNew();
         for (bool first = true; ; first = false)
         {
-            if (!process.HasExited)
-            {
+            // Windows still knows what an ended program started, so look once more for what came after the last look.
+            if (!process.HasExited || OperatingSystem.IsWindows())
                 Note(root, started);
+            if (!process.HasExited)
                 Kill(process);
-            }
             List<ProcessIdentity> left = [.. started.Where(p => p.IsRunning)];
             if (process.HasExited && left.Count == 0)
                 return;
