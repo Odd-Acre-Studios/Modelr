@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Modelr.Modules.Playtest;
 
@@ -18,11 +20,22 @@ internal sealed record Report(Batch Batch, IReadOnlyList<RunOutcome> Runs, bool 
         .wide { overflow-x: auto }
         """;
 
+    /// <summary>What the runs kept, for a game that keeps files.</summary>
+    public KeptSummary Kept { get; init; } = KeptSummary.Nothing;
+
     /// <summary>The game's numbers in the order it gave them, with each run's value.</summary>
     private IReadOnlyList<(string Name, double[] Values)> Numbers =>
         [.. Runs.SelectMany(r => r.Result?.Numbers ?? []).GroupBy(n => n.Name).Select(g => (g.Key, g.Select(n => n.Value).Order().ToArray()))];
 
-    public object Data() => new
+    public JsonObject Data()
+    {
+        JsonObject data = JsonSerializer.SerializeToNode(Played(), Contract.Json)!.AsObject();
+        if (Kept.Any)
+            data["keptFiles"] = JsonSerializer.SerializeToNode(Kept, Contract.Json);
+        return data;
+    }
+
+    private object Played() => new
     {
         Contract = Contract.Version,
         Game = Batch.Build.Name,
@@ -45,12 +58,47 @@ internal sealed record Report(Batch Batch, IReadOnlyList<RunOutcome> Runs, bool 
         AddOutcomes(page);
         AddNumbers(page);
         AddProblems(page);
+        AddKept(page);
         AddRuns(page);
         return page.Append("</body></html>\n").ToString();
     }
 
     public static string Time(TimeSpan time) => time.TotalMinutes < 1 ? $"{time.Seconds} seconds"
         : time.TotalHours < 1 ? $"{time.Minutes} min {time.Seconds} s" : $"{(int)time.TotalHours} h {time.Minutes} min";
+
+    public static string Size(long bytes) => bytes >= 1_000_000_000 ? FormattableString.Invariant($"{bytes / 1e9:0.#} GB")
+        : bytes >= 1_000_000 ? FormattableString.Invariant($"{bytes / 1e6:0.#} MB") : FormattableString.Invariant($"{Math.Ceiling(bytes / 1e3)} KB");
+
+    /// <summary>What became of the kept files, a line for each thing to know. None for a game that keeps no files.</summary>
+    public IEnumerable<string> AboutKept()
+    {
+        if (!Kept.Any)
+            yield break;
+        yield return Kept.Files == 0 ? "None of the files the runs kept are in the zip."
+            : $"The zip has {Kept.Files} files that {Kept.Runs} runs kept ({Size(Kept.Bytes)}), in a folder for each seed.";
+        if (Kept.CutOff.Count > 0)
+            yield return $"{Seeds(Kept.CutOff)} didn't finish: the files are as they were when the job was stopped.";
+        IGrouping<string, int>[] reasons = [.. Kept.LeftOut.GroupBy(l => l.Why, l => l.Seed).OrderByDescending(g => g.Count())];
+        foreach (IGrouping<string, int> reason in reasons.Take(ErrorsShown))
+            yield return $"Files left out, {Seeds(reason).ToLowerInvariant()}: {reason.Key}";
+        if (reasons.Length > ErrorsShown)
+            yield return $"And {reasons.Length - ErrorsShown} more reasons, in results.json.";
+    }
+
+    private static string Seeds(IEnumerable<int> seeds)
+    {
+        int[] each = [.. seeds.Distinct()];
+        return $"Seeds {string.Join(", ", each.Take(10))}{(each.Length > 10 ? " and more" : "")}";
+    }
+
+    private void AddKept(StringBuilder page)
+    {
+        if (!Kept.Any)
+            return;
+        page.Append("<h2>Kept files</h2>");
+        foreach (string line in AboutKept())
+            page.Append($"<p>{Safe(line)}</p>");
+    }
 
     private void AddOutcomes(StringBuilder page)
     {
@@ -83,7 +131,7 @@ internal sealed record Report(Batch Batch, IReadOnlyList<RunOutcome> Runs, bool 
         if (problems.Count == 0)
             page.Append("<p>None: no run failed, and the game had no errors.</p>");
         foreach (IGrouping<string, int> problem in problems.Take(ErrorsShown))
-            page.Append($"<p>Seeds {string.Join(", ", problem.Distinct().Take(10))}{(problem.Distinct().Count() > 10 ? " and more" : "")}:</p>")
+            page.Append($"<p>{Seeds(problem)}:</p>")
                 .Append($"<pre class=\"bad\">{Safe(problem.Key.Trim())}</pre>");
         if (problems.Count > ErrorsShown)
             page.Append($"<p>And {problems.Count - ErrorsShown} more kinds, in the zip.</p>");

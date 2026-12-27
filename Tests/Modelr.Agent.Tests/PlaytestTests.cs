@@ -41,8 +41,7 @@ public sealed class PlaytestTests
         job.Lines.Should().Contain(l => l.StartsWith("2 of 4 runs worked"));
         (await PageAsync(agent, job)).Should().Contain("The game crashed (it ended with 139).").And.Contain("The game ended without a result.");
         using ZipArchive zip = await ZipAsync(agent, job);
-        using var log = new StreamReader(zip.GetEntry("seed-2.log")!.Open());
-        (await log.ReadToEndAsync(Token)).Should().Contain("NullReferenceException in Dragon.Update");
+        (await TextAsync(zip, "seed-2.log")).Should().Contain("NullReferenceException in Dragon.Update");
     }
 
     [Fact]
@@ -115,6 +114,138 @@ public sealed class PlaytestTests
         job.Job.State.Should().Be(heat ? JobState.Failed : JobState.Canceled);
         job.Results.Should().HaveCount(2);
         (await PageAsync(agent, job)).Should().Contain("2 of 3 runs");
+    }
+
+    [Fact]
+    public async Task FilesAGameKeepsAreInTheZipInAFolderForEachSeed()
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        JobDetailView job = await PlayAsync(agent, "keep", runs: 6);
+
+        job.Job.State.Should().Be(JobState.Succeeded, job.Job.Message);
+        using ZipArchive zip = await ZipAsync(agent, job);
+        zip.Entries.Select(e => e.FullName).Should().BeEquivalentTo(
+            [.. Enumerable.Range(1, 6).SelectMany(seed => new[] { $"seed-{seed}/fights/a.tsv", $"seed-{seed}/empty.txt" }), "results.json"]);
+        (await TextAsync(zip, "seed-4/fights/a.tsv")).Should().Be("fight 4");
+        JsonElement kept = (await DataAsync(agent, job)).GetProperty("keptFiles");
+        kept.EnumerateObject().Select(p => p.Name).Should().Equal("runs", "files", "bytes", "cutOff", "leftOut");
+        kept.GetProperty("files").GetInt32().Should().Be(12);
+        kept.GetProperty("leftOut").GetArrayLength().Should().Be(0);
+        const string Said = "The zip has 12 files that 6 runs kept (1 KB), in a folder for each seed.";
+        job.Lines.Should().Contain(Said);
+        (await PageAsync(agent, job)).Should().Contain(Said);
+    }
+
+    [Fact]
+    public async Task AGameThatKeepsNothingGetsTheSameResultsAsEver()
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        JobDetailView job = await PlayAsync(agent, "crash2", runs: 3);
+
+        using ZipArchive zip = await ZipAsync(agent, job);
+        zip.Entries.Select(e => e.FullName).Should().Equal("results.json", "seed-2.log");
+        (await DataAsync(agent, job)).EnumerateObject().Select(p => p.Name).Should()
+            .Equal("contract", "game", "version", "scenario", "minutes", "repeatable", "seconds", "runs");
+        (await PageAsync(agent, job)).Should().NotContain("Kept files");
+        job.Lines.Should().NotContain(l => l.Contains("kept"));
+    }
+
+    [Fact]
+    public async Task AFailedRunsFilesAreKeptToo()
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        Module(agent).Patience = TimeSpan.FromSeconds(2);
+        JobDetailView job = await PlayAsync(agent, "keep crash2 freeze3", runs: 3);
+
+        job.Job.State.Should().Be(JobState.Succeeded, job.Job.Message);
+        using ZipArchive zip = await ZipAsync(agent, job);
+        zip.Entries.Select(e => e.FullName).Should().Contain(["seed-2/fights/a.tsv", "seed-2.log", "seed-3/fights/a.tsv", "seed-3.log"]);
+    }
+
+    [Theory]
+    [InlineData(50_000, 1_000_000, "Its files came to more than 50 KB, the most for one run")]
+    [InlineData(1_000_000, 100_000, "Its files didn't fit in the 100 KB for the whole job")]
+    public async Task ARunWhoseFilesDontFitKeepsNoneOfThemAndTheReportSaysSo(long forARun, long forTheJob, string why)
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        Module(agent).KeptLimits = Module(agent).KeptLimits with { Run = forARun, Job = forTheJob };
+        JobDetailView job = await PlayAsync(agent, "keep large2", runs: 3, copies: 1);
+
+        job.Job.State.Should().Be(JobState.Succeeded, job.Job.Message);
+        using ZipArchive zip = await ZipAsync(agent, job);
+        zip.Entries.Select(e => e.FullName).Should().Contain(["seed-1/fights/a.tsv", "seed-3/fights/a.tsv"])
+            .And.NotContain(name => name.StartsWith("seed-2/"));
+        JsonElement leftOut = (await DataAsync(agent, job)).GetProperty("keptFiles").GetProperty("leftOut").EnumerateArray().Single();
+        leftOut.GetProperty("seed").GetInt32().Should().Be(2);
+        leftOut.GetProperty("why").GetString().Should().StartWith(why);
+        job.Lines.Should().Contain(l => l.StartsWith("Files left out, seeds 2: " + why));
+        (await PageAsync(agent, job)).Should().Contain("Files left out, seeds 2: ");
+    }
+
+    [Theory]
+    [InlineData("keep link2", 6)]
+    [InlineData("keep1 keep3 all-link2", 4)]
+    public async Task LinksOutOfTheFolderAreNotFollowed(string scenario, int files)
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        JobDetailView job = await PlayAsync(agent, scenario, runs: 3);
+
+        job.Job.State.Should().Be(JobState.Succeeded, job.Job.Message);
+        using ZipArchive zip = await ZipAsync(agent, job);
+        zip.Entries.Should().HaveCount(files + 1, "only the game's own files and results.json are in it");
+        job.Lines.Should().Contain(l => l.StartsWith("Files left out, seeds 2: It kept links"));
+    }
+
+    [Theory]
+    [InlineData("a.tsv", "seed-7/a.tsv")]
+    [InlineData("..\\..\\a.tsv", "seed-7/.._.._a.tsv")]
+    [InlineData("C:a.tsv", "seed-7/C_a.tsv")]
+    [InlineData("..", "seed-7/__")]
+    public void ANameInTheZipNeverLeadsOutOfItsFolder(string name, string expected) => KeptFiles.EntryName(7, [name]).Should().Be(expected);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task KeptFilesOfACanceledJobAreInItsZip(bool timeLeft)
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        if (!timeLeft)
+            Module(agent).KeptLimits = Module(agent).KeptLimits with { AfterStop = TimeSpan.Zero };
+        string id = await QueueAsync(agent, "keep freeze3", runs: 3, copies: 1);
+        await agent.LineAsync(id, "Run 2 of 3");
+        string kept = Path.Combine(agent.Folder, "work", id, "run-3", "keep", "empty.txt");
+        await TestAgent.UntilAsync(() => Task.FromResult(File.Exists(kept)), "the third run has kept its files");
+        await agent.PostAsync($"/jobs/{id}/cancel");
+
+        JobDetailView job = await agent.FinishedAsync(id);
+        job.Job.State.Should().Be(JobState.Canceled);
+        using ZipArchive zip = await ZipAsync(agent, job);
+        zip.Entries.Select(e => e.FullName).Should().Contain(["seed-1/fights/a.tsv", "seed-2/fights/a.tsv", "results.json"]);
+        zip.Entries.Any(e => e.FullName == "seed-3/fights/a.tsv").Should().Be(timeLeft);
+        job.Lines.Should().Contain(l => l.StartsWith(timeLeft ? "Seeds 3 didn't finish" : "Files left out, seeds 3: The job was being stopped"));
+        (await DataAsync(agent, job)).GetProperty("runs").GetArrayLength().Should().Be(2);
+    }
+
+    /// <summary>A disk that fills up while a run's files are packed, or only at the very end.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(300)]
+    [InlineData(1000)]
+    public async Task ResultsAreSafeWhenTheKeptFilesCantBePacked(int room)
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        Module(agent).CreateKeptZip = path => new FullDisk(path, room);
+        JobDetailView job = await PlayAsync(agent, "keep crash2", runs: 3);
+
+        job.Job.State.Should().Be(JobState.Succeeded, job.Job.Message);
+        using ZipArchive zip = await ZipAsync(agent, job);
+        zip.Entries.Select(e => e.FullName).Should().Equal("results.json", "seed-2.log");
+        JsonElement data = await DataAsync(agent, job);
+        data.GetProperty("runs").GetArrayLength().Should().Be(3);
+        data.GetProperty("keptFiles").GetProperty("leftOut").EnumerateArray().Select(l => l.GetProperty("seed").GetInt32()).Should().Equal(1, 2, 3);
+        job.Lines.Should().Contain("The files the runs kept couldn't be packed: The disk is full.")
+            .And.Contain("None of the files the runs kept are in the zip.");
+        (await PageAsync(agent, job)).Should().Contain("None of the files the runs kept are in the zip.");
     }
 
     [Fact]
@@ -207,6 +338,12 @@ public sealed class PlaytestTests
     private static async Task<ZipArchive> ZipAsync(TestAgent agent, JobDetailView job) =>
         new(new MemoryStream(await agent.Http.GetByteArrayAsync("/files/" + Result(job, ".zip"), Token)));
 
+    private static async Task<string> TextAsync(ZipArchive zip, string name)
+    {
+        using var reader = new StreamReader(await zip.GetEntry(name)!.OpenAsync(Token));
+        return await reader.ReadToEndAsync(Token);
+    }
+
     private static async Task<JsonElement> DataAsync(TestAgent agent, JobDetailView job)
     {
         using ZipArchive zip = await ZipAsync(agent, job);
@@ -215,4 +352,15 @@ public sealed class PlaytestTests
     }
 
     private static string Result(JobDetailView job, string type) => job.Results.Single(r => r.Name.EndsWith(type, StringComparison.Ordinal)).Id;
+
+    /// <summary>A file on a disk with room for only so many bytes.</summary>
+    private sealed class FullDisk(string path, int room) : FileStream(path, FileMode.Create)
+    {
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            if (Position + count > room)
+                throw new IOException("The disk is full.");
+            base.Write(buffer, offset, count);
+        }
+    }
 }

@@ -12,6 +12,9 @@ internal static class Contract
     public const string ManifestName = "playtest.json";
     public const string ResultName = "result.json";
 
+    /// <summary>A folder a game may make next to its result. What is in it goes into the zip with the results.</summary>
+    public const string KeepName = "keep";
+
     /// <summary>What the lines meant for us start with. The game's other output is only kept in case it goes wrong.</summary>
     public const string Ours = "[playtest] ";
 

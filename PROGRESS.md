@@ -2,7 +2,7 @@
 
 What is going on now. How things work is in [Docs](Docs/README.md), and why in [Docs/dev/decisions.md](Docs/dev/decisions.md).
 
-**Newest release:** 0.17.0, 2026-12-27: every module from a terminal on Windows, with `modelr`.
+**Newest release:** 0.18.0, 2026-12-27: a game can keep files, such as its own logs, from a playtest.
 
 **Now:** nothing being built. The command line for everything (decided 2026-12-26) is finished: the shared library, the Mac's commands,
 the Windows ones, and these docs. The golden tests that guarded the move are gone, and what only they covered is in the

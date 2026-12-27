@@ -63,6 +63,14 @@ internal static class Program
             Console.WriteLine("[playtest] failed: 'moon=9' isn't something this game can test.");
             return 3;
         }
+        if (Told("keep"))
+            Keep(folder, seed);
+        if (Told("large"))
+            await File.WriteAllBytesAsync(Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "keep")).FullName, "large.bin"), new byte[100_000]);
+        if (Told("link"))
+            await LinkAsync(Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "keep")).FullName, "out"), AppContext.BaseDirectory);
+        if (Told("all-link"))
+            await LinkAsync(Path.Combine(folder, "keep"), AppContext.BaseDirectory);
         if (Told("crash"))
         {
             Console.Error.WriteLine("NullReferenceException in Dragon.Update");
@@ -93,6 +101,28 @@ internal static class Program
         }));
         Console.WriteLine("[playtest] done");
         return 0;
+    }
+
+    private static void Keep(string folder, int seed)
+    {
+        string fights = Directory.CreateDirectory(Path.Combine(folder, "keep", "fights")).FullName;
+        File.WriteAllText(Path.Combine(fights, "a.tsv"), "fight " + seed.ToString(CultureInfo.InvariantCulture));
+        File.WriteAllText(Path.Combine(folder, "keep", "empty.txt"), "");
+    }
+
+    /// <summary>A link to a folder. Windows lets anyone make a junction, but not a symbolic link.</summary>
+    private static async Task LinkAsync(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+        using Process made = Process.Start(new ProcessStartInfo("cmd.exe")
+        {
+            ArgumentList = { "/c", "mklink", "/J", link, Path.TrimEndingDirectorySeparator(target) }, UseShellExecute = false,
+        })!;
+        await made.WaitForExitAsync();
     }
 
     private static Process Start(params string[] args)

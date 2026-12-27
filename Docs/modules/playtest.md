@@ -3,7 +3,7 @@
 Runs a game that can play itself, many times, and reports what happened.
 
 **Code:** `Src/Modules/Modelr.Modules.Playtest`: `PlaytestModule.cs` (the batch), `GameRun.cs` (one run), `GameBuild.cs` (the zip),
-`Contract.cs` (the files shared with a game).
+`KeptFiles.cs` (files a game keeps), `Contract.cs` (the files shared with a game).
 
 | Option | Takes | Usually |
 |---|---|---|
@@ -20,7 +20,8 @@ modelr make playtest --build D:\Games\Builds\mygame-playtest.zip --scenario "lan
 modelr make playtest --build mygame-playtest.zip --runs 1 --seed 57     # play one run again
 ```
 
-It makes an `.html` report, and a `.zip` with `results.json` and the last output of each run that failed.
+It makes an `.html` report, and a `.zip` with `results.json` and the last output of each run that failed. Files the game
+[kept](#files-a-game-keeps) are in the `.zip` too.
 
 ## What it does
 
@@ -72,3 +73,30 @@ At the end it writes `result.json` into the folder and ends with 0:
 
 `fingerprint` is the same for two runs that went exactly the same way. Exit code 3 means the game refused; any other but 0 counts as a
 crash. Nothing about one game belongs in the module.
+
+## Files a game keeps
+
+The folder of a run is deleted when it ends. A game that wants to keep files, such as its own logs, puts them in a folder named
+`keep` inside it, next to `result.json`. They go into the `.zip` in a folder for each seed:
+
+```text
+results.json
+seed-57.log
+seed-57/fights/a.tsv.gz
+```
+
+- **Whichever way a run ends**, its files are kept: with a result, crashed, refused, frozen, or cut off because the job was stopped.
+  Write them as you go. The short runs that try the game out keep nothing.
+- **Limits:** 500 MB for one run and 2 GB for all of them, before packing. A small file counts as 4 KB. A run whose files don't fit
+  keeps none of them, and the runs after it still can. The same goes when less than 1 GB of the disk would be left.
+- **When a job is stopped**, runs are packed for 5 more seconds.
+- **Links** aren't followed. Characters that Windows doesn't allow in a name become `_`.
+- **Kept files never fail a run or a job.** If the disk fails while packing, the results are saved without them.
+
+What was kept and left out is in the job's output, in the report, and in `results.json`, only when a game kept something:
+
+```json
+"keptFiles": { "runs": 1, "files": 1, "bytes": 5120, "cutOff": [], "leftOut": [{ "seed": 58, "why": "Its files came to more than ..." }] }
+```
+
+`cutOff` has the seeds that were still being played when the job was stopped. They aren't in `runs`.
