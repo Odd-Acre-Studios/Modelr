@@ -87,7 +87,7 @@ internal sealed class LocalAgent : IAsyncDisposable
     {
         await StopAsync();
         _releases?.Close();
-        Directory.Delete(_folder, recursive: true);
+        await TestFolder.DeleteAsync(_folder);
     }
 
     private sealed class Quiet : IDiagSink

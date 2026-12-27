@@ -332,18 +332,22 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
             return;
         _saving = true;
         string note = "";
+        bool saved = false;
         try
         {
             while (Results.FirstOrDefault(r => !r.IsSaved && r.OnMac && host.Keeper.FolderFor(r.File).Length > 0) is { } next && host.Link.Client is { } client)
             {
                 (string? path, string? said) = await host.Keeper.SaveAsync(client, next.File, CancellationToken.None);
                 note = said ?? note;
+                saved = true;
                 if (path is not null)
                     next.Saved(path);
                 else
                     Results.Remove(next); // removed meanwhile
             }
-            Message = note;
+            // This runs at every refresh, mostly with nothing to save: what was said stays until there is something newer to say.
+            if (saved)
+                Message = note;
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {

@@ -72,10 +72,11 @@ made from, before building.
   themselves (a tooltip or a button still off taking a click, a port taken (`LocalSite` now tries another), a leftover event taking the window thread). Not
   explained: 0.15.0's first release run, "Waited too long until it connects". A wait that runs out now says how things stood. Nor for certain:
   `ModelFilesAreCheckedAndADamagedOneIsNeverKept` failing once on Linux on 2026-12-26, before `LocalSite`; its message was lost.
-- From the golden tests on (2026-12-26), GitHub's Windows machine often stopped answering in the middle of the tests, with no log
-  at all; the commits before them always passed. Likely cause, fixed in 0.16.0: `ProcessTable` went by parent numbers alone,
-  which Windows gives out again, so the agent could end programs that weren't its own (`ProcessTableTests`). Only the agent on
-  Windows, so only tests. If it happens again, that wasn't all of it.
+- 0.16.0: from the golden tests on, GitHub's Windows machine stopped answering in 6 of 10 test runs, with no log at all. Not since:
+  `ProcessTable` went by parent numbers alone, which Windows gives out again, so the agent could end programs that weren't its
+  own (`ProcessTableTests`). Only the agent on Windows, so only tests.
+- 0.16.1: a message on Results was wiped at the next look at the list, so "couldn't be saved in ..." was gone in seconds and
+  "couldn't be deleted on the Mac" was never seen (`ResultMessageTests`).
 - Every workflow job has a time limit (20 to 45 minutes), after a release once hung in its tests for over 15.
 - Blender (5.2 on Windows) now and then crashes in OpenVDB while rebuilding a surface; Game-ready tries once more.
 - The progress bars' shares are estimates from each tool's source, not timed on the Mac.

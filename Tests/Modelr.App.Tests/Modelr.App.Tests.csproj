@@ -39,6 +39,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\LocalSite.cs" Link="LocalSite.cs" />
+    <Compile Include="..\Shared\TestFolder.cs" Link="TestFolder.cs" />
     <Using Include="Modelr.TestSupport" />
   </ItemGroup>
 </Project>

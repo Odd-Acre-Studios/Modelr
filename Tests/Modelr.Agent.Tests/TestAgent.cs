@@ -128,7 +128,7 @@ internal sealed class TestAgent : IAsyncDisposable
         Http.Dispose();
         await Host.DisposeAsync();
         if (_ownsFolder)
-            Directory.Delete(Folder, recursive: true);
+            await TestFolder.DeleteAsync(Folder);
     }
 }
 

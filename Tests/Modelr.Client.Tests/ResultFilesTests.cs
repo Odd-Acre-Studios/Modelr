@@ -41,5 +41,19 @@ public sealed class ResultFilesTests : IDisposable
         new ResultFiles(index).FolderOf("job-0001").Should().BeNull("it is the oldest of too many");
     }
 
+    /// <summary>The tests' own cleaning up, which failed on GitHub over a file Windows still held for a moment.</summary>
+    [Fact]
+    public async Task ATestFolderHeldForAMomentIsStillDeleted()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(_folder, "held")).FullName;
+        var held = new FileStream(Path.Combine(folder, "check.cpp"), FileMode.Create, FileAccess.Write, FileShare.None);
+        Task deleting = TestFolder.DeleteAsync(folder);
+        if (OperatingSystem.IsWindows())
+            deleting.IsCompleted.Should().BeFalse("Windows won't delete an open file");
+        await held.DisposeAsync();
+        await deleting;
+        Directory.Exists(folder).Should().BeFalse();
+    }
+
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 }
