@@ -1,12 +1,11 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Modelr.App.Services;
+using Modelr.Client;
 using Modelr.Core.Api;
 using Modelr.Core.Jobs;
 using Modelr.Core.Modules;
-using Modelr.Platform;
 
 namespace Modelr.App.ViewModels;
 
@@ -93,55 +92,18 @@ public sealed class ChoiceInputViewModel(InputDescription input) : InputViewMode
     public IReadOnlyList<string> Choices => Input.Choices;
 }
 
-/// <summary>
-/// A file an input can take: one already on the Mac, or one on this PC, which is sent to the Mac when the job is queued.
-/// Once sent it stays sent, so queuing again doesn't send it again.
-/// </summary>
-public sealed class FileChoice
-{
-    private FileChoice(FileView? onMac, string? onPc) => (OnMac, OnPc) = (onMac, onPc);
-
-    public FileView? OnMac { get; private set; }
-
-    public string? OnPc { get; }
-
-    public string Name => OnMac?.Name ?? Path.GetFileName(OnPc!);
-
-    /// <summary>Beside its name in the list.</summary>
-    public string Where => OnPc is not null ? (OnMac is null ? "on this PC, sent when you make it" : "from this PC")
-        : OnMac is { FromPc: true } ? "sent from this PC" : "";
-
-    public bool NeedsSending => OnMac is null;
-
-    public static FileChoice Mac(FileView file) => new(file, null);
-
-    public static FileChoice Pc(string path) => new(null, path);
-
-    public void Sent(FileView file) => OnMac = file;
-
-    /// <summary>Its copy on the Mac was deleted: it is sent again when next used.</summary>
-    public void Unsent() => OnMac = null;
-}
-
 /// <summary>A file: one of the results already on the Mac, or one chosen on this PC, of a type it takes.</summary>
 public sealed partial class FileInputViewModel(InputDescription input, IEnumerable<FileChoice> choices, MakeViewModel make) : InputViewModel(input)
 {
-    public ObservableCollection<FileChoice> Files { get; } = [.. choices.Where(c => Takes(input, c.Name))];
+    public ObservableCollection<FileChoice> Files { get; } = [.. choices.Where(c => FileChoice.Takes(input, c.Name))];
 
     [ObservableProperty]
     public partial FileChoice? Chosen { get; set; }
 
-    public string Takes() => string.Join(", ", Input.Accepts);
-
-    public static bool Takes(InputDescription input, FileView file) => Takes(input, file.Name);
-
-    public static bool Takes(InputDescription input, string name) =>
-        input.Accepts.Contains(Path.GetExtension(name).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
-
     /// <summary>Lists what can be chosen now: new ones join at the top, deleted ones go, and what is chosen stays if it can.</summary>
     public void Show(IEnumerable<FileChoice> choices)
     {
-        List<FileChoice> now = [.. choices.Where(c => Takes(Input, c.Name))];
+        List<FileChoice> now = [.. choices.Where(c => FileChoice.Takes(Input, c.Name))];
         foreach (FileChoice gone in Files.Where(f => !now.Contains(f)).ToList())
         {
             if (Chosen == gone)
@@ -176,7 +138,7 @@ public sealed partial class FileInputViewModel(InputDescription input, IEnumerab
 }
 
 /// <summary>One model a module can use, what it is, and whether it is set up on the Mac.</summary>
-public sealed class ModelChoiceViewModel(ModelDescription model, ModelView? view)
+public sealed class ModelChoiceViewModel(ModelDescription model, IReadOnlyList<RequirementView> missing)
 {
     public ModelDescription Model { get; } = model;
 
@@ -188,14 +150,11 @@ public sealed class ModelChoiceViewModel(ModelDescription model, ModelView? view
 
     public IReadOnlyList<ModelFact> Facts => Model.Facts;
 
-    /// <summary>What it needs as well. An older agent doesn't say: then it counts as set up whenever its module is.</summary>
-    public IReadOnlyList<RequirementView> Missing { get; } = view?.Missing ?? [];
-
-    public bool IsReady => Missing.Count == 0;
+    public bool IsReady => missing.Count == 0;
 
     public string State => IsReady
         ? "Set up"
-        : "Needs setting up, about " + Sizes.Bytes(Missing.Sum(r => r.DownloadBytes));
+        : "Needs setting up, about " + SizeText.Of(missing.Sum(r => r.DownloadBytes));
 }
 
 /// <summary>Choosing a module, filling in its form, and queuing it, or setting it up first.</summary>
@@ -243,22 +202,22 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     {
         if (_showingModels || value is null || Selected is not { } module)
             return;
-        host.Log.UserAction($"choose the {value.Id} model for {module.Module.Id}");
-        host.Change(s => s with { Models = new Dictionary<string, string>(s.Models) { [module.Module.Id] = value.Id } });
+        host.Making.RememberModel(module.Module.Id, value.Id);
     }
 
     /// <summary>The module's models, keeping the one chosen: the one picked before, else the first set up, else its first.</summary>
     private void ShowModels()
     {
-        string? keep = ChosenModel?.Id ?? (Selected is { } module ? host.Settings.Models.GetValueOrDefault(module.Module.Id) : null);
+        string? keep = ChosenModel?.Id ?? (Selected is { } module ? host.Making.RememberedModel(module.Module.Id) : null);
         _showingModels = true;
         try
         {
             Models.Clear();
             ModuleView? view = Selected?.Module;
             foreach (ModelDescription model in view?.Description?.Models ?? [])
-                Models.Add(new ModelChoiceViewModel(model, view!.Models.FirstOrDefault(m => m.Id == model.Id)));
-            ChosenModel = Models.FirstOrDefault(m => m.Id == keep) ?? Models.FirstOrDefault(m => m.IsReady) ?? Models.FirstOrDefault();
+                Models.Add(new ModelChoiceViewModel(model, Readiness.MissingFor(view!, model.Id)));
+            string? use = view is null ? null : Readiness.ModelFor(view, keep);
+            ChosenModel = Models.FirstOrDefault(m => m.Id == use);
         }
         finally
         {
@@ -273,14 +232,14 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
 
     /// <summary>The modules that take a file of this type, by id and name, for "Use in".</summary>
     public IReadOnlyList<ModuleItemViewModel> ThatTake(FileView file) => [.. Modules.Where(m => m.Module.State != ModuleState.Unavailable
-        && (m.Module.Description?.Inputs.Any(i => i.Type == InputType.File && FileInputViewModel.Takes(i, file)) ?? false))];
+        && (m.Module.Description?.Inputs.Any(i => i.Type == InputType.File && FileChoice.Takes(i, file.Name)) ?? false))];
 
     /// <summary>Opens a module with this file as its input, ready to fill in the rest.</summary>
     public void Use(ModuleItemViewModel module, FileView file)
     {
         host.Log.UserAction($"use a result in {module.Module.Id}");
         Selected = module;
-        if (Inputs.OfType<FileInputViewModel>().FirstOrDefault(i => FileInputViewModel.Takes(i.Input, file)) is { } input)
+        if (Inputs.OfType<FileInputViewModel>().FirstOrDefault(i => FileChoice.Takes(i.Input, file.Name)) is { } input)
             input.Choose(MacChoice(file));
         Say($"Using {file.Name}.");
     }
@@ -290,9 +249,9 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     {
         if (AskForFile is null || await AskForFile(input) is not { } path)
             return;
-        if (!FileInputViewModel.Takes(input.Input, path))
+        if (FileChoice.Problem(input.Input, path) is { } problem)
         {
-            input.Problem = $"This takes {input.Takes()} files.";
+            input.Problem = problem;
             return;
         }
         host.Log.UserAction("choose a file on this PC");
@@ -302,33 +261,6 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         input.Choose(choice);
         input.Problem = null;
         Say("");
-    }
-
-    /// <summary>
-    /// Sends the files chosen on this PC that aren't on the Mac yet, as the first part of making. False, having said why,
-    /// if one couldn't be sent.
-    /// </summary>
-    private async Task<bool> SendChosenAsync(AgentClient client)
-    {
-        foreach (FileInputViewModel input in Inputs.OfType<FileInputViewModel>().Where(i => i.Chosen is { NeedsSending: true }))
-        {
-            FileChoice choice = input.Chosen!;
-            host.Log.UserAction("send a file from this PC");
-            Say($"Sending {choice.Name} to the Mac...");
-            try
-            {
-                choice.Sent(await Task.Run(() => client.UploadAsync(choice.OnPc!, CancellationToken.None)));
-            }
-            catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
-            {
-                input.Problem = $"{choice.Name} couldn't be sent: {exception.Message}";
-                Say("Nothing was queued.", problem: true);
-                return false;
-            }
-        }
-        foreach (FileInputViewModel input in Inputs.OfType<FileInputViewModel>())
-            input.Refresh();
-        return true;
     }
 
     [ObservableProperty]
@@ -355,66 +287,21 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         SaveToProblem = null;
     }
 
-    /// <summary>
-    /// The folder to save to, made if it isn't there and remembered for this module; or null, having said why it can't be used.
-    /// Found out now, and not once the result is made.
-    /// </summary>
-    private string? UseSaveTo(string module)
-    {
-        // Windows' "Copy as path" puts quotes around it.
-        string folder = SaveTo.Trim().Trim('"');
-        SaveToProblem = null;
-        if (folder.Length > 0)
-        {
-            if (!Path.IsPathFullyQualified(folder))
-            {
-                SaveToProblem = @"Give the whole path, such as D:\Games\Reports.";
-                return null;
-            }
-            try
-            {
-                Directory.CreateDirectory(folder);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-            {
-                SaveToProblem = "That folder can't be used: " + exception.Message;
-                return null;
-            }
-        }
-        SaveTo = folder;
-        if (host.Settings.SaveTo.GetValueOrDefault(module, "") != folder)
-        {
-            Dictionary<string, string> all = new(host.Settings.SaveTo) { [module] = folder };
-            if (folder.Length == 0)
-                all.Remove(module);
-            host.Change(s => s with { SaveTo = all });
-        }
-        return folder;
-    }
-
     [ObservableProperty]
     public partial string Message { get; private set; } = "";
 
     [ObservableProperty]
     public partial bool IsProblem { get; private set; }
 
-    /// <summary>Whether it can be used now, with the model chosen.</summary>
-    public bool IsReady => Selected?.Module is { State: not ModuleState.Unavailable } module && module.Missing.Count == 0
-        && (ChosenModel?.IsReady ?? module.State == ModuleState.Ready);
+    private Readiness? Now => Selected is { } module ? new Readiness(module.Module, ChosenModel?.Id) : null;
 
-    public bool NeedsSetup => Selected?.Module.State != ModuleState.Unavailable && Selected is not null && !IsReady;
+    /// <summary>Whether it can be used now, with the model chosen.</summary>
+    public bool IsReady => Now is { IsReady: true };
+
+    public bool NeedsSetup => Now is { NeedsSetup: true };
 
     /// <summary>What setting it up does, for the model chosen, and roughly how much it downloads.</summary>
-    public string SetupPlan => Selected?.Module switch
-    {
-        { State: ModuleState.Unavailable } module => "It can't be used: " + module.Problem,
-        { } module when NeedsSetup => Plan([.. module.Missing, .. ChosenModel?.Missing ?? []]),
-        _ => "",
-    };
-
-    private static string Plan(IReadOnlyList<RequirementView> missing) =>
-        string.Join("\n", missing.Select(r => "- " + r.Plan))
-        + $"\n\nAbout {Sizes.Bytes(missing.Sum(r => r.DownloadBytes))} in all.";
+    public string SetupPlan => Now?.Plan ?? "";
 
     public string Title => Selected?.Name ?? "";
 
@@ -486,19 +373,18 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
             Inputs.Clear();
             Message = "";
             SaveToProblem = null;
-            SaveTo = host.Settings.SaveTo.GetValueOrDefault(Selected?.Module.Id ?? "", "");
-            bool first = true;
+            SaveTo = host.Making.RememberedFolder(Selected?.Module.Id ?? "");
+            InputDescription? prompt = Selected?.Module.Description is { } description ? Making.PromptOf(description) : null;
             foreach (InputDescription input in Selected?.Module.Description?.Inputs ?? [])
             {
                 Inputs.Add(input.Type switch
                 {
-                    InputType.Text => new TextInputViewModel(input, isPrompt: first),
+                    InputType.Text => new TextInputViewModel(input, isPrompt: input == prompt),
                     InputType.Choice => new ChoiceInputViewModel(input),
                     InputType.File => new FileInputViewModel(input, Choices(), this),
                     InputType.Name => new NameInputViewModel(input),
                     _ => new InputViewModel(input),
                 });
-                first &= input.Type != InputType.Text;
             }
         }
         foreach (InputViewModel input in Inputs)
@@ -517,60 +403,21 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     {
         if (Selected?.Module.Description is not { } module || host.Link.Client is not { } client)
             return;
-        foreach (InputViewModel input in Inputs)
-            input.Problem = null;
-        if (!int.TryParse(HowMany.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int times) || times is < 1 or > JobRules.MostAtOnce)
+        ShowProblems(new Dictionary<string, string>());
+        MakeOutcome outcome = await host.Making.MakeAsync(client, new MakeRequest(module)
         {
-            Say($"How many should be from 1 to {JobRules.MostAtOnce}.", problem: true);
-            return;
-        }
-        if (UseSaveTo(module.Id) is not { } folder)
-        {
-            Say("Nothing was queued.", problem: true);
-            return;
-        }
-        // Files chosen on this PC go to the Mac first, as part of making: one click, not two.
-        if (!await SendChosenAsync(client))
-            return;
-        InputViewModel? promptInput = Inputs.OfType<TextInputViewModel>().FirstOrDefault(i => i.IsPrompt);
-        IReadOnlyList<string> prompts = promptInput is null ? [""] : Prompts.Split(promptInput.Value) is { Count: > 0 } lines ? lines : [""];
-        // A name left empty is the suggested one: for several prompts, each its own.
-        List<Dictionary<string, string>> jobs = [.. prompts.Select(prompt => Inputs.ToDictionary(i => i.Input.Id, i =>
-            i == promptInput ? prompt
-            : i is NameInputViewModel name && name.Value.Trim().Length == 0 ? SuggestName(prompt)
-            : i.Value.Trim()))];
-
-        // Checked here first, by the same rules as on the Mac, so a mistake shows at once and nothing is half queued.
-        CheckedValues check = ValueRules.Check(module, jobs[0]);
-        if (check.Problems.Count > 0)
-        {
-            Show(check.Problems);
-            return;
-        }
-        host.Log.UserAction($"queue {jobs.Count * times} {module.Id} job(s)");
-        int queued = 0;
-        try
-        {
-            foreach (Dictionary<string, string> values in jobs)
-            {
-                (IReadOnlyList<JobView> added, ApiProblem? problem) = await client.QueueAsync(new NewJob(module.Id) { Values = values, Times = times, Model = ChosenModel?.Id }, CancellationToken.None);
-                if (problem is not null)
-                {
-                    Show(problem.Fields ?? new Dictionary<string, string>());
-                    Say((queued > 0 ? $"{queued} queued, then: " : "") + problem.Message, problem: true);
-                    return;
-                }
-                host.Results.SendTo(folder, added.Select(a => a.Job.Id));
-                queued += added.Count;
-            }
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
-        {
-            string why = exception is AgentException ? exception.Message : "The connection was lost.";
-            Say((queued > 0 ? $"{queued} queued, then: " : "Nothing was queued. ") + why, problem: true);
-            return;
-        }
-        Say(queued == 1 ? "Queued." : $"Queued {queued}.");
+            Values = Inputs.Where(i => i is not FileInputViewModel).ToDictionary(i => i.Input.Id, i => i.Value),
+            Files = ChosenFiles(),
+            HowMany = HowMany,
+            SaveTo = SaveTo,
+            Model = ChosenModel?.Id,
+        }, doing => Say(doing), CancellationToken.None);
+        SaveTo = outcome.SaveTo ?? SaveTo;
+        SaveToProblem = outcome.SaveToProblem;
+        foreach (FileInputViewModel input in Inputs.OfType<FileInputViewModel>())
+            input.Refresh();
+        ShowProblems(outcome.Fields);
+        Say(outcome.Message, outcome.IsProblem);
     }
 
     [RelayCommand]
@@ -578,41 +425,25 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
     {
         if (Selected is not { } module || host.Link.Client is not { } client)
             return;
-        host.Log.UserAction("set up " + module.Module.Id);
-        try
-        {
-            (_, ApiProblem? problem) = await client.QueueAsync(new NewJob(module.Module.Id) { Kind = JobKind.Setup, Model = ChosenModel?.Id }, CancellationToken.None);
-            Say(problem?.Message ?? "Setting it up. The Queue page shows how it goes.", problem is not null);
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
-        {
-            Say(exception is AgentException ? exception.Message : "The connection was lost. Try again once it's back.", problem: true);
-        }
+        MakeOutcome outcome = await host.Making.SetUpAsync(client, module.Module.Id, ChosenModel?.Id, CancellationToken.None);
+        Say(outcome.Message, outcome.IsProblem);
     }
 
-    /// <summary>A name for the result, from the file chosen if the module says so, or else from the prompt.</summary>
-    private string SuggestName(string? prompt)
-    {
-        if (Inputs.OfType<NameInputViewModel>().FirstOrDefault() is not { } name)
-            return "";
-        if (Inputs.OfType<FileInputViewModel>().FirstOrDefault(i => i.Input.Id == name.Input.NameFrom) is { Chosen: { } file })
-            return Names.FromFile(file.Name, name.Input.NameSuffix);
-        return Names.FromPrompt(prompt ?? "") ?? "";
-    }
+    private Dictionary<string, FileChoice> ChosenFiles() =>
+        Inputs.OfType<FileInputViewModel>().Where(i => i.Chosen is not null).ToDictionary(i => i.Input.Id, i => i.Chosen!);
 
     private void ShowSuggestion()
     {
-        if (Inputs.OfType<NameInputViewModel>().FirstOrDefault() is not { } name)
+        if (Selected?.Module.Description is not { } module || Inputs.OfType<NameInputViewModel>().FirstOrDefault() is not { } name)
             return;
         string? prompt = Inputs.OfType<TextInputViewModel>().FirstOrDefault(i => i.IsPrompt) is { } p ? Prompts.Split(p.Value).FirstOrDefault() : null;
-        name.Suggestion = SuggestName(prompt);
+        name.Suggestion = Making.SuggestName(module, prompt, ChosenFiles());
     }
 
-    private void Show(IReadOnlyDictionary<string, string> problems)
+    private void ShowProblems(IReadOnlyDictionary<string, string> problems)
     {
         foreach (InputViewModel input in Inputs)
             input.Problem = problems.GetValueOrDefault(input.Input.Id);
-        Say("Some of the values need attention.", problem: true);
     }
 
     private void Say(string message, bool problem = false) => (Message, IsProblem) = (message, problem);

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Modelr.Agent.Commands;
+using Modelr.Client;
 using Modelr.Files;
 
 namespace Modelr.Agent;
@@ -34,10 +35,10 @@ internal static class Program
             return 0;
         }
         int port = args is ["--port", var text] && int.TryParse(text, out int given) ? given : AgentOptions.DefaultPort;
-        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+        using var client = new AgentClient(port);
         try
         {
-            return await new AgentCommands(http, Console.Out).RunAsync(command, cancellationToken);
+            return await new AgentCommands(client, Console.Out).RunAsync(command, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

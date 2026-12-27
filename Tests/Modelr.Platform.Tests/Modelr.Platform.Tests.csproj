@@ -8,7 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="AwesomeAssertions" />
   </ItemGroup>
@@ -20,7 +19,5 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Src\Modelr.Platform\Modelr.Platform.csproj" />
-    <!-- The real agent, for the connection to talk to. -->
-    <ProjectReference Include="..\..\Src\Modelr.Agent\Modelr.Agent.csproj" />
   </ItemGroup>
 </Project>

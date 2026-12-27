@@ -22,9 +22,10 @@ grunt: ffmpeg finds no loudness in so little sound, so they had been left out as
 The desktop app and it share one client library with no screen code, over the agent's API; the Mac's commands are built the same
 way. Both use Spectre.Console and hold no logic. The GUI keeps the name Modelr on both, so a Mac one (`Modelr.app`) could come later.
 
-1. Golden tests of what it does now, in `Tests/Golden` (done, waiting on Matt). They don't cover `modelr health` live in a terminal.
-2. Move the logic out of the view models and the Mac's commands into the shared library. The app and the CLI open at once must not
-   lose each other's saved results (`ResultFiles` keeps its list in memory) or save one twice.
+1. Golden tests of what it does now, in `Tests/Golden` (done). They don't cover `modelr health` live in a terminal.
+2. The logic moved out of the view models and the Mac's commands into `Src/Modelr.Client` (done, waiting on Matt; no release, as
+   nothing a person sees changed). Settings and saved results are safe with two programs open (`SharingTests`). Setting up the
+   connection stays in the app: it is only done once, on Windows. The app still watches an agent update by itself, as it redraws.
 3. The Mac's commands on Spectre.Console: same commands and exit codes; show Matt how the text changes.
 4. The Windows CLI, its options built from each module's description.
 5. Delete `Tests/Golden` and its lines in the two test projects.

@@ -4,7 +4,7 @@ using Modelr.Agent;
 using Modelr.Agent.Mac;
 using Modelr.Core.Diagnostics;
 using Modelr.Core.Health;
-using Modelr.Platform;
+using Modelr.Client;
 
 namespace Modelr.TestSupport;
 

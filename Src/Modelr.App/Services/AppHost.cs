@@ -1,4 +1,5 @@
 using System.Reflection;
+using Modelr.Client;
 using Modelr.Core.AppUpdates;
 using Modelr.Core.Connection;
 using Modelr.Core.Diagnostics;
@@ -11,7 +12,6 @@ namespace Modelr.App.Services;
 /// <summary>The app's parts, wired once by hand. Tests pass fakes.</summary>
 public sealed class AppHost : IAsyncDisposable
 {
-    private readonly IAppSettingsStore _store;
     private readonly Action<bool>? _startWithWindows;
     private readonly IDisposable? _sink;
 
@@ -24,15 +24,18 @@ public sealed class AppHost : IAsyncDisposable
         DataFolder = dataFolder;
         Results = results;
         Shell = shell;
-        _store = store;
         _sink = sink as IDisposable;
         Post = post;
         DevCopy = devCopy;
         Log = new DiagLog(sink, new LogRedactor());
-        Settings = store.Load();
+        Preferences = new Preferences(store, Log);
+        Preferences.Changed += FollowSettings;
         HideDetails();
         Ssh = ssh(Log);
         Link = new AgentLink(open, Log);
+        Agent = new AgentControl(() => Link.Client, Log);
+        Making = new Making(Preferences, results, Log);
+        Keeper = new ResultKeeper(Preferences, results, Log);
         Updates = new UpdateService(updater, time, Log);
     }
 
@@ -45,13 +48,22 @@ public sealed class AppHost : IAsyncDisposable
 
     public DiagLog Log { get; }
 
-    public AppSettings Settings { get; private set; }
+    public Preferences Preferences { get; }
+
+    public AppSettings Settings => Preferences.Current;
 
     public ISshTools Ssh { get; }
 
     public AgentLink Link { get; }
 
     public ResultFiles Results { get; }
+
+    /// <summary>What the app can do, shared with the command line: the window only shows it.</summary>
+    public AgentControl Agent { get; }
+
+    public Making Making { get; }
+
+    public ResultKeeper Keeper { get; }
 
     /// <summary>Something went wrong that the person should know about. Shown in the window's message bar.</summary>
     public event Action<string>? Problem;
@@ -87,29 +99,7 @@ public sealed class AppHost : IAsyncDisposable
     }
 
     /// <summary>Changes the settings and saves them. Returns why they couldn't be saved, or null.</summary>
-    public string? Change(Func<AppSettings, AppSettings> change)
-    {
-        AppSettings next = change(Settings);
-        if (next == Settings)
-            return null;
-        bool reconnect = next.Connection != Settings.Connection;
-        if (next.StartWithWindows != Settings.StartWithWindows)
-            _startWithWindows?.Invoke(next.StartWithWindows);
-        Settings = next;
-        HideDetails();
-        if (reconnect)
-            Link.Use(next.Connection);
-        try
-        {
-            _store.Save(next);
-            return null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            Log.SettingsNotSaved(exception.Message);
-            return "The settings couldn't be saved: " + exception.Message;
-        }
-    }
+    public string? Change(Func<AppSettings, AppSettings> change) => Preferences.Change(change);
 
     public async ValueTask DisposeAsync()
     {
@@ -118,6 +108,15 @@ public sealed class AppHost : IAsyncDisposable
         Updates.Dispose();
         Log.AppStopped();
         _sink?.Dispose();
+    }
+
+    private void FollowSettings(AppSettings before)
+    {
+        if (Settings.StartWithWindows != before.StartWithWindows)
+            _startWithWindows?.Invoke(Settings.StartWithWindows);
+        HideDetails();
+        if (Settings.Connection != before.Connection)
+            Link.Use(Settings.Connection);
     }
 
     /// <summary>Keeps this Mac's details out of the log.</summary>

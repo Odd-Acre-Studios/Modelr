@@ -3,6 +3,7 @@
     <Project Path="Src/Modelr.Core/Modelr.Core.csproj" />
     <Project Path="Src/Modelr.Files/Modelr.Files.csproj" />
     <Project Path="Src/Modelr.Kit/Modelr.Kit.csproj" />
+    <Project Path="Src/Modelr.Client/Modelr.Client.csproj" />
     <Project Path="Src/Modelr.Agent/Modelr.Agent.csproj" />
     <Project Path="Src/Modelr.Platform/Modelr.Platform.csproj" />
     <Project Path="Src/Modelr.App/Modelr.App.csproj" />
@@ -19,6 +20,7 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/Modelr.Core.Tests/Modelr.Core.Tests.csproj" />
+    <Project Path="Tests/Modelr.Client.Tests/Modelr.Client.Tests.csproj" />
     <Project Path="Tests/Modelr.Agent.Tests/Modelr.Agent.Tests.csproj" />
     <Project Path="Tests/Modelr.Platform.Tests/Modelr.Platform.Tests.csproj" />
     <Project Path="Tests/Modelr.App.Tests/Modelr.App.Tests.csproj" />

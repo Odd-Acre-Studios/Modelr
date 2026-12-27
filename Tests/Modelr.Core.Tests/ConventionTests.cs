@@ -29,6 +29,21 @@ public sealed partial class ConventionTests
             .Where(f => NativeCall().IsMatch(File.ReadAllText(f))).Should().BeEmpty();
     }
 
+    /// <summary>
+    /// What a person can do is written once, in Modelr.Client, for the window and the commands alike. It has no screen and no
+    /// packages, and neither of those queues, sends or saves anything itself.
+    /// </summary>
+    [Fact]
+    public void WhatThePersonCanDoIsOnlyInTheClient()
+    {
+        File.ReadAllText(RepositoryPaths.Resolve("Src/Modelr.Client/Modelr.Client.csproj")).Should().NotContain("PackageReference").And.NotContain("Windows");
+        foreach (string folder in new[] { "Src/Modelr.App", "Src/Modelr.Agent/Commands" })
+        {
+            foreach (string file in Directory.EnumerateFiles(RepositoryPaths.Resolve(folder), "*.cs", SearchOption.AllDirectories))
+                OwnWork().Matches(File.ReadAllText(file)).Select(m => m.Value).Should().BeEmpty(Path.GetFileName(file) + " leaves it to Modelr.Client");
+        }
+    }
+
     /// <summary>What keeps one module from breaking another: it can't see them, or the agent.</summary>
     [Fact]
     public void AModuleReferencesOnlyCoreAndTheKit()
@@ -97,6 +112,9 @@ public sealed partial class ConventionTests
 
     [GeneratedRegex(@"Command!?\??\.Execute|\.ExecuteAsync\(|RaiseEvent\(")]
     private static partial Regex CommandRun();
+
+    [GeneratedRegex(@"new HttpClient|new NewJob|\.(QueueAsync|UploadAsync|DownloadAsync|DeleteFileAsync|SaveSettingsAsync|SaveSecretAsync|InstallUpdateAsync)\(client|client\.(QueueAsync|UploadAsync|DownloadAsync|DeleteFileAsync|SaveSettingsAsync|SaveSecretAsync|InstallUpdateAsync)\(")]
+    private static partial Regex OwnWork();
 
     [GeneratedRegex("<Button[ >][^>]*>")]
     private static partial Regex Button();

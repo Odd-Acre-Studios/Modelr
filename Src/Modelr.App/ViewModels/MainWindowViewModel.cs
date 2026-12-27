@@ -1,7 +1,7 @@
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Modelr.App.Services;
+using Modelr.Client;
 using Modelr.Core.Api;
 using Modelr.Core.Health;
 using Modelr.Core.AppUpdates;
@@ -143,54 +143,34 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private bool CanUpdateAgent => IsConnected && Agent is { Available: true, State: UpdateState.Idle };
 
     [RelayCommand(CanExecute = nameof(CanCheckAgent))]
-    private Task CheckAgent()
-    {
-        _host.Log.UserAction("check for an agent update");
-        return AskAsync(async client => ShowAgent(await client.CheckForUpdateAsync(CancellationToken.None)));
-    }
+    private async Task CheckAgent() => ShowAnswer(await _host.Agent.CheckForUpdateAsync(), ShowAgent);
 
     [RelayCommand(CanExecute = nameof(CanUpdateAgent))]
     private async Task UpdateAgent()
     {
-        _host.Log.UserAction("update the agent");
-        await AskAsync(async client => ShowAgent(await client.InstallUpdateAsync(CancellationToken.None)));
+        ShowAnswer(await _host.Agent.InstallUpdateAsync(), ShowAgent);
         await FollowAsync();
     }
 
     private bool CanSaveToken => IsConnected && Token.Trim().Length > 0;
 
     [RelayCommand(CanExecute = nameof(CanSaveToken))]
-    private Task SaveToken() => AskAsync(async client =>
+    private async Task SaveToken()
     {
-        _host.Log.UserAction("save the Hugging Face token");
-        string value = Token.Trim();
+        string value = Token;
         Token = "";
-        if (await client.SaveSecretAsync(HuggingFace, value, CancellationToken.None) is { } problem)
-        {
-            ProblemText = problem;
-            return;
-        }
-        ShowSecrets(await client.SecretsAsync(CancellationToken.None));
-    });
+        ShowAnswer(await _host.Agent.SaveTokenAsync(value), ShowToken);
+    }
 
     private bool CanRemoveToken => IsConnected && HasToken;
 
     [RelayCommand(CanExecute = nameof(CanRemoveToken))]
-    private Task RemoveToken() => AskAsync(async client =>
-    {
-        _host.Log.UserAction("remove the Hugging Face token");
-        await client.RemoveSecretAsync(HuggingFace, CancellationToken.None);
-        ShowSecrets(await client.SecretsAsync(CancellationToken.None));
-    });
+    private async Task RemoveToken() => ShowAnswer(await _host.Agent.RemoveTokenAsync(), ShowToken);
 
-    private const string HuggingFace = "huggingface";
-
-    private void ShowSecrets(IReadOnlyList<string> names)
+    private void ShowToken(bool saved)
     {
-        HasToken = names.Contains(HuggingFace);
-        TokenText = HasToken
-            ? "A token is saved on the Mac, readable only there. It is used only to download models."
-            : "Some models need a free Hugging Face account. Make a read token at huggingface.co, under Settings > Access Tokens.";
+        HasToken = saved;
+        TokenText = AgentControl.TokenText(saved);
     }
 
     [RelayCommand]
@@ -203,19 +183,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void OpenSettingsFolder() => _host.Shell.Open(_host.DataFolder);
 
     [RelayCommand(CanExecute = nameof(CanCheckAgent))]
-    private Task SaveDownloadLimit() => AskAsync(async client =>
-    {
-        if (!int.TryParse(DownloadLimit.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int mbps))
-        {
-            ProblemText = "The download limit should be a whole number of megabits a second, or 0 for no limit.";
-            return;
-        }
-        _host.Log.UserAction("change the download limit");
-        // The agent's other settings as they are, with only this one changed.
-        Core.Settings.AgentSettings saved = await client.SaveSettingsAsync(
-            await client.SettingsAsync(CancellationToken.None) with { DownloadLimitMbps = mbps }, CancellationToken.None);
-        DownloadLimit = saved.DownloadLimitMbps.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    });
+    private async Task SaveDownloadLimit() => ShowAnswer(await _host.Agent.LimitDownloadsAsync(DownloadLimit), ShowLimit);
+
+    private void ShowLimit(int mbps) => DownloadLimit = mbps.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     [RelayCommand]
     private Task CheckApp()
@@ -255,9 +225,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 ProblemText = $"The agent on the Mac is v{status.Update.Current}, older than this app. Update it in Settings, under Agent on the Mac.";
             Health.Start(await client.HealthAsync(CancellationToken.None), status.HeatLimit);
         });
-        await AskAsync(async client => ShowSecrets(await client.SecretsAsync(CancellationToken.None)), quietly: true);
-        await AskAsync(async client => DownloadLimit = (await client.SettingsAsync(CancellationToken.None)).DownloadLimitMbps
-            .ToString(System.Globalization.CultureInfo.InvariantCulture), quietly: true);
+        // An older agent may not know these: then they are simply left out.
+        ShowAnswer(await _host.Agent.HasTokenAsync(), ShowToken, quietly: true);
+        ShowAnswer(await _host.Agent.AskAsync(client => client.SettingsAsync(CancellationToken.None)), settings => ShowLimit(settings.DownloadLimitMbps), quietly: true);
         await AskAsync(async client =>
         {
         List<ModuleView> modules = await client.ModulesAsync(CancellationToken.None);
@@ -292,24 +262,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <param name="quietly">For what an older agent may not know: then it is simply left out.</param>
-    private async Task AskAsync(Func<AgentClient, Task> ask, bool quietly = false)
+    private async Task AskAsync(Func<AgentClient, Task> ask) => ShowAnswer(await _host.Agent.AskAsync(ask), _ => { });
+
+    /// <summary>Shows what came back, or why nothing did. If the connection went, the link says so, and all is asked again once it is back.</summary>
+    private void ShowAnswer<T>(Answer<T> answer, Action<T> show, bool quietly = false)
     {
-        if (_host.Link.Client is not { } client)
-            return;
-        try
-        {
-            await ask(client);
-        }
-        catch (AgentException exception)
-        {
-            if (!quietly)
-                ProblemText = exception.Message;
-        }
-        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or ObjectDisposedException or IOException)
-        {
-            // The connection went while asking. The link says so, and everything is asked again once it is back.
-        }
+        if (answer.Worked)
+            show(answer.Value!);
+        else if (answer.Problem is { } problem && !quietly)
+            ProblemText = problem;
     }
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<AgentEvent> _incoming = new();

@@ -3,9 +3,8 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Modelr.App.Services;
+using Modelr.Client;
 using Modelr.Core.Api;
-using Modelr.Core.Jobs;
-using Modelr.Platform;
 
 namespace Modelr.App.ViewModels;
 
@@ -122,7 +121,7 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
     /// <summary>The newest few, to show beside Make, less those cleared from there.</summary>
     public ObservableCollection<ResultViewModel> Recent { get; } = [];
 
-    public string Folder => host.Settings.ResultsFolder;
+    public string Folder => host.Keeper.Folder;
 
     public bool HasFolder => Folder.Length > 0;
 
@@ -151,32 +150,27 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
     /// <summary>The results as the Mac lists its files; with those saved here that it no longer has.</summary>
     public void Show(IReadOnlyList<FileView> onMac, Func<string, string> moduleName)
     {
-        _onMac = [.. onMac.Where(f => !f.FromPc && f.Module is not null)];
+        _onMac = ResultKeeper.From(onMac);
         _moduleName = moduleName;
         ShowAll();
     }
 
     /// <summary>For an agent from before it listed its files: the results of the jobs it still has.</summary>
-    public void Show(JobsView jobs, Func<string, string> moduleName) => Show(
-        [.. jobs.Finished.Where(j => j.Job.State == JobState.Succeeded).SelectMany(job => job.Results.Select(file => file with
-        {
-            Module = file.Module ?? job.Job.Module,
-            About = file.About ?? job.Job.Values.GetValueOrDefault("prompt"),
-        }))], moduleName);
+    public void Show(JobsView jobs, Func<string, string> moduleName) => Show(ResultKeeper.From(jobs), moduleName);
 
     /// <summary>Looks again at what is in the folder: a result whose file was deleted there goes.</summary>
     public void Recheck() => ShowAll();
 
     private void ShowAll()
     {
-        HashSet<string> onMac = [.. _onMac.Select(f => f.Id)];
         Dictionary<string, ResultViewModel> known = Results.ToDictionary(r => r.File.Id);
-        List<ResultViewModel> now = [.. _onMac.Concat(host.Results.Saved().Where(f => !onMac.Contains(f.Id)))
-            .Where(f => !host.Results.IsRemoved(f.Id))
-            .OrderByDescending(f => f.CreatedUtc)
-            .Select(f => known.GetValueOrDefault(f.Id) ?? Create(f))];
-        foreach (ResultViewModel result in now)
-            result.OnMac = onMac.Contains(result.File.Id);
+        List<ResultViewModel> now = [];
+        foreach (KeptResult kept in host.Keeper.List(_onMac))
+        {
+            ResultViewModel result = known.GetValueOrDefault(kept.File.Id) ?? Create(kept.File);
+            result.OnMac = kept.OnMac;
+            now.Add(result);
+        }
         if (!now.SequenceEqual(Results))
         {
             Results.Clear();
@@ -203,8 +197,7 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
     /// <summary>Takes results off the list. Their files stay, here and on the Mac.</summary>
     public void Remove(IReadOnlyList<ResultViewModel> results)
     {
-        host.Log.UserAction($"remove {results.Count} result(s) from the list");
-        host.Results.Remove(results.Select(r => r.File.Id));
+        host.Keeper.Remove([.. results.Select(r => r.File.Id)]);
         ShowAll();
     }
 
@@ -213,21 +206,11 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
     {
         if (host.Link.Client is not { } client)
             return;
-        host.Log.UserAction($"delete {results.Count} result(s) on the Mac");
         Message = "";
-        foreach (ResultViewModel result in results.Where(r => r.OnMac))
-        {
-            try
-            {
-                await client.DeleteFileAsync(result.File.Id, CancellationToken.None);
-                _onMac = [.. _onMac.Where(f => f.Id != result.File.Id)];
-            }
-            catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
-            {
-                Message = $"{result.Name} couldn't be deleted on the Mac: {exception.Message}";
-                break;
-            }
-        }
+        (IReadOnlyList<string> deleted, string? problem) =
+            await host.Keeper.DeleteOnMacAsync(client, [.. results.Where(r => r.OnMac).Select(r => r.File)], CancellationToken.None);
+        _onMac = [.. _onMac.Where(f => !deleted.Contains(f.Id))];
+        Message = problem ?? "";
         ShowAll();
         MacChanged?.Invoke();
     }
@@ -245,7 +228,7 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
             Message = "Nothing saved here is still on the Mac.";
             return;
         }
-        Ask($"Delete {saved.Count} result(s) on the Mac, about {Sizes.Bytes(saved.Sum(r => r.File.Bytes))}? They stay saved on this PC.",
+        Ask($"Delete {saved.Count} result(s) on the Mac, about {SizeText.Of(saved.Sum(r => r.File.Bytes))}? They stay saved on this PC.",
             () => DeleteOnMacAsync(saved));
     }
 
@@ -342,13 +325,6 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Where a result goes: the folder chosen when it was queued, or else the one its module last used, or else the usual.</summary>
-    private string FolderFor(FileView file)
-    {
-        string chosen = host.Results.FolderOf(file.JobId) ?? host.Settings.SaveTo.GetValueOrDefault(file.Module ?? "", "");
-        return chosen.Length > 0 ? chosen : Folder;
-    }
-
     /// <summary>Saves what isn't on this PC yet, one at a time, newest first.</summary>
     private async Task SaveAllAsync()
     {
@@ -358,20 +334,10 @@ public sealed partial class ResultsViewModel : ObservableObject, IDisposable
         string note = "";
         try
         {
-            while (Results.FirstOrDefault(r => !r.IsSaved && r.OnMac && FolderFor(r.File).Length > 0) is { } next && host.Link.Client is { } client)
+            while (Results.FirstOrDefault(r => !r.IsSaved && r.OnMac && host.Keeper.FolderFor(r.File).Length > 0) is { } next && host.Link.Client is { } client)
             {
-                string folder = FolderFor(next.File);
-                string? path;
-                try
-                {
-                    path = await Task.Run(() => host.Results.SaveAsync(client, next.File, folder, CancellationToken.None));
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && HasFolder && folder != Folder)
-                {
-                    // Its drive may be gone, say. Better in the usual place than nowhere, or holding up the rest.
-                    path = await Task.Run(() => host.Results.SaveAsync(client, next.File, Folder, CancellationToken.None));
-                    note = $"{next.Name} couldn't be saved in {folder}, so it is in the results folder: {exception.Message}";
-                }
+                (string? path, string? said) = await host.Keeper.SaveAsync(client, next.File, CancellationToken.None);
+                note = said ?? note;
                 if (path is not null)
                     next.Saved(path);
                 else

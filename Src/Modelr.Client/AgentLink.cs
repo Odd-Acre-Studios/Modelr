@@ -4,7 +4,7 @@ using Modelr.Core.Api;
 using Modelr.Core.Connection;
 using Modelr.Core.Diagnostics;
 
-namespace Modelr.Platform;
+namespace Modelr.Client;
 
 /// <summary>
 /// Keeps the app connected to the agent: opens the way, listens, and starts again by itself after sleep, a lost network or

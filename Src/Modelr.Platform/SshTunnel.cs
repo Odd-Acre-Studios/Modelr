@@ -3,19 +3,10 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Modelr.Client;
 using Modelr.Core.Connection;
 
 namespace Modelr.Platform;
-
-/// <summary>A way to the agent. Tests go straight to one on this PC.</summary>
-public interface ITunnel : IDisposable
-{
-    /// <summary>The port on this PC that leads to the agent.</summary>
-    int Port { get; }
-
-    /// <summary>Finishes when the way is closed, with the reason.</summary>
-    Task<string> Closed { get; }
-}
 
 /// <summary>
 /// <c>ssh -N -L</c>: one port on this PC leads to the agent on the Mac's own 127.0.0.1, so nothing is ever open to the

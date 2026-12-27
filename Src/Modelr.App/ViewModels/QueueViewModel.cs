@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Modelr.App.Services;
+using Modelr.Client;
 using Modelr.Core.Api;
 using Modelr.Core.Jobs;
 using Modelr.Platform;
@@ -148,59 +149,25 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
     }
 
     [RelayCommand]
-    private Task Pause()
-    {
-        host.Log.UserAction(IsPaused ? "resume the queue" : "pause the queue");
-        return AskAsync(client => client.PauseAsync(!IsPaused, CancellationToken.None));
-    }
+    private Task Pause() => ReportAsync(host.Agent.PauseAsync(!IsPaused));
 
-    /// <summary>Takes a finished job off the history on the Mac. What it made stays.</summary>
-    public Task RemoveAsync(JobRowViewModel row)
-    {
-        host.Log.UserAction("remove a finished job from the history");
-        return AskAsync(client => client.RemoveJobAsync(row.View.Job.Id, CancellationToken.None));
-    }
+    public Task RemoveAsync(JobRowViewModel row) => ReportAsync(host.Agent.RemoveJobAsync(row.View.Job.Id));
 
     [RelayCommand]
-    private Task ClearFinished()
-    {
-        host.Log.UserAction("clear the finished jobs");
-        return AskAsync(client => client.ClearFinishedAsync(CancellationToken.None));
-    }
+    private Task ClearFinished() => ReportAsync(host.Agent.ClearFinishedAsync());
 
-    public Task CancelAsync(JobRowViewModel row)
-    {
-        host.Log.UserAction("cancel a job");
-        return AskAsync(client => client.CancelAsync(row.View.Job.Id, CancellationToken.None));
-    }
+    public Task CancelAsync(JobRowViewModel row) => ReportAsync(host.Agent.CancelAsync(row.View.Job.Id));
 
-    public Task MoveAsync(JobRowViewModel row, int by)
-    {
-        int at = Waiting.IndexOf(row);
-        if (at < 0 || at + by < 0 || at + by >= Waiting.Count)
-            return Task.CompletedTask;
-        host.Log.UserAction("move a job");
-        return AskAsync(client => client.MoveAsync(row.View.Job.Id, at + by, CancellationToken.None));
-    }
+    public Task MoveAsync(JobRowViewModel row, int by) =>
+        ReportAsync(host.Agent.MoveAsync([.. Waiting.Select(w => w.View.Job.Id)], row.View.Job.Id, by));
 
     private JobRowViewModel Row(JobView view) => new(view, JobText.Title(view.Job, _name(view.Job.Module)), this);
 
-    private async Task AskAsync(Func<AgentClient, Task> ask)
+    /// <summary>Only a refusal needs saying: the link says if the connection went, and the queue shows how things are once it is back.</summary>
+    private async Task ReportAsync(Task<Answer<bool>> asked)
     {
-        if (host.Link.Client is not { } client)
-            return;
-        try
-        {
-            await ask(client);
-        }
-        catch (AgentException exception)
-        {
-            host.Report(exception.Message);
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
-        {
-            // The link says the connection went; the queue shows how things are once it is back.
-        }
+        if ((await asked).Problem is { } problem)
+            host.Report(problem);
     }
 
     private static void Replace(ObservableCollection<JobRowViewModel> rows, IEnumerable<JobRowViewModel> now)

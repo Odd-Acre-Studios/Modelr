@@ -1,14 +1,16 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Modelr.Core.Api;
 using Modelr.Files;
 
-namespace Modelr.Platform;
+namespace Modelr.Client;
 
 /// <summary>
 /// The results on this PC, by the id the Mac gave them. A result is downloaded once, never over another file, and is found
 /// again by its id even if a file of the same name was already there. One removed from the list, or whose file was deleted
 /// from the folder, is remembered as removed and never downloaded again. Files in the folder that Modelr didn't put there
-/// are never looked at.
+/// are never looked at. The app and the command line can both have it open: each reads what the other wrote before changing it.
 /// </summary>
 public sealed class ResultFiles(string indexFile)
 {
@@ -17,6 +19,7 @@ public sealed class ResultFiles(string indexFile)
 
     private readonly Lock _gate = new();
     private Index? _index;
+    private (DateTime Written, long Length) _read;
 
     /// <summary>Where a result is on this PC, if it has been saved and is still there.</summary>
     public string? PathOf(string id)
@@ -45,26 +48,31 @@ public sealed class ResultFiles(string indexFile)
                 return true;
             if (index.Saved.GetValueOrDefault(id) is not { } saved || File.Exists(saved.Path))
                 return false;
-            index.Removed.Add(id); // its file was deleted: so is it
-            index.Saved.Remove(id);
-            Write(index);
-            return true;
         }
+        // Its file was deleted: so is it. Looked at again, as another program may have saved it since.
+        return Change(index =>
+        {
+            if (index.Saved.GetValueOrDefault(id) is { } saved && !File.Exists(saved.Path))
+            {
+                index.Removed.Add(id);
+                index.Saved.Remove(id);
+            }
+            return index.Removed.Contains(id);
+        });
     }
 
     /// <summary>Takes results off the list. Their files, if saved, stay where they are.</summary>
     public void Remove(IEnumerable<string> ids)
     {
-        lock (_gate)
+        Change(index =>
         {
-            Index index = Load();
             foreach (string id in ids)
             {
                 index.Removed.Add(id);
                 index.Saved.Remove(id);
             }
-            Write(index);
-        }
+            return true;
+        });
     }
 
     /// <summary>Whether it is still shown beside Make, among the newest.</summary>
@@ -77,42 +85,26 @@ public sealed class ResultFiles(string indexFile)
         }
     }
 
-    public void HideFromRecent(string id)
-    {
-        lock (_gate)
-        {
-            Index index = Load();
-            index.NotRecent.Add(id);
-            Write(index);
-        }
-    }
+    public void HideFromRecent(string id) => Change(index => index.NotRecent.Add(id));
 
     /// <summary>Empties the newest beside Make: only what is made from now on shows there.</summary>
-    public void ClearRecent(DateTimeOffset now)
+    public void ClearRecent(DateTimeOffset now) => Change(index =>
     {
-        lock (_gate)
-        {
-            Index index = Load();
-            index.RecentClearedUtc = now;
-            index.NotRecent.Clear();
-            Write(index);
-        }
-    }
+        index.RecentClearedUtc = now;
+        index.NotRecent.Clear();
+        return true;
+    });
 
     /// <summary>Remembers which folder these jobs' results go to once they are made. Empty is the results folder.</summary>
-    public void SendTo(string folder, IEnumerable<string> jobIds)
+    public void SendTo(string folder, IEnumerable<string> jobIds) => Change(index =>
     {
-        lock (_gate)
-        {
-            Index index = Load();
-            foreach (string id in jobIds)
-                index.Folders[id] = folder;
-            // A job's id starts with when it was made, so the first in order are the oldest.
-            foreach (string old in index.Folders.Keys.Order(StringComparer.Ordinal).SkipLast(JobsKept).ToList())
-                index.Folders.Remove(old);
-            Write(index);
-        }
-    }
+        foreach (string id in jobIds)
+            index.Folders[id] = folder;
+        // A job's id starts with when it was made, so the first in order are the oldest.
+        foreach (string old in index.Folders.Keys.Order(StringComparer.Ordinal).SkipLast(JobsKept).ToList())
+            index.Folders.Remove(old);
+        return true;
+    });
 
     /// <summary>The folder chosen when this job was queued, empty for the results folder, or null if it wasn't queued here.</summary>
     public string? FolderOf(string? jobId)
@@ -121,22 +113,24 @@ public sealed class ResultFiles(string indexFile)
             return jobId is null ? null : Load().Folders.GetValueOrDefault(jobId);
     }
 
-    /// <summary>Saves a result into the folder if it isn't there yet. Returns where it is, or null if it was removed.</summary>
+    /// <summary>
+    /// Saves a result into the folder if it isn't there yet. Returns where it is, or null if it was removed. If another program
+    /// is saving the same one, it waits, then finds it there.
+    /// </summary>
     public async Task<string?> SaveAsync(AgentClient client, FileView file, string folder, CancellationToken cancellationToken)
     {
         if (PathOf(file.Id) is { } already)
             return already;
+        string turn = indexFile + ".saving-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(file.Id)))[..16];
+        using IDisposable mine = await FileLock.TakeAsync(turn, cancellationToken).ConfigureAwait(false);
+        if (PathOf(file.Id) is { } meanwhile)
+            return meanwhile;
         if (IsRemoved(file.Id))
             return null;
         Directory.CreateDirectory(folder);
-        string to = FreeName(folder, file.Name);
+        string to = ClaimName(folder, file.Name);
         await client.DownloadAsync(file.Id, to, cancellationToken).ConfigureAwait(false);
-        lock (_gate)
-        {
-            Index index = Load();
-            index.Saved[file.Id] = new SavedResult(to, file.Name, file.Bytes, file.CreatedUtc, file.Module, file.About);
-            Write(index);
-        }
+        Change(index => index.Saved[file.Id] = new SavedResult(to, file.Name, file.Bytes, file.CreatedUtc, file.Module, file.About));
         return to;
     }
 
@@ -152,10 +146,50 @@ public sealed class ResultFiles(string indexFile)
         return path;
     }
 
+    /// <summary>
+    /// A free name, taken at once by starting its file: two results of one name can be saved at the same moment, and both would
+    /// find it free.
+    /// </summary>
+    private static string ClaimName(string folder, string name)
+    {
+        while (true)
+        {
+            string to = FreeName(folder, name);
+            try
+            {
+                new FileStream(to + ".download", FileMode.CreateNew).Dispose();
+                return to;
+            }
+            catch (IOException) when (File.Exists(to + ".download"))
+            {
+                // Taken since it was looked for: the next one, then.
+            }
+        }
+    }
+
+    /// <summary>Changes the record, starting from what is in the file now, with no other program changing it meanwhile.</summary>
+    private T Change<T>(Func<Index, T> change)
+    {
+        lock (_gate)
+        {
+            using IDisposable held = FileLock.Take(indexFile + ".lock");
+            _index = null;
+            Index index = Load();
+            T answer = change(index);
+            Write(index);
+            return answer;
+        }
+    }
+
+    /// <summary>When the file was written and how long it is, which changes when another program writes it.</summary>
+    private (DateTime, long) Stamp() => new FileInfo(indexFile) is { Exists: true } file ? (file.LastWriteTimeUtc, file.Length) : default;
+
     private Index Load()
     {
-        if (_index is not null)
+        (DateTime, long) now = Stamp();
+        if (_index is not null && now == _read)
             return _index;
+        _read = now;
         try
         {
             string text = File.Exists(indexFile) ? File.ReadAllText(indexFile) : "{}";
@@ -172,7 +206,11 @@ public sealed class ResultFiles(string indexFile)
         return _index;
     }
 
-    private void Write(Index index) => WholeFile.Write(indexFile, JsonSerializer.Serialize(index, ApiJson.Options));
+    private void Write(Index index)
+    {
+        WholeFile.Write(indexFile, JsonSerializer.Serialize(index, ApiJson.Options));
+        _read = Stamp();
+    }
 
     /// <summary>A result as it was when saved here, so it can be shown even once it is gone from the Mac.</summary>
     private sealed record SavedResult(string Path, string Name, long Bytes, DateTimeOffset CreatedUtc, string? Module, string? About)

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Modelr.App.Services;
+using Modelr.Client;
 using Modelr.Core.Api;
 using Modelr.Platform;
 
@@ -19,7 +20,7 @@ public sealed partial class MacFileViewModel(FileView file, string madeBy) : Obs
 
     public string MadeBy { get; } = madeBy;
 
-    public string Size => Sizes.Bytes(File.Bytes);
+    public string Size => SizeText.Of(File.Bytes);
 
     public string When => File.CreatedUtc.ToLocalTime().ToString("d MMM HH:mm", System.Globalization.CultureInfo.CurrentCulture);
 
@@ -66,8 +67,8 @@ public sealed partial class MacFilesViewModel(AppHost host) : ObservableObject
     private void ShowSummary()
     {
         int marked = Files.Count(f => f.IsMarked);
-        string all = $"{Files.Count} file(s), {Sizes.Bytes(Files.Sum(f => f.File.Bytes))}";
-        Summary = marked == 0 ? all : $"{all}. Marked: {marked}, {Sizes.Bytes(Files.Where(f => f.IsMarked).Sum(f => f.File.Bytes))}";
+        string all = $"{Files.Count} file(s), {SizeText.Of(Files.Sum(f => f.File.Bytes))}";
+        Summary = marked == 0 ? all : $"{all}. Marked: {marked}, {SizeText.Of(Files.Where(f => f.IsMarked).Sum(f => f.File.Bytes))}";
     }
 
     [RelayCommand]
@@ -87,39 +88,20 @@ public sealed partial class MacFilesViewModel(AppHost host) : ObservableObject
             Message = "Mark the files to delete first.";
             return;
         }
-        Question = $"Delete {marked.Count} file(s) on the Mac, {Sizes.Bytes(marked.Sum(f => f.File.Bytes))}? Copies saved on this PC stay.";
+        Question = $"Delete {marked.Count} file(s) on the Mac, {SizeText.Of(marked.Sum(f => f.File.Bytes))}? Copies saved on this PC stay.";
     }
 
     [RelayCommand]
     private async Task Confirm()
     {
         Question = null;
-        if (host.Link.Client is not { } client)
+        if (host.Link.Client is null)
             return;
         List<MacFileViewModel> marked = [.. Files.Where(f => f.IsMarked)];
-        host.Log.UserAction($"delete {marked.Count} file(s) on the Mac");
         Message = "";
-        int deleted = 0;
-        List<string> kept = [];
-        foreach (MacFileViewModel file in marked)
-        {
-            try
-            {
-                await client.DeleteFileAsync(file.File.Id, CancellationToken.None);
-                Files.Remove(file);
-                deleted++;
-            }
-            catch (AgentException exception)
-            {
-                kept.Add(exception.Message); // such as a file a waiting job needs
-            }
-            catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
-            {
-                kept.Add("The connection was lost.");
-                break;
-            }
-        }
-        Message = kept.Count == 0 ? $"Deleted {deleted}." : $"Deleted {deleted}. Not deleted: " + string.Join(" ", kept.Distinct());
+        (IReadOnlyList<string> deleted, Message) = await host.Agent.DeleteFilesAsync([.. marked.Select(f => f.File)]);
+        foreach (MacFileViewModel gone in marked.Where(f => deleted.Contains(f.File.Id)))
+            Files.Remove(gone);
         ShowSummary();
         Changed?.Invoke();
     }

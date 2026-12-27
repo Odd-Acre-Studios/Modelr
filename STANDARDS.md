@@ -11,7 +11,8 @@ agent, all equally good references. Where this is silent, do what they do. `BRIE
 | `Src/Modelr.Agent` | `net10.0` | The Mac program: API, queue, SQLite, running modules. Also runs on Windows for tests. |
 | `Src/Modules/Modelr.Modules.<Name>` | `net10.0` | One project for each module. |
 | `Src/Modelr.Files` | `net10.0` | The log file and whole-file writes, for the agent and the app. |
-| `Src/Modelr.Platform` | Windows | `ssh`, the connection to the agent, settings file, updates. |
+| `Src/Modelr.Client` | `net10.0` | Everything a person can do, for the app and the command lines alike: the agent's API, making, results, settings. No packages, screen or Windows code. |
+| `Src/Modelr.Platform` | Windows | `ssh`, updates, starting with Windows. |
 | `Src/Modelr.App` | Windows | Avalonia app, `Modelr.exe`. Views and thin view models. |
 | `Tests/<Project>.Tests` | | One for each project. |
 
@@ -62,6 +63,10 @@ files, its tests.
   behind small interfaces, so tests pass fakes.
 - **MVVM:** CommunityToolkit.Mvvm, `[ObservableProperty]` on partial properties, `[RelayCommand]`, compiled bindings. View
   models never reference views. What the screen says is decided in Core.
+- **Logic:** a view model or a command only gathers what was typed and shows the answer. What is done with it is in
+  `Modelr.Client`, once, so the app and the command lines can't differ. A module's own work stays in the module.
+- **Shared files:** the app and a command line can be open at once. Settings change through `Preferences`, and the record of
+  results through `ResultFiles`: both take a lock and start from what is saved now.
 - **Look:** `FluentTheme`, always dark, small style classes in `App.axaml`.
 - **Logging:** only through typed `DiagLog` methods, which redact. UTC times. No free-form log strings.
 - **Errors:** catch what you expect, by type. An empty catch says why it's safe. Messages say what went wrong and what to

@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\Modelr.Client\Modelr.Client.csproj" />
     <ProjectReference Include="..\Modelr.Files\Modelr.Files.csproj" />
   </ItemGroup>
 

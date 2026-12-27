@@ -17,10 +17,11 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="AwesomeAssertions" />
+    <Using Include="Modelr.Client" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Modelr.Platform.Tests\LocalAgent.cs" Link="LocalAgent.cs" />
+    <Compile Include="..\Modelr.Client.Tests\LocalAgent.cs" Link="LocalAgent.cs" />
   </ItemGroup>
 
   <ItemGroup>

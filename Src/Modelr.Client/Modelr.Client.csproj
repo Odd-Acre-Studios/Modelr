@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything a person can do with Modelr, for whatever shows it: the app, a command line, another screen one day. It asks the
+       agent through its API and keeps this computer's settings and results. No screen code, and nothing only one system has. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\Modelr.Files\Modelr.Files.csproj" />
+  </ItemGroup>
+</Project>

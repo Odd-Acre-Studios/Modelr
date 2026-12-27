@@ -50,4 +50,10 @@ public interface IAppSettingsStore
     AppSettings Load();
 
     void Save(AppSettings settings);
+
+    /// <summary>The settings as another program has saved them since they were last read or saved here, or null if none has.</summary>
+    AppSettings? ChangedElsewhere() => null;
+
+    /// <summary>Keeps other programs from changing them until it is let go, so neither loses what the other changed.</summary>
+    IDisposable? Hold() => null;
 }

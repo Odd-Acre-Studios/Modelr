@@ -7,7 +7,7 @@ using Modelr.Core.Api;
 using Modelr.Core.Health;
 using Modelr.Core.Settings;
 
-namespace Modelr.Platform;
+namespace Modelr.Client;
 
 /// <summary>
 /// The agent said no, or something this app doesn't understand, such as an older agent that doesn't know a request. The

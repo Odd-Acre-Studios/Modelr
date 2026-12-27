@@ -5,7 +5,7 @@ using Modelr.Core.Connection;
 using Modelr.Core.Diagnostics;
 using Modelr.TestSupport;
 
-namespace Modelr.Platform.Tests;
+namespace Modelr.Client.Tests;
 
 public sealed class AgentLinkTests
 {
