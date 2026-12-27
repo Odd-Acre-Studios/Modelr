@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Spectre.Console;
 
 namespace Modelr.Cli;
 
@@ -16,6 +15,6 @@ internal static class Program
         // SIGINT is Ctrl+C.
         using PosixSignalRegistration terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
         using PosixSignalRegistration interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
-        return await CommandLine.RunAsync(args, AnsiConsole.Console, stopping.Token);
+        return await CommandLine.RunAsync(args, CommandLine.Screen(Console.Out, !Console.IsOutputRedirected), stopping.Token);
     }
 }

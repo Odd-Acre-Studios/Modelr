@@ -19,10 +19,27 @@ internal static class CommandLine
     public static string Version { get; } =
         typeof(CommandLine).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
+    /// <summary>
+    /// Where it writes. Color is for a terminal only: left to itself, Spectre.Console also adds it wherever it recognizes a build
+    /// server, and a script would get the codes in its text.
+    /// </summary>
+    public static IAnsiConsole Screen(TextWriter output, bool isTerminal)
+    {
+        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Ansi = isTerminal ? AnsiSupport.Detect : AnsiSupport.No,
+            ColorSystem = isTerminal ? ColorSystemSupport.Detect : ColorSystemSupport.NoColors,
+            Interactive = isTerminal ? InteractionSupport.Detect : InteractionSupport.No,
+            Out = new AnsiConsoleOutput(output),
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
+        });
+        if (!isTerminal)
+            console.Profile.Width = Unbroken;
+        return console;
+    }
+
     public static async Task<int> RunAsync(IReadOnlyList<string> args, IAnsiConsole console, CancellationToken cancellationToken)
     {
-        if (!console.Profile.Out.IsTerminal)
-            console.Profile.Width = Unbroken;
         var app = new CommandApp();
         app.Configure(config =>
         {

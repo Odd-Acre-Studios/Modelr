@@ -57,6 +57,8 @@ made from, before building.
 - Checks before staging: `dotnet test --solution Modelr.slnx`; Linux with
   `docker run --rm -v <repo>:/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 sh -c 'cp -r /src /w && cd /w && dotnet test --solution Modelr.Agent.slnx'`;
   `gitleaks git . --staged`.
+- Programs can behave differently on GitHub (0.16.0's first release failed on it: Spectre.Console adds color there). Also run
+  the tests with `GITHUB_ACTIONS=true CI=true` set when a package that writes to the terminal is added or bumped.
 - To see the screens: `MODELR_SCREENSHOTS=<folder>` and run `EveryPageShowsWithSomethingOnIt`. Blender's real test:
   `MODELR_BLENDER=<path to blender.exe>` (5.2 is installed on the PC).
 - The app's log, to read when Matt reports something: `%APPDATA%\Modelr\App\logs\modelr.log`. "The window was busy for N s"

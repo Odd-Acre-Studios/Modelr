@@ -81,6 +81,23 @@ public sealed class CommandLineTests
         said[0].Should().Be($"Version {CommandLine.Version} is installed, but it isn't answering.");
     }
 
+    /// <summary>Spectre.Console colors its text on a build server even when a program reads it. GitHub's own runs do this for real.</summary>
+    [Fact]
+    public async Task AScriptNeverGetsColorCodes()
+    {
+        string? before = Environment.GetEnvironmentVariable("GITHUB_ACTIONS");
+        Environment.SetEnvironmentVariable("GITHUB_ACTIONS", "true");
+        try
+        {
+            foreach (string typed in new[] { "help", "dance" })
+                string.Concat((await RunAsync([typed])).Said).Should().NotContain("\u001b");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GITHUB_ACTIONS", before);
+        }
+    }
+
     [Fact]
     public async Task TheVersionNeedsNoAgent() =>
         (await RunAsync(["version", "--port", "1"])).Should().BeEquivalentTo((0, new[] { CommandLine.Version }));
@@ -106,10 +123,10 @@ public sealed class CommandLineTests
     private static (IAnsiConsole, StringWriter) Console(bool color = false)
     {
         var text = new StringWriter(new StringBuilder());
-        return (AnsiConsole.Create(new AnsiConsoleSettings
+        return (!color ? CommandLine.Screen(text, isTerminal: false) : AnsiConsole.Create(new AnsiConsoleSettings
         {
-            Ansi = color ? AnsiSupport.Yes : AnsiSupport.No,
-            ColorSystem = color ? ColorSystemSupport.TrueColor : ColorSystemSupport.NoColors,
+            Ansi = AnsiSupport.Yes,
+            ColorSystem = ColorSystemSupport.TrueColor,
             Out = new AnsiConsoleOutput(text),
         }), text);
     }
