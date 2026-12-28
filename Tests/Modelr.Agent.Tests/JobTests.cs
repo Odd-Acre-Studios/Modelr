@@ -130,11 +130,12 @@ public sealed class JobTests
     {
         await using TestAgent agent = await TestAgent.StartAsync();
         string id = await agent.QueueFakeAsync("parent-leave");
-        ProcessIdentity child = await ChildAsync(agent, id);
+        // On a busy computer it can be stopped before this has read its number. Then there is none, which is as it should be.
+        ProcessIdentity? child = ProcessIdentity.Of(int.Parse(await agent.LineAsync(id, "child"), CultureInfo.InvariantCulture));
 
         (await agent.FinishedAsync(id)).Job.State.Should().Be(JobState.Succeeded);
 
-        child.IsRunning.Should().BeFalse("its parent had gone, but the agent had noted it");
+        (child?.IsRunning ?? false).Should().BeFalse("its parent had gone, but the agent had noted it");
         agent.Sink.Text.Should().Contain("program(s) a job left running");
     }
 

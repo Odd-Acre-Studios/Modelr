@@ -152,6 +152,9 @@ public sealed class ResultFiles(string indexFile)
         return path;
     }
 
+    /// <summary>What the system says when a file to be started is there already.</summary>
+    private const int AlreadyThere = unchecked((int)0x80070050), AlreadyThereOnUnix = 17;
+
     /// <summary>
     /// A free name, taken at once by starting its file: two results of one name can be saved at the same moment, and both would
     /// find it free.
@@ -164,11 +167,14 @@ public sealed class ResultFiles(string indexFile)
             try
             {
                 new FileStream(to + ".download", FileMode.CreateNew).Dispose();
-                return to;
+                if (!File.Exists(to))
+                    return to;
+                // One that was being saved got its name between the two looks of FreeName.
+                File.Delete(to + ".download");
             }
-            catch (IOException) when (File.Exists(to + ".download"))
+            catch (IOException exception) when (exception.HResult is AlreadyThere or AlreadyThereOnUnix)
             {
-                // Taken since it was looked for: the next one, then.
+                // Taken since it was looked for: look again. It may be free by now, so whether it is still there says nothing.
             }
         }
     }

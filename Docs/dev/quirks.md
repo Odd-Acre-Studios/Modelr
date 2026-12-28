@@ -13,9 +13,10 @@ Each looked like a flaky test and was real.
 | "Couldn't be saved" was gone in seconds (0.16.1) | Each refresh cleared the message | `ResultMessageTests` |
 | A quick result could go to the wrong folder (0.17.0) | Another program saw it before its folder was recorded | `AResultIsNotSavedWhileAnotherProgramIsStillSayingWhereItGoes` |
 | 0.18.0's first two release runs: a job's leftover program kept running | On a busy machine no look fell between its start and its parent's end. On Windows there is now one more look at the end; on a Mac it can't be traced back | `OnWindowsAProgramStartedJustBeforeItsParentEndedIsStoppedToo` |
+| 0.19.0's CI: "Cannot create a file when that file already exists" | Of two results with one name, one took a name the other was just finishing. That save failed; nothing was overwritten | `AResultBothSaveIsFetchedOnceAndTwoOfOneNameAreBothKept`, now and then |
 
-One was only the test: before 0.19.0, `OnWindowsAProgramStartedJustBeforeItsParentEndedIsStoppedToo` failed when the program was already
-stopped by the time the test looked for it.
+Two were only the tests, up to 0.19.0: `OnWindowsAProgramStartedJustBeforeItsParentEndedIsStoppedToo` and `AProgramLeftBehindByAFinishedJobIsStopped`
+failed when the program was already stopped by the time they looked for it.
 
 Not explained: 0.15.0's first release run, "Waited too long until it connects"; and `ModelFilesAreCheckedAndADamagedOneIsNeverKept`, once on Linux on
 2026-12-26, before `LocalSite`.
