@@ -152,11 +152,19 @@ public sealed class JobTests
         // More than once: the very first look is slow enough to see it by luck.
         for (int time = 1; time <= 3; time++)
         {
+            string? said = null;
             ProcessIdentity? child = null;
-            await runner.RunAsync(tool, line => child ??= ProcessIdentity.Of(int.Parse(line["child ".Length..], CultureInfo.InvariantCulture)), Token);
+            await runner.RunAsync(tool, line =>
+            {
+                if (!line.StartsWith("child ", StringComparison.Ordinal))
+                    return; // the one it started says something too
+                said = line;
+                child = ProcessIdentity.Of(int.Parse(line["child ".Length..], CultureInfo.InvariantCulture));
+            }, Token);
 
-            child.Should().NotBeNull("it said which one it started");
-            child!.Value.IsRunning.Should().BeFalse("nothing a program started outlives it");
+            said.Should().NotBeNull("it said which one it started");
+            // On a busy computer it can be stopped before this has read its number. Then there is none, which is as it should be.
+            (child?.IsRunning ?? false).Should().BeFalse("nothing a program started outlives it");
         }
         sink.Text.Should().Contain("program(s) a job left running");
     }

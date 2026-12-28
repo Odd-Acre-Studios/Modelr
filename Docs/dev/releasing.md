@@ -3,7 +3,7 @@
 One version for everything, `VersionPrefix` in `Directory.Build.props`. Pushing a new one to `main` releases it.
 
 ```bash
-gh release view v0.18.0             # must say it isn't there: a used version releases nothing
+gh release view v0.19.0             # must say it isn't there: a used version releases nothing
 ./Scripts/bump-version.sh Minor     # or Patch, the usual, or Major
 ```
 
