@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabTalentsView"
+             x:DataType="vm:LabTalentsViewModel">
+    <StackPanel Spacing="10">
+        <DockPanel>
+            <TextBlock x:Name="TalentsLeft" DockPanel.Dock="Right" Text="{Binding Left}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="quiet" Text="The talents of" VerticalAlignment="Center" />
+                <ComboBox x:Name="TalentsFromBox" ItemsSource="{Binding From.Options}" SelectedItem="{Binding From.Chosen}" HorizontalAlignment="Stretch" MinWidth="190" PlaceholderText="Your own">
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                <Button x:Name="ClearTalentsButton" Content="Take all back" Command="{Binding ClearTalentsCommand}" />
+            </StackPanel>
+        </DockPanel>
+        <v:LabTree x:Name="Tree" Talents="{Binding Talents}" Height="560" />
+        <TextBlock x:Name="TalentAbout" Classes="quiet" Text="{Binding About}" MinHeight="40" />
+    </StackPanel>
+</UserControl>

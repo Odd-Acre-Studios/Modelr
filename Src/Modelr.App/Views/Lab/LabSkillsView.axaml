@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabSkillsView"
+             x:DataType="vm:LabSkillsViewModel">
+    <StackPanel Spacing="12">
+        <TextBlock x:Name="SkillsLeft" Text="{Binding Left}" FontWeight="SemiBold" />
+        <ItemsControl ItemsSource="{Binding Keys}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LabSkillViewModel">
+                    <Grid ColumnDefinitions="60,220,*,66" ColumnSpacing="10" RowDefinitions="Auto,Auto">
+                        <TextBlock Classes="quiet" Text="{Binding Name}" VerticalAlignment="Center" />
+                        <Panel Grid.Column="1"><ComboBox x:Name="SkillBox" ItemsSource="{Binding Skill.Options}" SelectedItem="{Binding Skill.Chosen}" HorizontalAlignment="Stretch" >
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox></Panel>
+                        <Slider Grid.Column="2" Minimum="{Binding Rank.Least}" Maximum="{Binding Rank.Most}" Value="{Binding Rank.Value}" VerticalAlignment="Center" IsVisible="{Binding HasSkill}" ToolTip.Tip="Its rank" />
+                        <TextBox x:Name="RankBox" Grid.Column="3" Text="{Binding Rank.Text}" Classes.wrong="{Binding Rank.IsWrong}" IsVisible="{Binding HasSkill}" ToolTip.Tip="Its rank" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Classes="quiet" FontSize="12" Text="{Binding About}" IsVisible="{Binding About.Length}" Margin="0,4,0,0" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

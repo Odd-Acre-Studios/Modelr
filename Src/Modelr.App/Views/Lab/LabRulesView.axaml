@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabRulesView"
+             x:DataType="vm:LabRulesViewModel">
+    <StackPanel Spacing="14">
+        <TextBlock Classes="quiet" Text="Only for these fights. The game itself stays as it is." />
+        <ItemsControl ItemsSource="{Binding Rules}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LabRuleViewModel">
+                    <Grid ColumnDefinitions="260,*,84,80" ColumnSpacing="12">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                            <TextBlock Classes="quiet" FontSize="11" Text="{Binding About}" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="{Binding Value.Least}" Maximum="{Binding Value.Most}" Value="{Binding Value.Value}" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="2" AutomationProperties.AutomationId="{Binding Word}" Text="{Binding Value.Text}" Classes.wrong="{Binding Value.IsWrong}" VerticalAlignment="Center" ToolTip.Tip="{Binding Value.Ends}" />
+                        <TextBlock Grid.Column="3" FontSize="12" Text="{Binding Usual}" VerticalAlignment="Center" Classes="quiet" Classes.changed="{Binding IsChanged}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="ResetRulesButton" Content="Back to the game's own" Command="{Binding ResetRulesCommand}" />
+    </StackPanel>
+</UserControl>

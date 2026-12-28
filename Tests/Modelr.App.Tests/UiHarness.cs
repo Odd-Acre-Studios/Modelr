@@ -156,9 +156,9 @@ internal sealed class UiHarness : IAsyncDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    public async Task UntilAsync(Func<bool> condition, string what)
+    public async Task UntilAsync(Func<bool> condition, string what, int seconds = 20)
     {
-        DateTime until = DateTime.UtcNow.AddSeconds(20);
+        DateTime until = DateTime.UtcNow.AddSeconds(seconds);
         while (!condition())
         {
             if (DateTime.UtcNow > until)
@@ -206,8 +206,7 @@ internal sealed class UiHarness : IAsyncDisposable
         Window.Close();
         ((MainWindowViewModel)Window.DataContext!).Results.Dispose(); // stops watching its folder
         await Task.Run(async () => await Host.DisposeAsync());
-        if (Directory.Exists(Scratch))
-            Directory.Delete(Scratch, recursive: true);
+        await TestFolder.DeleteAsync(Scratch);
     }
 
     private static DirectTunnel Refused()

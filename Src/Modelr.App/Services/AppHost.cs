@@ -1,5 +1,6 @@
 using System.Reflection;
 using Modelr.Client;
+using Modelr.Client.Lab;
 using Modelr.Core.AppUpdates;
 using Modelr.Core.Connection;
 using Modelr.Core.Diagnostics;
@@ -37,6 +38,8 @@ public sealed class AppHost : IAsyncDisposable
         Agent = new AgentControl(() => Link.Client, Log);
         Making = new Making(Preferences, results, Log);
         Keeper = new ResultKeeper(Preferences, results, Log);
+        string lab = Path.Combine(dataFolder, "lab");
+        Lab = new LabSession(new LabRunner(Making, Keeper, Agent, time, Path.Combine(lab, "results")), lab, program => new LabProgram(program));
         Updates = new UpdateService(updater, time, Log);
     }
 
@@ -65,6 +68,9 @@ public sealed class AppHost : IAsyncDisposable
     public Making Making { get; }
 
     public ResultKeeper Keeper { get; }
+
+    /// <summary>Trying heroes and rules of a game that describes them.</summary>
+    public LabSession Lab { get; }
 
     /// <summary>Something went wrong that the person should know about. Shown in the window's message bar.</summary>
     public event Action<string>? Problem;
@@ -107,6 +113,7 @@ public sealed class AppHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Lab.Dispose();
         await Link.DisposeAsync().ConfigureAwait(false);
         Updates.OnQuit();
         Updates.Dispose();

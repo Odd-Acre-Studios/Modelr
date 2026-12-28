@@ -26,6 +26,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\LocalSite.cs" Link="LocalSite.cs" />
     <Compile Include="..\Shared\TestFolder.cs" Link="TestFolder.cs" />
+    <Compile Include="..\Shared\PaperKnightsBuild.cs" Link="PaperKnightsBuild.cs" />
     <Using Include="Modelr.TestSupport" />
   </ItemGroup>
 </Project>

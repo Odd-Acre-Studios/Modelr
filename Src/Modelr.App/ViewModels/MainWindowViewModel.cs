@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Modelr.App.Services;
+using Modelr.App.ViewModels.Lab;
 using Modelr.Client;
 using Modelr.Core.Api;
 using Modelr.Core.Health;
@@ -16,8 +17,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public const int MakeTab = 0;
     public const int QueueTab = 1;
     public const int ResultsTab = 2;
-    public const int HealthTab = 3;
-    public const int SettingsTab = 4;
+    public const int LabTab = 3;
+    public const int HealthTab = 4;
+    public const int SettingsTab = 5;
 
     private readonly AppHost _host;
     private bool _following;
@@ -42,6 +44,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 Make.Use(module, file);
                 SelectedTab = MakeTab;
             },
+        };
+        Lab = new LabViewModel(host)
+        {
+            JobsWanted = () => _ = AskAsync(FetchJobsAsync),
+            ShowQueue = () => SelectedTab = QueueTab,
         };
         host.Link.StateChanged += state => host.Post(() => ShowLink(state));
         // In batches: a tool can print hundreds of lines a second, and the window must stay free to use meanwhile.
@@ -90,6 +97,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public QueueViewModel Queue { get; }
 
     public ResultsViewModel Results { get; }
+
+    public LabViewModel Lab { get; }
 
     [ObservableProperty]
     public partial int SelectedTab { get; set; }
@@ -205,6 +214,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         Link = state;
         IsConnected = state.Status == LinkStatus.Connected;
+        Lab.ShowConnected(IsConnected);
         SaveDownloadLimitCommand.NotifyCanExecuteChanged();
         SaveTokenCommand.NotifyCanExecuteChanged();
         RemoveTokenCommand.NotifyCanExecuteChanged();
@@ -235,6 +245,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         int fetch = ++_jobsFetched;
         JobsView jobs = await client.JobsAsync(CancellationToken.None);
         Make.Show(modules, [.. jobs.Finished.SelectMany(j => j.Results)]);
+        Lab.ShowModules(modules);
         if (fetch == _jobsFetched)
             await ShowJobsAsync(client, jobs, fetch);
         });
@@ -316,7 +327,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (_modulesChanged)
         {
             _modulesChanged = false;
-            await AskAsync(async client => Make.Show(await client.ModulesAsync(CancellationToken.None), [.. Results.Results.Select(r => r.File)]));
+            await AskAsync(async client =>
+            {
+                List<ModuleView> modules = await client.ModulesAsync(CancellationToken.None);
+                Make.Show(modules, [.. Results.Results.Select(r => r.File)]);
+                Lab.ShowModules(modules);
+            });
         }
     }
 
@@ -339,6 +355,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private async Task ShowJobsAsync(AgentClient client, JobsView jobs, int fetch)
     {
         await Queue.ShowAsync(jobs, Name);
+        _ = Lab.CollectAsync(client, jobs); // on its own: fetching results must not hold up the other pages
         List<FileView>? files;
         try
         {

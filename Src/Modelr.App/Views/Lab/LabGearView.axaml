@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabGearView"
+             x:DataType="vm:LabGearViewModel">
+    <Grid ColumnDefinitions="250,*" ColumnSpacing="20">
+        <ItemsControl ItemsSource="{Binding Slots}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LabSlotViewModel">
+                    <Button x:Name="SlotButton" AutomationProperties.AutomationId="{Binding Slot}" Classes="slot" Classes.chosen="{Binding IsChosen}" Command="{Binding ChooseCommand}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,7">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Classes="quiet" FontSize="11" Text="{Binding Slot}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" Foreground="{Binding Color}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Classes="quiet" FontSize="11" Text="{Binding About}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding About}" />
+                        </StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Grid.Column="1" Spacing="14" IsVisible="{Binding HasPiece}">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="quiet" FontSize="12" Text="Kind" />
+                    <ComboBox x:Name="TypeBox" ItemsSource="{Binding Type.Options}" SelectedItem="{Binding Type.Chosen}" HorizontalAlignment="Stretch" >
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Classes="quiet" FontSize="12" Text="Rarity" />
+                    <ComboBox x:Name="RarityBox" ItemsSource="{Binding Rarity.Options}" SelectedItem="{Binding Rarity.Chosen}" HorizontalAlignment="Stretch" >
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                </StackPanel>
+                <StackPanel Spacing="4" Grid.Row="1">
+            <TextBlock Classes="quiet" FontSize="12" Text="Item level" />
+            <DockPanel>
+                <TextBox x:Name="LevelBox" DockPanel.Dock="Right" Width="66" Margin="10,0,0,0" Text="{Binding Level.Text}" Classes.wrong="{Binding Level.IsWrong}" ToolTip.Tip="{Binding Level.Ends}" />
+                <Slider Minimum="{Binding Level.Least}" Maximum="{Binding Level.Most}" Value="{Binding Level.Value}" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
+                <StackPanel Spacing="4" Grid.Row="1" Grid.Column="1">
+            <TextBlock Classes="quiet" FontSize="12" Text="Upgrades" />
+            <DockPanel>
+                <TextBox x:Name="UpgradeBox" DockPanel.Dock="Right" Width="66" Margin="10,0,0,0" Text="{Binding Upgrade.Text}" Classes.wrong="{Binding Upgrade.IsWrong}" ToolTip.Tip="{Binding Upgrade.Ends}" />
+                <Slider Minimum="{Binding Upgrade.Least}" Maximum="{Binding Upgrade.Most}" Value="{Binding Upgrade.Value}" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
+                <StackPanel Spacing="4" Grid.Row="2">
+            <TextBlock Classes="quiet" FontSize="12" Text="Its own number, in percent of the usual" />
+            <DockPanel>
+                <TextBox x:Name="RollBox" DockPanel.Dock="Right" Width="66" Margin="10,0,0,0" Text="{Binding Roll.Text}" Classes.wrong="{Binding Roll.IsWrong}" ToolTip.Tip="{Binding Roll.Ends}" />
+                <Slider Minimum="{Binding Roll.Least}" Maximum="{Binding Roll.Most}" Value="{Binding Roll.Value}" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="1" Spacing="4" IsVisible="{Binding HasPower}">
+                    <TextBlock Classes="quiet" FontSize="12" Text="Power" />
+                    <ComboBox x:Name="PowerBox" ItemsSource="{Binding Power.Options}" SelectedItem="{Binding Power.Chosen}" HorizontalAlignment="Stretch" >
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="quiet" FontSize="12" Text="{Binding PowerText}" IsVisible="{Binding PowerText.Length}" />
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="quiet" FontSize="12" Text="Only what this piece can have" VerticalAlignment="Center" />
+                <TextBlock Classes="heading" Text="Bonuses" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Bonuses}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LabBonusViewModel">
+                        <Grid ColumnDefinitions="150,*,66,Auto" ColumnSpacing="10">
+                            <ComboBox x:Name="BonusBox" ItemsSource="{Binding Kind.Options}" SelectedItem="{Binding Kind.Chosen}" HorizontalAlignment="Stretch" >
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                            <Slider Grid.Column="1" Minimum="{Binding Value.Least}" Maximum="{Binding Value.Most}" Value="{Binding Value.Value}" VerticalAlignment="Center" ToolTip.Tip="{Binding Range}" />
+                            <TextBox x:Name="BonusValueBox" Grid.Column="2" Text="{Binding Value.Text}" Classes.wrong="{Binding Value.IsWrong}" ToolTip.Tip="{Binding Range}" />
+                            <Button x:Name="RemoveBonusButton" Grid.Column="3" Content="Remove" Classes="plain" Padding="6,0" Command="{Binding RemoveCommand}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="AddBonusButton" Content="Add a bonus" Command="{Binding AddBonusCommand}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

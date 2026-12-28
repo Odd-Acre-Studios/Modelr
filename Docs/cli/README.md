@@ -29,7 +29,7 @@
 
 `--port <number>` on any of them asks an agent on this computer instead: [../dev/testing.md](../dev/testing.md#trying-it-by-hand).
 
-Only in the app: setting up the connection, the download limit, the Hugging Face token, deleting files, and moving or clearing jobs.
+Only in the app: the Fight lab, setting up the connection, the download limit, the Hugging Face token, deleting files, and moving or clearing jobs.
 
 ## How it ends
 

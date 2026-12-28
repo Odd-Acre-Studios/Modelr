@@ -1,0 +1,183 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabView"
+             x:DataType="vm:LabViewModel">
+    <UserControl.Styles>
+        <Style Selector="ToggleButton.chip">
+            <Setter Property="CornerRadius" Value="99" />
+            <Setter Property="Padding" Value="13,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="#3A3C42" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="ToggleButton.question">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="13,11" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="#3A3C42" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="ToggleButton.question:checked /template/ ContentPresenter, ToggleButton.chip:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="#16284A" />
+            <Setter Property="BorderBrush" Value="{StaticResource AccentText}" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        </Style>
+        <Style Selector="Button.slot">
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.slot.chosen">
+            <Setter Property="Background" Value="#16284A" />
+            <Setter Property="BorderBrush" Value="{StaticResource AccentText}" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ComboBox"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+        <Style Selector="TextBox.wrong"><Setter Property="Foreground" Value="#FF9B85" /></Style>
+        <Style Selector="TextBlock.worse"><Setter Property="Foreground" Value="#FF9B85" /></Style>
+        <Style Selector="TextBlock.better"><Setter Property="Foreground" Value="#7FD6A0" /></Style>
+        <Style Selector="TextBlock.changed"><Setter Property="Foreground" Value="#F0C674" /></Style>
+        <Style Selector="TabItem.part">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="0,0" />
+            <Setter Property="Margin" Value="0,0,22,0" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <!-- What this would be, or what to do next. -->
+        <Border DockPanel.Dock="Right" Width="264" Background="{StaticResource Rail}" BorderBrush="#24262B" BorderThickness="1,0,0,0" IsVisible="{Binding HasBuild}">
+            <ScrollViewer>
+                <Panel Margin="20,40,20,20">
+                    <StackPanel Spacing="12" IsVisible="{Binding IsSetup}">
+                        <TextBlock Classes="heading" Text="This run" />
+                        <DockPanel><TextBlock DockPanel.Dock="Left" Classes="quiet" Text="Setups" Margin="0,0,10,0" /><TextBlock x:Name="SetupCount" Text="{Binding Setups}" TextAlignment="Right" TextWrapping="Wrap" /></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Left" Classes="quiet" Text="Levels" Margin="0,0,10,0" /><TextBlock x:Name="LevelCount" Text="{Binding Levels}" TextAlignment="Right" TextWrapping="Wrap" /></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Left" Classes="quiet" Text="Fights" Margin="0,0,10,0" /><TextBlock x:Name="FightCount" Text="{Binding FightCount}" TextAlignment="Right" TextWrapping="Wrap" /></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Left" Classes="quiet" Text="On the Mac" Margin="0,0,10,0" /><TextBlock x:Name="TakesText" Text="{Binding Takes}" TextAlignment="Right" TextWrapping="Wrap" /></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Left" Classes="quiet" Text="Can be off by" Margin="0,0,10,0" /><TextBlock x:Name="OffByText" Text="{Binding OffBy}" TextAlignment="Right" TextWrapping="Wrap" /></DockPanel>
+                        <TextBlock x:Name="LabNotes" Text="{Binding Notes}" IsVisible="{Binding Notes.Length}" TextWrapping="Wrap" FontSize="13" Foreground="#F0C674" />
+                        <Button x:Name="RunButton" Content="Run on the Mac" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding RunCommand}" />
+                        <TextBlock x:Name="SendingText" Classes="quiet" FontSize="12" Text="{Binding Sending}" IsVisible="{Binding Sending.Length}" />
+                        <Button x:Name="ShowLabResultsButton" Content="The last results" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ShowResultsCommand}" IsVisible="{Binding HasRun}" />
+                    </StackPanel>
+                    <StackPanel Spacing="10" IsVisible="{Binding IsResults}">
+                        <TextBlock Classes="heading" Text="Next" />
+                        <Button x:Name="ChangeSetupButton" Content="Change the setup" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ChangeSetupCommand}" />
+                        <Button x:Name="MoreFightsButton" Content="As many fights again" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding MoreFightsCommand}"
+                                ToolTip.Tip="They are added to these, so the numbers are surer." />
+                        <Button x:Name="CopyResultsButton" Content="Copy the results" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CopyResultsCommand}" />
+                        <Button x:Name="OpenQueueButton" Content="Show the queue" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding OpenQueueCommand}" />
+                        <Button x:Name="StopRunButton" Content="Stop these fights" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding StopRunCommand}" IsVisible="{Binding Results.IsRunning}" />
+                    </StackPanel>
+                </Panel>
+            </ScrollViewer>
+        </Border>
+        <ScrollViewer x:Name="LabScroll">
+            <StackPanel Margin="32,40" Spacing="18" MaxWidth="900">
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Right" ItemSpacing="8" VerticalAlignment="Bottom" IsVisible="{Binding HasBuild}">
+                        <Button x:Name="CopySetupButton" Content="Copy setup" Command="{Binding CopySetupCommand}" />
+                        <Button x:Name="PasteSetupButton" Content="Paste setup" Command="{Binding PasteSetupCommand}" />
+                        <Button x:Name="StartOverButton" Content="Start over" Command="{Binding StartOverCommand}" />
+                    </WrapPanel>
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="TRY OUT A GAME" />
+                        <TextBlock Classes="title" Text="Fight lab" />
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock x:Name="LabProblem" Classes="problem" FontSize="13" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock x:Name="LabMessage" Classes="quiet" Text="{Binding Message}" IsVisible="{Binding Message.Length}" />
+
+                <Panel IsVisible="{Binding IsResults}"><v:LabResultsView DataContext="{Binding Results}" /></Panel>
+
+                <StackPanel Spacing="18" IsVisible="{Binding IsSetup}">
+                    <Border Classes="card">
+                        <DockPanel>
+                            <Button x:Name="ChooseBuildButton" DockPanel.Dock="Right" Content="Choose a build..." Command="{Binding ChooseBuildCommand}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                            <Panel>
+                                <StackPanel Spacing="4" IsVisible="{Binding HasBuild}">
+                                    <TextBlock x:Name="BuildTitle" Classes="heading" Text="{Binding BuildTitle}" />
+                                    <TextBlock Classes="quiet" FontSize="12" Text="{Binding BuildAbout}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4" IsVisible="{Binding !HasBuild}">
+                                    <TextBlock Classes="heading" Text="Which game?" />
+                                    <TextBlock Classes="quiet" FontSize="13" Text="Choose a playtest build (zip) that describes its heroes. Its rules run on this PC, so only open builds you trust. The fights are the real game, on the Mac." />
+                                </StackPanel>
+                            </Panel>
+                        </DockPanel>
+                    </Border>
+                    <StackPanel Spacing="18" IsVisible="{Binding HasBuild}">
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="heading" Text="What do you want to know?" />
+                                <ItemsControl ItemsSource="{Binding Questions}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="10" RowSpacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:LabChip">
+                                            <ToggleButton Classes="question" AutomationProperties.AutomationId="{Binding Id}" IsChecked="{Binding IsOn}">
+                                                <StackPanel Spacing="3">
+                                                    <TextBlock Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Classes="quiet" FontSize="12" Text="{Binding Detail}" />
+                                                </StackPanel>
+                                            </ToggleButton>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" IsVisible="{Binding !Questions[0].IsOn}">
+                            <v:LabQuestionView DataContext="{Binding Question}" />
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="14">
+                                <WrapPanel ItemSpacing="10" LineSpacing="10">
+                                    <TextBlock Classes="heading" Text="Hero" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="HeroBox" ItemsSource="{Binding From.Options}" SelectedItem="{Binding From.Chosen}" HorizontalAlignment="Stretch" MinWidth="200" ToolTip.Tip="Which hero to start from">
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                                    <Button x:Name="OpenSaveButton" Content="Open a save..." Command="{Binding OpenSaveCommand}" />
+                                    <TextBox x:Name="KeepNameBox" Text="{Binding KeepName}" PlaceholderText="Keep it as..." Width="150" />
+                                    <Button x:Name="KeepHeroButton" Content="Keep" Command="{Binding KeepHeroCommand}" />
+                                    <Button x:Name="ForgetHeroButton" Content="Forget" Command="{Binding ForgetHeroCommand}" IsVisible="{Binding IsKept}" />
+                                </WrapPanel>
+                                <TextBlock x:Name="HeroProblem" Classes="problem" FontSize="13" Text="{Binding HeroProblem}" IsVisible="{Binding HeroProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <ItemsControl x:Name="HeroNumbers" ItemsSource="{Binding Numbers}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:LabNumberView">
+                                            <Border Classes="well" Padding="11,9">
+                                                <StackPanel>
+                                                    <TextBlock Classes="quiet" FontSize="11" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                                    <TextBlock FontSize="19" FontWeight="SemiBold" Text="{Binding Value}" />
+                                                    <TextBlock FontSize="12" Text="{Binding Change}" Classes="quiet" Classes.better="{Binding Way, Converter={x:Static v:LabWay.More}}" Classes.worse="{Binding Way, Converter={x:Static v:LabWay.Less}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TabControl x:Name="HeroTabs" Padding="0,16,0,0">
+                                    <TabItem x:Name="GearTab" Classes="part" Header="Gear"><v:LabGearView DataContext="{Binding Gear}" /></TabItem>
+                                    <TabItem x:Name="GoalsTab" Classes="part" Header="Goals"><v:LabGoalsView DataContext="{Binding Goals}" /></TabItem>
+                                    <TabItem x:Name="TalentsTab" Classes="part" Header="Talents"><v:LabTalentsView DataContext="{Binding Talents}" /></TabItem>
+                                    <TabItem x:Name="SkillsTab" Classes="part" Header="Skills"><v:LabSkillsView DataContext="{Binding Skills}" /></TabItem>
+                                    <TabItem x:Name="RulesTab" Classes="part" Header="Game rules"><v:LabRulesView DataContext="{Binding Rules}" /></TabItem>
+                                </TabControl>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card"><v:LabFightsView DataContext="{Binding Fights}" /></Border>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

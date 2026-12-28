@@ -21,6 +21,7 @@ neither the app nor the commands queue, send or save anything themselves.
 | Connect once, for one thing | `AgentConnection` |
 | Stay connected, as the app does | `AgentLink` |
 | Read or change settings on this PC | `Preferences` |
+| Try out heroes and rules of a game that describes them | `Lab.LabSession`: [app/fight-lab.md](app/fight-lab.md) |
 | Get all of it without a window | `Workplace` |
 | Make one plain API call | `AgentClient` |
 

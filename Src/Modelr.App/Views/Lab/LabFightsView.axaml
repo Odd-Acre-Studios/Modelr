@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabFightsView"
+             x:DataType="vm:LabFightsViewModel">
+    <StackPanel Spacing="12">
+        <TextBlock Classes="heading" Text="Fights" />
+        <TextBlock Classes="quiet" FontSize="12" Text="{Binding LevelName, StringFormat='{}{0}, one or more'}" />
+        <Panel x:Name="LevelChips"><ItemsControl ItemsSource="{Binding Levels}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LabChip">
+                        <ToggleButton Classes="chip" AutomationProperties.AutomationId="{Binding Id}" Content="{Binding Text}" IsChecked="{Binding IsOn}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl></Panel>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="quiet" Text="Or type one" VerticalAlignment="Center" />
+            <TextBox x:Name="TypedLevelBox" Text="{Binding TypedLevel}" Width="110" PlaceholderText="{Binding LevelHint}">
+                <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddLevelCommand}" /></TextBox.KeyBindings>
+            </TextBox>
+            <Button x:Name="AddLevelButton" Content="Add" Command="{Binding AddLevelCommand}" />
+            <Button x:Name="OnlyLevelButton" Content="Only this one" Command="{Binding OnlyLevelCommand}" />
+        </StackPanel>
+        <TextBlock Classes="quiet" FontSize="12" Text="Fights for each setup" Margin="0,4,0,0" />
+        <Panel x:Name="AmountChips"><ItemsControl ItemsSource="{Binding Amounts}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LabChip">
+                        <ToggleButton Classes="chip" AutomationProperties.AutomationId="{Binding Id}" Content="{Binding Text}" IsChecked="{Binding IsOn}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl></Panel>
+        <ItemsControl ItemsSource="{Binding Words}" Margin="0,4,0,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LabWordViewModel">
+                    <StackPanel Spacing="4" ToolTip.Tip="{Binding About}">
+                        <TextBlock Classes="quiet" FontSize="12" Text="{Binding Name}" />
+                        <ComboBox AutomationProperties.AutomationId="{Binding Word}" ItemsSource="{Binding Pick.Options}" SelectedItem="{Binding Pick.Chosen}" HorizontalAlignment="Stretch" IsVisible="{Binding HasOptions}">
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                        <TextBox Text="{Binding Value.Text}" Classes.wrong="{Binding Value.IsWrong}" ToolTip.Tip="{Binding Value.Ends}" IsVisible="{Binding !HasOptions}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <CheckBox x:Name="OnTimeBox" Content="{Binding ClockText}" IsChecked="{Binding OnTime}" IsVisible="{Binding HasClock}" />
+    </StackPanel>
+</UserControl>

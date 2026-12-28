@@ -12,6 +12,7 @@ only where you may need more. Nobody has to read all of this.
 | Make something in the app | [app/make.md](app/make.md) |
 | See or change the queue in the app | [app/queue.md](app/queue.md) |
 | Find, reuse or delete results in the app | [app/results.md](app/results.md) |
+| Try out heroes, gear and rules of a game | [app/fight-lab.md](app/fight-lab.md) |
 | Look at the Mac's gauges and files in the app | [app/the-mac.md](app/the-mac.md) |
 | Change a setting in the app | [app/settings.md](app/settings.md) |
 | See every `modelr` command | [cli/README.md](cli/README.md) |

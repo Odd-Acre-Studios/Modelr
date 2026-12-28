@@ -37,6 +37,10 @@ internal static class Program
             case ["read"]:
                 Console.WriteLine("input: " + (await Console.In.ReadLineAsync() ?? "none"));
                 return 0;
+            // The rules program that comes with a build for the Fight lab.
+            case []:
+                await PaperKnights.AnswerAsync(Console.In, Console.Out);
+                return 0;
             // A game that can play itself, as the playtest module starts one.
             case ["-batchmode", "-nographics", "-logFile", "-", "-playtest", var plan, "-playtest-out", var folder]:
                 return await PlayAsync(plan, folder);
@@ -52,7 +56,8 @@ internal static class Program
         int seed = plan.RootElement.GetProperty("seed").GetInt32();
         double minutes = plan.RootElement.GetProperty("minutes").GetDouble();
         // The short trial run comes first, and only "trial" is about that.
-        string[] words = [.. plan.RootElement.GetProperty("scenario").GetString()!.Split(' ')
+        string scenario = plan.RootElement.GetProperty("scenario").GetString()!;
+        string[] words = [.. scenario.Split(' ')
             .Where(w => (minutes < 1) == w.StartsWith("trial-", StringComparison.Ordinal)).Select(w => w.Replace("trial-", "", StringComparison.Ordinal))];
         bool Told(string what) => words.Contains(what) || words.Contains(what + seed.ToString(CultureInfo.InvariantCulture));
 
@@ -90,14 +95,16 @@ internal static class Program
         if (Told("silent"))
             return 0;
         Console.WriteLine("[playtest] progress 90");
+        bool knights = scenario.StartsWith('{');
+        (string outcome, double took) = knights ? PaperKnights.Fight(scenario, seed) : (seed % 2 == 0 ? "cleared" : "died", 0);
         string fingerprint = Told("chance") ? Guid.NewGuid().ToString("N") : seed.ToString("x8", CultureInfo.InvariantCulture);
         await File.WriteAllTextAsync(Path.Combine(folder, "result.json"), JsonSerializer.Serialize(new
         {
             contract = 1,
-            outcome = seed % 2 == 0 ? "cleared" : "died",
+            outcome,
             fingerprint,
             errors = Told("error") ? ["the <b>dragon</b> has no teeth"] : Array.Empty<string>(),
-            numbers = new[] { new { name = "Kills", value = seed * 10 } },
+            numbers = knights ? [new { name = "Minutes fought", value = took }] : new[] { new { name = "Kills", value = seed * 10.0 } },
         }));
         Console.WriteLine("[playtest] done");
         return 0;

@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabGoalsView"
+             x:DataType="vm:LabGoalsViewModel">
+    <StackPanel Spacing="14">
+        <TextBlock Classes="quiet" Text="Say what the hero must have. Bonuses are swapped until it does, using only what each piece can really carry." />
+        <ItemsControl ItemsSource="{Binding Goals}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LabGoalViewModel">
+                    <Grid ColumnDefinitions="220,Auto,130,*,Auto" ColumnSpacing="10">
+                        <ComboBox x:Name="GoalBox" ItemsSource="{Binding Number.Options}" SelectedItem="{Binding Number.Chosen}" HorizontalAlignment="Stretch" >
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                        <TextBlock Grid.Column="1" Classes="quiet" Text="at least" VerticalAlignment="Center" />
+                        <TextBox x:Name="GoalLeastBox" Grid.Column="2" Text="{Binding Least.Text}" Classes.wrong="{Binding Least.IsWrong}" />
+                        <TextBlock Grid.Column="3" Text="{Binding Now}" VerticalAlignment="Center" Classes="worse" Classes.better="{Binding IsMet}" />
+                        <Button x:Name="RemoveGoalButton" Grid.Column="4" Content="Remove" Classes="plain" Command="{Binding RemoveCommand}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <WrapPanel ItemSpacing="10" LineSpacing="10">
+            <Button x:Name="AddGoalButton" Content="Add a goal" Command="{Binding AddCommand}" />
+            <Button x:Name="ExampleGoalButton" Command="{Binding TryExampleCommand}" IsVisible="{Binding !HasGoals}">
+                <TextBlock Text="{Binding Example, StringFormat='Try an example: {0}'}" />
+            </Button>
+            <Button x:Name="FitButton" Content="Fit the gear" Classes="accent" MinHeight="36" Command="{Binding FitCommand}" />
+        </WrapPanel>
+        <TextBlock x:Name="FitMessage" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message.Length}" />
+    </StackPanel>
+</UserControl>

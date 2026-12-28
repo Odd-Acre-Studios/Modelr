@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabQuestionView"
+             x:DataType="vm:LabQuestionViewModel">
+    <Panel>
+        <StackPanel Spacing="12" IsVisible="{Binding IsBest}">
+            <TextBlock Classes="heading" Text="Pieces to try" />
+            <TextBlock Classes="quiet" FontSize="13" Text="What the hero wears now is always one of them. Open a save to try what is in its bag." />
+            <ItemsControl ItemsSource="{Binding Tries}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LabTrySlot">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Classes="quiet" Width="72" Text="{Binding Slot}" Margin="0,8,0,0" />
+                            <ItemsControl ItemsSource="{Binding Pieces}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LabChip">
+                        <ToggleButton Classes="chip" AutomationProperties.AutomationId="{Binding Id}" Content="{Binding Text}" IsChecked="{Binding IsOn}" ToolTip.Tip="{Binding Detail}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <StackPanel Spacing="12" IsVisible="{Binding IsWorth}">
+            <TextBlock Classes="heading" Text="Bonuses to try" />
+            <TextBlock Classes="quiet" FontSize="13" Text="Each is one good roll on top of what the hero has." />
+            <ItemsControl ItemsSource="{Binding Bonuses}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LabChip">
+                        <ToggleButton Classes="chip" AutomationProperties.AutomationId="{Binding Id}" Content="{Binding Text}" IsChecked="{Binding IsOn}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <StackPanel Spacing="12" IsVisible="{Binding IsStep}">
+            <TextBlock Classes="heading" Text="What to step through" />
+            <Grid ColumnDefinitions="2*,*,*,*" ColumnSpacing="12">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="quiet" FontSize="12" Text="Number" />
+                    <ComboBox x:Name="StepBox" ItemsSource="{Binding Number.Options}" SelectedItem="{Binding Number.Chosen}" HorizontalAlignment="Stretch" >
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LabChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Classes="quiet" FontSize="12" Text="From" />
+                    <TextBox x:Name="StepFromBox" Text="{Binding From.Text}" Classes.wrong="{Binding From.IsWrong}" ToolTip.Tip="{Binding From.Ends}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4">
+                    <TextBlock Classes="quiet" FontSize="12" Text="To" />
+                    <TextBox x:Name="StepToBox" Text="{Binding To.Text}" Classes.wrong="{Binding To.IsWrong}" ToolTip.Tip="{Binding To.Ends}" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Spacing="4">
+                    <TextBlock Classes="quiet" FontSize="12" Text="How many steps" />
+                    <TextBox x:Name="StepCountBox" Text="{Binding Steps.Text}" Classes.wrong="{Binding Steps.IsWrong}" ToolTip.Tip="{Binding Steps.Ends}" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+        <StackPanel Spacing="12" IsVisible="{Binding IsCompare}">
+            <TextBlock Classes="heading" Text="Heroes to compare it with" />
+            <TextBlock Classes="quiet" FontSize="13" Text="The hero below is what they are measured against. Keep a hero under a name to find it here." />
+            <ItemsControl ItemsSource="{Binding Heroes}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LabChip">
+                        <ToggleButton Classes="chip" AutomationProperties.AutomationId="{Binding Id}" Content="{Binding Text}" IsChecked="{Binding IsOn}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Panel>
+</UserControl>

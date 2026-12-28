@@ -74,6 +74,11 @@ At the end it writes `result.json` into the folder and ends with 0:
 `fingerprint` is the same for two runs that went exactly the same way. Exit code 3 means the game refused; any other but 0 counts as a
 crash. Nothing about one game belongs in the module.
 
+## Heroes and rules for the Fight lab
+
+A build can also hold `lab.json` and a small program with the game's own rules. The app's Fight lab then lets a person put a hero
+together and sends the fights here. The module itself takes no notice of them: [../app/fight-lab.md](../app/fight-lab.md).
+
 ## Files a game keeps
 
 The folder of a run is deleted when it ends. A game that wants to keep files, such as its own logs, puts them in a folder named

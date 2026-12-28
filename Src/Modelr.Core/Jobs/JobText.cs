@@ -11,7 +11,9 @@ public static class JobText
     {
         if (job.Kind == JobKind.Setup)
             return "Set up " + moduleName;
-        string? said = job.Values.Values.FirstOrDefault(v => v.Length > 0 && v.Any(char.IsWhiteSpace)) ?? job.Values.Values.FirstOrDefault();
+        // Data for a program, such as a scenario in JSON, says nothing to a person. Then the name of the result does.
+        string? said = job.Values.Values.FirstOrDefault(v => v.Any(char.IsWhiteSpace) && v[0] != '{')
+            ?? (job.Values.Values.Any(v => v.StartsWith('{')) ? job.Values.GetValueOrDefault("name") : null) ?? job.Values.Values.FirstOrDefault();
         return said is null ? moduleName : $"{moduleName}: {Shorten(said, 90)}";
     }
 

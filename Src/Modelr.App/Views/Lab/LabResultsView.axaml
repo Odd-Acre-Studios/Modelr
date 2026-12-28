@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Modelr.App.Views.Lab"
+             xmlns:vm="using:Modelr.App.ViewModels.Lab"
+             x:Class="Modelr.App.Views.Lab.LabResultsView"
+             x:DataType="vm:LabResultsViewModel">
+    <StackPanel Spacing="18">
+        <Border Classes="card" IsVisible="{Binding IsRunning}">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="LabProgress" Text="{Binding Progress}" />
+                <ProgressBar Maximum="100" Value="{Binding Percent}" Height="6" MinHeight="6" />
+            </StackPanel>
+        </Border>
+        <Border Classes="card">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="IN SHORT" />
+                <TextBlock x:Name="InShort" Text="{Binding InShort}" FontSize="20" TextWrapping="Wrap" />
+                <TextBlock Classes="quiet" FontSize="12" Text="{Binding About}" />
+            </StackPanel>
+        </Border>
+        <Border Classes="card" IsVisible="{Binding HasLines}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="heading" Text="{Binding ChartTitle}" />
+                <v:LabChart x:Name="Chart" Lines="{Binding Lines}" Height="270" />
+            </StackPanel>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Tables}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="18" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LabResultTable">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="heading" Text="{Binding Title}" />
+                            <Grid ColumnDefinitions="*,190,52,62,66,116" ColumnSpacing="10">
+                                <TextBlock Classes="quiet" FontSize="12" Text="Setup" />
+                                <TextBlock Grid.Column="1" Classes="quiet" FontSize="12" Text="Won" />
+                                <TextBlock Grid.Column="2" Classes="quiet" FontSize="12" Text="Died" TextAlignment="Right" />
+                                <TextBlock Grid.Column="3" Classes="quiet" FontSize="12" Text="Too slow" TextAlignment="Right" />
+                                <TextBlock Grid.Column="4" Classes="quiet" FontSize="12" Text="A fight" TextAlignment="Right" />
+                                <TextBlock Grid.Column="5" Classes="quiet" FontSize="12" Text="Against the first" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Rows}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:LabResultRow">
+                                        <Grid ColumnDefinitions="*,190,52,62,66,116" ColumnSpacing="10">
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Grid.ColumnSpan="5" Classes="quiet" Text="{Binding Problem}" IsVisible="{Binding !HasScore}" />
+                                            <DockPanel Grid.Column="1" IsVisible="{Binding HasScore}" ToolTip.Tip="{Binding CouldBe}" Background="Transparent">
+                                                <TextBlock DockPanel.Dock="Right" Width="44" Text="{Binding Won}" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+                                                <v:LabBar Rate="{Binding Rate}" Low="{Binding Low}" High="{Binding High}" IsFirst="{Binding IsFirst}" Height="14" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding Died}" TextAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Slow}" TextAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="4" Text="{Binding Takes}" TextAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="5" Text="{Binding Verdict}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13"
+                                                       Classes="quiet" Classes.better="{Binding IsBetter}" Classes.worse="{Binding IsWorse}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="quiet" FontSize="12" Text="{Binding More}" IsVisible="{Binding More.Length}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="quiet" FontSize="12" Text="{Binding Margin}" />
+    </StackPanel>
+</UserControl>
