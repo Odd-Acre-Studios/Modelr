@@ -87,7 +87,9 @@ internal sealed class UiHarness : IAsyncDisposable
 
     /// <summary>By its name, or for a module's own inputs, by their id.</summary>
     public T Named<T>(string name) where T : Control =>
-        Window.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name || AutomationProperties.GetAutomationId(c) == name)
+        // Of several with one name, such as a button each input has, the first that shows.
+        Window.GetVisualDescendants().OfType<T>().Where(c => c.Name == name || AutomationProperties.GetAutomationId(c) == name)
+            .OrderByDescending(c => c.IsEffectivelyVisible).FirstOrDefault()
         ?? throw new InvalidOperationException("Not shown: " + name);
 
     public FakeShell Shell => (FakeShell)Host.Shell;

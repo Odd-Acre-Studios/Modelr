@@ -120,8 +120,7 @@ public sealed class MakeQueueResultsTests : IDisposable
         await using UiHarness ui = await ConnectedAsync(agent);
         Choose(ui, "Fake");
         Make(ui).AskForInputFolder = () => Task.FromResult<string?>(mine);
-        // Only an input that takes folders shows it.
-        ui.Click(ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SendFolderButton" && b.IsEffectivelyVisible));
+        ui.Click("SendFolderButton");
         ui.Named<ComboBox>("folder").SelectedItem.Should().BeOfType<FileChoice>().Which.Name.Should().Be("barrel.zip");
         ui.Type("prompt", "x");
         ui.Named<ComboBox>("do").SelectedItem = "list";
