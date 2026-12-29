@@ -149,6 +149,9 @@ public sealed class LabPageTests : IDisposable
         await ui.ClickWhenReadyAsync("RunButton");
         await ui.UntilAsync(() => Lab(ui).IsResults, "it is sent");
         await ui.UntilAsync(() => ui.Host.Lab.Run is { IsDone: true }, "it is fought", seconds: 90);
+        // A fight that breaks is only counted here. Why it did is in the job's own output, which is gone once this ends.
+        foreach (LabJob job in ui.Host.Lab.Run!.Entries.SelectMany(e => e.Jobs).Where(j => j.Score is not { Broken: 0 }))
+            Assert.Fail(string.Join("\n", (await agent.Client().JobAsync(job.Id, CancellationToken.None)).Lines));
         ui.Text("InShort").Should().Contain("Sharpness").And.Contain("Tower floor 60");
         Lab(ui).Results.Tables[0].Rows.Select(r => r.Name).Should().Equal("60", "100", "140");
         ui.Named<LabChart>("Chart").Lines[0].Points.Select(p => p.Rate).Should().BeInAscendingOrder("sharper is stronger");

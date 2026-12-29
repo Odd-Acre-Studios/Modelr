@@ -33,6 +33,8 @@ public sealed class HealthTests
         MacReadings.Whole("68719476736\n").Should().Be(64L << 30);
         MacReadings.Graphics("""  "PerformanceStatistics" = {"Tiler Utilization %"=1,"Device Utilization %"=37,"Renderer Utilization %"=36}""").Should().Be(37);
         MacReadings.Graphics("nothing").Should().BeNull();
+        MacReadings.Programs("    1     0  12:34.50\n  321     1 125:00.25\n 9 1 1-02:03:04\nnot a line\n").Should().Equal(
+            new ProgramTime(1, 0, TimeSpan.FromSeconds(754.5)), new ProgramTime(321, 1, TimeSpan.FromSeconds(7500.25)), new ProgramTime(9, 1, new TimeSpan(1, 2, 3, 4)));
     }
 
     [Fact]

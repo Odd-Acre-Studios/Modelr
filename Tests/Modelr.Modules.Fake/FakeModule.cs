@@ -130,6 +130,39 @@ public sealed class FakeModule : IModule
         run.RunProgramAsync(new ProgramStart("dotnet", [Path.Combine(run.ModuleFolder, "Modelr.FakeTool.dll"), .. args]), cancellationToken);
 }
 
+/// <summary>Goes on until it is told to end, by a file named after it with ".end" in the tools folder.</summary>
+public abstract class WaitingModule(string id, Sharing sharing) : IModule
+{
+    public ModuleDescription Description { get; } = new(id, "Fake " + id, [new("prompt", "What you want", InputType.Text) { Required = true }])
+    {
+        Makes = ["txt"],
+        Sharing = sharing,
+        BesideNeedsBytes = 20_000_000_000,
+    };
+
+    public IReadOnlyList<IRequirement> Requirements { get; } = [];
+
+    public async Task RunAsync(IModuleRun run, CancellationToken cancellationToken)
+    {
+        string name = run.Values.Text("prompt"), last = "";
+        while (!File.Exists(Path.Combine(run.ToolsFolder, name + ".end")))
+        {
+            string now = $"neighbor {(run.NeighborProcessors is null ? "no" : "yes")}, ahead {(run.AheadProcessors is null ? "no" : "yes")}";
+            if (now != last)
+                run.Say(last = now);
+            run.Did(0.01);
+            await Task.Delay(10, cancellationToken);
+        }
+        string path = run.NewOutput(name, "txt");
+        await File.WriteAllTextAsync(path, name, cancellationToken);
+        run.Keep(path);
+    }
+}
+
+public sealed class LongModule() : WaitingModule("long", Sharing.MakesRoom);
+
+public sealed class ShortModule() : WaitingModule("short", Sharing.Beside);
+
 /// <summary>Has to be set up before it works.</summary>
 public sealed class NeedyModule : IModule
 {

@@ -92,7 +92,10 @@ public sealed class Updater(
     {
         if (install is null)
             return "This copy wasn't installed, so it doesn't update.";
-        if (_state == UpdateState.WaitingForJob && engine.Queue().RunningJob is { } job)
+        QueueView queue = engine.Queue();
+        if (_state == UpdateState.WaitingForJob && queue is { RunningJob: { } first, AlsoRunning: { Count: > 0 } others })
+            return $"Jobs {string.Join(", ", others.Prepend(first))} are running. It goes in when they have all finished, or cancel them.";
+        if (_state == UpdateState.WaitingForJob && queue.RunningJob is { } job)
             return $"Job {job} is running. It goes in when that finishes, or cancel the job.";
         if ((_updateProblem ?? _checkProblem) is { } problem)
             return problem;

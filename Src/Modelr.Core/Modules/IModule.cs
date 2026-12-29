@@ -73,6 +73,26 @@ public interface IModuleContext
     /// </summary>
     int? Heat => null;
 
+    /// <summary>
+    /// How many processors a short job beside this one is using, for one that <see cref="Sharing.MakesRoom"/>; null while there
+    /// is none.
+    /// </summary>
+    double? NeighborProcessors => null;
+
+    /// <summary>
+    /// How many processors an earlier job is using that makes room too; null while there is none. That one goes first, and this
+    /// one takes only what it leaves: sharing evenly would finish the earlier one later, and this one no sooner.
+    /// </summary>
+    double? AheadProcessors => null;
+
+    /// <summary>
+    /// Tells how much more is done, in whatever the module counts. The agent works out from it what sharing the Mac costs. Only
+    /// while it goes at full speed: nothing is timed before the first of these, or after the last.
+    /// </summary>
+    void Did(double amount)
+    {
+    }
+
     /// <summary>Shows a line in the job's live output.</summary>
     void Say(string line);
 

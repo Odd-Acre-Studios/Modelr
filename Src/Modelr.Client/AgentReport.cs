@@ -15,7 +15,7 @@ public static class AgentReport
         List<ReportLine> lines = [.. UpdateText.Report(status.Update, DateTimeOffset.UtcNow)];
         lines.Add(new("Queue", (status.Queue.Paused ? "paused" : "running") + $", {jobs.Queued.Count} waiting"
             + (status.Queue.Reason is { } reason ? ". " + reason : ""), status.Queue.Paused ? GaugeTone.Warm : GaugeTone.Normal));
-        if (jobs.Running is { } running)
+        foreach (JobView running in jobs.AllRunning)
             lines.Add(new("Running", running.Job.Module + (running.Percent is { } percent ? $", {percent}%" : "")));
         if (jobs.Finished.FirstOrDefault(j => j.Job.State == JobState.Failed) is { } failed)
             lines.Add(new("Failed", $"{failed.Job.Module}, last: {failed.Job.Message}", GaugeTone.Bad));
@@ -29,8 +29,8 @@ public static class AgentReport
         JobsView jobs = await client.JobsAsync(cancellationToken).ConfigureAwait(false);
         List<ReportLine> lines = [new("Queue", (queue.Paused ? "paused" : "running") + (queue.Reason is { } reason ? ". " + reason : ""),
             queue.Paused ? GaugeTone.Warm : GaugeTone.Normal)];
-        IEnumerable<JobView> all = jobs.Running is { } running ? [running, .. jobs.Queued, .. jobs.Finished.Take(FinishedShown)] : [.. jobs.Queued, .. jobs.Finished.Take(FinishedShown)];
-        lines.AddRange(all.Select(j => new ReportLine(ShortId(j.Job), $"{JobText.Title(j.Job, j.Job.Module)}. {JobText.State(j)}",
+        IEnumerable<JobView> all = jobs.Going.Concat(jobs.Finished.Take(FinishedShown));
+        lines.AddRange(all.Select(j => new ReportLine(ShortId(j.Job), $"{JobText.Title(j.Job, j.Job.Module)}. {JobText.State(j)}{(JobText.Sharing(j.Job) is { } sharing ? ". " + sharing : "")}",
             JobText.IsTrouble(j.Job) ? GaugeTone.Bad : GaugeTone.Normal)));
         return lines;
     }
@@ -45,7 +45,7 @@ public static class AgentReport
     {
         int limit = (await client.StatusAsync(cancellationToken).ConfigureAwait(false)).HeatLimit;
         return (await client.HealthAsync(cancellationToken).ConfigureAwait(false)).LastOrDefault() is { } reading
-            ? [.. Gauge.From(reading, limit).Select(Line), new("Job", reading.Job ?? "none")]
+            ? [.. Gauge.From(reading, limit).Select(Line), new("Job", string.Join(" and ", reading.AlsoRunning.Prepend(reading.Job ?? "none")))]
             : [];
     }
 

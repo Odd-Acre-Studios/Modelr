@@ -42,6 +42,9 @@ public sealed record AgentOptions(string DataFolder)
     /// <summary>How long a module has to stop once its job is canceled.</summary>
     public TimeSpan StopLimit { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>After the job beside another was stopped for heat: how long the Mac has to cool down before the other goes too.</summary>
+    public TimeSpan CoolingTime { get; init; } = TimeSpan.FromSeconds(60);
+
     /// <summary>The options, or null if the arguments don't make sense.</summary>
     public static AgentOptions? Parse(IReadOnlyList<string> args)
     {

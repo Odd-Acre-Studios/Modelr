@@ -39,7 +39,11 @@ public sealed class BlenderModule : IModule
         new("results", "Results", InputType.Choice) { Choices = ["files", "zip"], Default = "files" },
         new("preview", "A picture of the models it makes", InputType.Choice) { Choices = ["yes", "no"], Default = "yes" },
     ])
-    { Makes = ["glb", "fbx", "blend", "png", "zip", "whatever the script makes"] };
+    {
+        Makes = ["glb", "fbx", "blend", "png", "zip", "whatever the script makes"],
+        Sharing = Sharing.Beside,
+        BesideNeedsBytes = 8_000_000_000,
+    };
 
     // The add-ons as they were on 2026-12-29 at extensions.blender.org (GPL), and MakeHuman's asset packs (CC0).
     public IReadOnlyList<IRequirement> Requirements { get; } =

@@ -147,8 +147,12 @@ internal sealed class FakeMachine : IMachine
     public Task<int?> ReadHeatAsync(CancellationToken cancellationToken) => Task.FromResult(Heat);
 
     public Task<HealthReading> ReadHealthAsync(string folder, CancellationToken cancellationToken) => HealthProblem is null
-        ? Task.FromResult(new HealthReading(DateTimeOffset.UtcNow) { CpuPercent = 42 })
+        ? Task.FromResult(new HealthReading(DateTimeOffset.UtcNow) { CpuPercent = 42, MemoryUsedBytes = 10L << 30, MemoryTotalBytes = MemoryTotal })
         : throw HealthProblem;
+
+    public long MemoryTotal { get; set; } = 64L << 30;
+
+    public Task<IReadOnlyList<ProgramTime>?> ReadProgramsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ProgramTime>?>(null);
 
     public string? FindRunning(IReadOnlyList<string> programs) => programs.FirstOrDefault(p => p == Running);
 

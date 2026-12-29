@@ -11,11 +11,17 @@ public interface IMachine
     /// <summary>Everything else on the gauges. What can't be read is left null.</summary>
     Task<HealthReading> ReadHealthAsync(string folder, CancellationToken cancellationToken);
 
+    /// <summary>Every program running, with the processor time it has used so far. Null where that can't be read.</summary>
+    Task<IReadOnlyList<ProgramTime>?> ReadProgramsAsync(CancellationToken cancellationToken);
+
     /// <summary>The first of these found in a running program's command line, or null.</summary>
     string? FindRunning(IReadOnlyList<string> programs);
 
     long FreeBytes(string folder);
 }
+
+/// <param name="Processor">Added up over all processors, so two busy ones make two seconds each second.</param>
+public sealed record ProgramTime(int Id, int Parent, TimeSpan Processor);
 
 /// <summary>Ollama's models, which share the Mac's memory with every module.</summary>
 public interface ILanguageModels

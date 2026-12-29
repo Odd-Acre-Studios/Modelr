@@ -13,6 +13,8 @@ ed8747    image: a red fox in the snow. Running, 50%
 7342ee    video: rain on a window. Failed in 12 s: The video couldn't be made (it ended with 1). The lines above say why.
 ```
 
+Several can be running: [../agent/jobs.md](../agent/jobs.md#side-by-side). A playtest that shared the Mac says how much slower that made it.
+
 The first line says why when it is paused or waiting, such as `paused. The Mac is too hot (level 2).`
 
 The six characters are the end of the job's id. Any ending that fits only one job works:

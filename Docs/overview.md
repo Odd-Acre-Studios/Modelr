@@ -18,7 +18,7 @@ when the PC is off.
 
 1. **Client** (`Making.MakeAsync`) checks the values, sends any file from the PC, and splits several prompts into several jobs.
 2. It asks the **agent** to queue each one: `POST /jobs`. The agent checks the values again and stores the job.
-3. The agent's **queue** (`JobEngine`) starts it when nothing else runs, the Mac isn't hot and nothing it waits for is running.
+3. The agent's **queue** (`JobEngine`) starts it when nothing else runs, or only what [it can share with](agent/jobs.md#side-by-side), the Mac isn't hot and nothing it waits for is running.
 4. The **module** runs its tool, reports progress, and keeps the files it made.
 5. The PC sees that the job is done, and the **client** (`ResultKeeper`) downloads each file into the right folder.
 

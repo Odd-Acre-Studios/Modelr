@@ -12,11 +12,17 @@ namespace Modelr.App.ViewModels;
 /// <summary>One job in a list.</summary>
 public sealed partial class JobRowViewModel(JobView view, string title, QueueViewModel queue) : ObservableObject
 {
-    public JobView View { get; } = view;
+    /// <summary>Changed in place as the job gets on: a new row each time would take the button away from under a click.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(State), nameof(Use), nameof(IsTrouble), nameof(Percent), nameof(HasPercent))]
+    public partial JobView View { get; internal set; } = view;
 
     public string Title { get; } = title;
 
     public string State => JobText.State(View);
+
+    /// <summary>What it used, and what sharing the Mac cost it.</summary>
+    public string? Use => JobText.Use(View.Job);
 
     public bool IsTrouble => JobText.IsTrouble(View.Job);
 
@@ -48,6 +54,9 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
 
     [ObservableProperty]
     public partial JobRowViewModel? Running { get; private set; }
+
+    /// <summary>What runs at the same time as <see cref="Running"/>.</summary>
+    public ObservableCollection<JobRowViewModel> Beside { get; } = [];
 
     private readonly List<string> _lines = [];
 
@@ -89,6 +98,7 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
         _name = moduleName;
         string? before = Running?.View.Job.Id;
         Running = jobs.Running is { } running ? Row(running) : null;
+        Replace(Beside, jobs.AlsoRunning.Select(Row));
         // The lists first, all at once. Fetching the output below waits, and a newer update may be shown meanwhile: this
         // one must not come back afterwards and put older lists over it.
         Replace(Waiting, jobs.Queued.Select(Row));
@@ -137,14 +147,19 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
     }
 
     /// <summary>
-    /// Shows a change to the running job in place, if that is all it is, such as how far it has got. False for anything else:
+    /// Shows a change to a running job in place, if that is all it is, such as how far it has got. False for anything else:
     /// a job starting, finishing or being queued changes the lists.
     /// </summary>
     public bool UpdateRunning(JobView changed)
     {
-        if (Running is not { } running || running.View.Job.Id != changed.Job.Id || changed.Job.State != JobState.Running)
+        if (changed.Job.State != JobState.Running)
             return false;
-        Running = Row(changed);
+        if (Running?.View.Job.Id == changed.Job.Id)
+            Running = Row(changed);
+        else if (Beside.FirstOrDefault(b => b.View.Job.Id == changed.Job.Id) is { } beside)
+            beside.View = changed;
+        else
+            return false;
         return true;
     }
 
@@ -176,6 +191,12 @@ public sealed partial class QueueViewModel(AppHost host) : ObservableObject
         // The same jobs, the same way: leave the rows be, rather than drawing them all again.
         if (list.Select(r => r.View).SequenceEqual(rows.Select(r => r.View), JobViews.Same))
             return;
+        if (list.Select(r => r.View.Job.Id).SequenceEqual(rows.Select(r => r.View.Job.Id)))
+        {
+            foreach ((JobRowViewModel row, JobRowViewModel latest) in rows.Zip(list))
+                row.View = latest.View;
+            return;
+        }
         rows.Clear();
         foreach (JobRowViewModel row in list)
             rows.Add(row);

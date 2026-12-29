@@ -11,6 +11,11 @@ What is running, with its output as it comes, what waits, and what finished.
 | Up, Down | Moves a waiting one |
 | x, Clear | Takes finished ones off the list. Their results stay |
 
+Jobs that run [at the same time](../agent/jobs.md#side-by-side) are below the first one, each with its own **Cancel**. The output is the first one's; for
+another's, `modelr output <job>`.
+
+Under each job is what it used, and for a playtest how much slower it was while sharing the Mac.
+
 When a job failed, its own line says why, and the output above it often says more. The same from a terminal:
 [../cli/queue-and-results.md](../cli/queue-and-results.md).
 

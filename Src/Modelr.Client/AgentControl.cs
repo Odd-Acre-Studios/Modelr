@@ -66,7 +66,7 @@ public sealed class AgentControl(Func<AgentClient?> client, DiagLog log)
         Answer<JobsView> jobs = await AskAsync(agent => agent.JobsAsync(CancellationToken.None));
         if (!jobs.Worked)
             return new(false, jobs.Problem, jobs.Lost);
-        List<string> found = [.. jobs.Value!.Queued.Append(jobs.Value.Running).OfType<JobView>().Select(j => j.Job.Id)
+        List<string> found = [.. jobs.Value!.Going.Select(j => j.Job.Id)
             .Where(id => typed.Length > 0 && id.EndsWith(typed, StringComparison.OrdinalIgnoreCase))];
         return found switch
         {
@@ -82,7 +82,7 @@ public sealed class AgentControl(Func<AgentClient?> client, DiagLog log)
         Answer<JobsView> jobs = await AskAsync(agent => agent.JobsAsync(CancellationToken.None));
         if (!jobs.Worked)
             return new(null, jobs.Problem, jobs.Lost);
-        List<string> found = [.. jobs.Value!.Queued.Append(jobs.Value.Running).OfType<JobView>().Concat(jobs.Value.Finished).Select(j => j.Job.Id)
+        List<string> found = [.. jobs.Value!.Going.Concat(jobs.Value.Finished).Select(j => j.Job.Id)
             .Where(id => typed.Length > 0 && id.EndsWith(typed, StringComparison.OrdinalIgnoreCase)).Distinct()];
         if (found is not [var job])
             return new(null, found.Count == 0 ? $"No job ends in '{typed}'." : $"{found.Count} jobs end in '{typed}'. Type more of it.");

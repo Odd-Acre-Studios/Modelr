@@ -19,7 +19,7 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
     private static readonly TimeSpan LookEvery = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(10);
 
-    public async Task<int> RunAsync(ProgramStart program, Action<string> onLine, CancellationToken cancellationToken)
+    public async Task<int> RunAsync(ProgramStart program, Action<string> onLine, CancellationToken cancellationToken, Action<int>? onStart = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using Process process = Start(network is null ? program : program with
@@ -27,6 +27,7 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
             // The module's own settings win: one that knows better can say so.
             Environment = new Dictionary<string, string?>(network().Concat(program.Environment).GroupBy(p => p.Key).Select(g => g.Last())),
         });
+        onStart?.Invoke(process.Id);
         process.StandardInput.Close(); // nobody is there to answer a question
         Task output = Task.WhenAll(ReadAsync(process.StandardOutput, onLine), ReadAsync(process.StandardError, onLine));
         HashSet<ProcessIdentity> started = [];

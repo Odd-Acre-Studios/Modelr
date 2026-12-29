@@ -44,6 +44,37 @@ internal static partial class MacReadings
         _ => null,
     };
 
+    /// <summary>From <c>ps -axww -o pid=,ppid=,time=</c>. A line that isn't as expected is left out.</summary>
+    public static IReadOnlyList<ProgramTime> Programs(string ps)
+    {
+        List<ProgramTime> programs = [];
+        foreach (string line in ps.Split('\n'))
+        {
+            if (line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [var id, var parent, var time]
+                && int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int number)
+                && int.TryParse(parent, NumberStyles.None, CultureInfo.InvariantCulture, out int above)
+                && Spent(time) is { } spent)
+                programs.Add(new(number, above, spent));
+        }
+        return programs;
+    }
+
+    /// <summary>"123:45.67" on macOS, where the minutes just go on; "1-02:03:04" on Linux.</summary>
+    private static TimeSpan? Spent(string time)
+    {
+        string[] days = time.Split('-');
+        double seconds = 0;
+        foreach (string part in days[^1].Split(':'))
+        {
+            if (!double.TryParse(part.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double value))
+                return null;
+            seconds = seconds * 60 + value;
+        }
+        if (days.Length > 1 && int.TryParse(days[0], NumberStyles.None, CultureInfo.InvariantCulture, out int whole))
+            seconds += whole * 86_400.0;
+        return TimeSpan.FromSeconds(seconds);
+    }
+
     public static long? Whole(string text) =>
         long.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long value) ? value : null;
 

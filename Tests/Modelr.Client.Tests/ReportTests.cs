@@ -37,6 +37,19 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public async Task TheQueueShowsAllThatRunAndWhatSharingCost()
+    {
+        JobView first = View("playtest", JobState.Running, 40), second = View("image", JobState.Running);
+        first = first with { Job = first.Job with { Use = new() { Alone = new(100, 100), Shared = new(90, 100) } } };
+        var jobs = new JobsView(first, [], []) { AlsoRunning = [second] };
+        using var agent = new ScriptedAgent(("GET /status", [Status(UpToDate, new(false, null, first.Job.Id) { AlsoRunning = [second.Job.Id] })]), ("GET /jobs", [jobs]));
+        IReadOnlyList<string> lines = Text(await AgentReport.QueueLinesAsync(agent.Client, Token));
+        lines.Should().HaveCount(3);
+        lines[1].Should().EndWith("Running, 40%. 10% slower while sharing the Mac");
+        lines[2].Should().Contain("image").And.EndWith("Running");
+    }
+
+    [Fact]
     public async Task AGaugeThatCantBeReadSaysSoAndNeverShowsZero()
     {
         var full = new HealthReading(Now)

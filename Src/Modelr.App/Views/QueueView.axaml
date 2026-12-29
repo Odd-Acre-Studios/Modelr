@@ -27,9 +27,31 @@
                                    VerticalAlignment="Center" />
                     </DockPanel>
                     <TextBlock x:Name="RunningState" Text="{Binding Running.State, FallbackValue=''}" Classes="quiet" />
+                    <TextBlock x:Name="RunningUse" Text="{Binding Running.Use, FallbackValue={x:Null}}" Classes="quiet" FontSize="12" TextWrapping="Wrap"
+                               IsVisible="{Binding Running.Use, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
                     <ProgressBar x:Name="RunningProgress" Height="6" MinHeight="6" Maximum="100" Value="{Binding Running.Percent, FallbackValue=0}"
                                  IsIndeterminate="{Binding !Running.HasPercent, FallbackValue=False}" />
                 </StackPanel>
+                <!-- What runs at the same time. The output below is the first one's. -->
+                <ItemsControl x:Name="BesideList" DockPanel.Dock="Top" ItemsSource="{Binding Beside}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:JobRowViewModel">
+                            <Border Classes="well" Padding="12,10" Margin="0,14,0,0">
+                                <StackPanel Spacing="6">
+                                    <DockPanel>
+                                        <Border Classes="swatch" DockPanel.Dock="Left" Margin="0,0,10,0"
+                                                Background="{Binding View.Job.Module, Converter={x:Static v:ModuleTint.Instance}}" />
+                                        <Button x:Name="CancelBesideButton" DockPanel.Dock="Right" Classes="plain" Content="Cancel" Command="{Binding CancelCommand}"
+                                                ToolTip.Tip="Stops it, and everything it started. The others go on." />
+                                        <TextBlock Text="{Binding Title}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding State, StringFormat='At the same time. {0}'}" Classes="quiet" FontSize="12" />
+                                    <ProgressBar Height="4" MinHeight="4" Maximum="100" Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding !HasPercent}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock DockPanel.Dock="Top" Text="Nothing is running." Classes="quiet"
                            IsVisible="{Binding Running, Converter={x:Static ObjectConverters.IsNull}}" />
                 <Border Classes="well" Margin="0,16,0,0" ClipToBounds="True">
@@ -81,6 +103,8 @@
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontSize="13" />
                                         <TextBlock Text="{Binding State}" FontSize="12" TextWrapping="Wrap" Classes.quiet="{Binding !IsTrouble}" Classes.problem="{Binding IsTrouble}" />
+                                        <TextBlock Text="{Binding Use}" FontSize="12" TextWrapping="Wrap" Classes="quiet"
+                                                   IsVisible="{Binding Use, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                     </StackPanel>
                                 </DockPanel>
                             </Border>

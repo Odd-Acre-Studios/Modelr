@@ -32,4 +32,7 @@ public sealed record HealthReading(DateTimeOffset TimeUtc)
 
     /// <summary>The job running at the time.</summary>
     public string? Job { get; init; }
+
+    /// <summary>The jobs running beside it, if any.</summary>
+    public IReadOnlyList<string> AlsoRunning { get; init; } = [];
 }

@@ -74,7 +74,7 @@ public sealed class LabRunner(Making making, ResultKeeper keeper, AgentControl a
     /// <summary>Takes in what has finished since. The same run if nothing has.</summary>
     public async Task<LabRun> CollectAsync(AgentClient client, JobsView jobs, LabRun run, LabGuide guide, CancellationToken cancellationToken)
     {
-        HashSet<string> going = [.. jobs.Queued.Append(jobs.Running).OfType<JobView>().Select(j => j.Job.Id)];
+        HashSet<string> going = [.. jobs.Going.Select(j => j.Job.Id)];
         foreach (LabJob open in run.Jobs.Where(j => j.IsOpen && !going.Contains(j.Id)).ToList())
         {
             if (await EndedAsync(client, jobs, open.Id, cancellationToken) is not { } ended)

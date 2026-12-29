@@ -397,6 +397,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         { Paused: true } => "Queue paused. " + queue.Reason,
         { Reason: { } reason } => reason,
+        { AlsoRunning.Count: > 0 } => $"{queue.AlsoRunning.Count + 1} jobs are running.",
         { RunningJob: not null } => "A job is running.",
         _ => "Nothing is running.",
     };

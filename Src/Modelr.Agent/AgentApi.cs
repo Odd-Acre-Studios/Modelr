@@ -40,10 +40,13 @@ internal static class AgentApi
                 ? Results.Ok((await agent.Checks.ViewAsync(entry, cancellationToken)).Missing)
                 : NotFound("module"));
 
-        web.MapGet("/jobs", () => new JobsView(
-            agent.Store.Running() is { } running ? agent.Engine.View(running) : null,
-            [.. agent.Store.Queued().Select(agent.Engine.View)],
-            [.. agent.Store.Finished(MostFinished).Select(agent.Engine.View)]));
+        web.MapGet("/jobs", () =>
+        {
+            JobView[] running = [.. agent.Store.Running().Select(agent.Engine.View)];
+            return new JobsView(running.FirstOrDefault(), [.. agent.Store.Queued().Select(agent.Engine.View)],
+                [.. agent.Store.Finished(MostFinished).Select(agent.Engine.View)])
+            { AlsoRunning = [.. running.Skip(1)] };
+        });
         web.MapPost("/jobs", (NewJob job) => Add(agent, job));
         web.MapGet("/jobs/{id}", (string id) =>
             agent.Store.Get(id) is { } job ? Results.Ok(agent.Engine.Detail(job)) : NotFound("job"));

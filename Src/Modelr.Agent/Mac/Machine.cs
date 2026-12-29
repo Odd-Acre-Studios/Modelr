@@ -40,6 +40,11 @@ public sealed class Machine : IMachine
         };
     }
 
+    public async Task<IReadOnlyList<ProgramTime>?> ReadProgramsAsync(CancellationToken cancellationToken) =>
+        !OperatingSystem.IsWindows() && await AskAsync("ps", ["-axww", "-o", "pid=,ppid=,time="], cancellationToken).ConfigureAwait(false) is { } answer
+            ? MacReadings.Programs(answer)
+            : null;
+
     public string? FindRunning(IReadOnlyList<string> programs)
     {
         if (programs.Count == 0)
@@ -56,7 +61,8 @@ public sealed class Machine : IMachine
     /// <summary>What one of macOS's commands prints, or null if it isn't there, fails or takes too long.</summary>
     private static async Task<string?> AskAsync(string command, string[] arguments, CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsMacOS())
+        // Those with a full path are macOS's own; ps is on Linux too, where the tests run.
+        if (!OperatingSystem.IsMacOS() && Path.IsPathRooted(command))
             return null;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(CommandLimit);

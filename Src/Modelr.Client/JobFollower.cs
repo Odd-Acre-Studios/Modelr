@@ -25,7 +25,7 @@ public sealed class JobFollower(AgentConnection connection, ResultKeeper keeper,
             try
             {
                 JobsView all = await connection.Client.JobsAsync(cancellationToken).ConfigureAwait(false);
-                HashSet<string> going = [.. all.Queued.Append(all.Running).OfType<JobView>().Select(j => j.Job.Id)];
+                HashSet<string> going = [.. all.Going.Select(j => j.Job.Id)];
                 foreach (string id in left.Where(id => !going.Contains(id)).ToList())
                 {
                     if (all.Finished.FirstOrDefault(j => j.Job.Id == id) is not { } ended)
@@ -66,9 +66,13 @@ public sealed class JobFollower(AgentConnection connection, ResultKeeper keeper,
     private async Task<IReadOnlyList<ReportLine>> NowAsync(JobsView all, List<string> left, CancellationToken cancellationToken)
     {
         List<ReportLine> lines = [];
-        if (all.Running is { } running)
+        // What runs beside one of these isn't ahead of it.
+        bool making = all.AllRunning.Any(j => left.Contains(j.Job.Id));
+        foreach (JobView running in all.AllRunning)
         {
             bool ours = left.Contains(running.Job.Id);
+            if (!ours && making)
+                continue;
             lines.Add(new(ours ? "Making" : "Ahead", (ours ? "" : "another job, ") + JobText.Title(running.Job, running.Job.Module), Percent: running.Percent));
         }
         int waiting = all.Queued.Count(j => left.Contains(j.Job.Id));

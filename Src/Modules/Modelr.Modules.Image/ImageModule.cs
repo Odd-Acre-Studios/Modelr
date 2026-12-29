@@ -23,6 +23,8 @@ public sealed partial class ImageModule : IModule
     ])
     {
         Makes = ["png"],
+        Sharing = Sharing.Beside,
+        BesideNeedsBytes = 20_000_000_000,
         Models =
         [
             new("flux2-klein-4b", "FLUX.2 klein 4B")

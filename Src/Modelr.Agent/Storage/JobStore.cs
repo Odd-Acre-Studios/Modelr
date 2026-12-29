@@ -47,6 +47,7 @@ public sealed class JobStore : IDisposable
             about = (SELECT json_extract(input, '$.prompt') FROM jobs WHERE jobs.id = files.job)
         WHERE job IS NOT NULL;
         """,
+        "ALTER TABLE jobs ADD COLUMN used TEXT;",
     ];
 
     private readonly Lock _gate = new();
@@ -84,15 +85,15 @@ public sealed class JobStore : IDisposable
     }
 
     /// <summary>Changes a job's state if it is still in <paramref name="from"/>; false if it has moved on.</summary>
-    public bool TryChange(string id, JobState from, JobState to, string? message = null, int? highestHeat = null)
+    public bool TryChange(string id, JobState from, JobState to, string? message = null, int? highestHeat = null, JobUse? use = null)
     {
         if (!JobRules.CanChange(from, to))
             throw new InvalidOperationException($"A job can't go from {from} to {to}.");
         string time = to == JobState.Running ? "started" : "finished";
         lock (_gate)
         {
-            return Run($"UPDATE jobs SET state = $to, message = $message, heat = $heat, {time} = $now WHERE id = $id AND state = $from",
-                ("$to", to.ToString()), ("$message", message), ("$heat", highestHeat), ("$now", Text(_time.GetUtcNow())), ("$id", id),
+            return Run($"UPDATE jobs SET state = $to, message = $message, heat = $heat, used = $used, {time} = $now WHERE id = $id AND state = $from",
+                ("$to", to.ToString()), ("$message", message), ("$heat", highestHeat), ("$used", use is null ? null : JsonSerializer.Serialize(use)), ("$now", Text(_time.GetUtcNow())), ("$id", id),
                 ("$from", from.ToString())) == 1;
         }
     }
@@ -111,7 +112,8 @@ public sealed class JobStore : IDisposable
 
     public Job? Get(string id) => Jobs("WHERE id = $id", ("$id", id)).FirstOrDefault();
 
-    public Job? Running() => Jobs("WHERE state = 'Running'").FirstOrDefault();
+    /// <summary>What runs now, the one that started first at the front.</summary>
+    public IReadOnlyList<Job> Running() => Jobs("WHERE state = 'Running' ORDER BY started, id");
 
     public IReadOnlyList<Job> Queued() => Jobs("WHERE state = 'Queued' ORDER BY place");
 
@@ -229,7 +231,7 @@ public sealed class JobStore : IDisposable
     }
 
     private List<Job> Jobs(string where, params (string, object?)[] values) =>
-        Read("SELECT id, kind, module, input, created, state, started, finished, message, heat, model FROM jobs " + where, r =>
+        Read("SELECT id, kind, module, input, created, state, started, finished, message, heat, model, used FROM jobs " + where, r =>
             new Job(r.GetString(0), Enum.Parse<JobKind>(r.GetString(1)), r.GetString(2),
                 JsonSerializer.Deserialize<Dictionary<string, string>>(r.GetString(3)) ?? [], Time(r.GetString(4)))
             {
@@ -239,6 +241,7 @@ public sealed class JobStore : IDisposable
                 Message = r.IsDBNull(8) ? null : r.GetString(8),
                 HighestHeat = r.IsDBNull(9) ? null : r.GetInt32(9),
                 Model = r.IsDBNull(10) ? null : r.GetString(10),
+                Use = r.IsDBNull(11) ? null : JsonSerializer.Deserialize<JobUse>(r.GetString(11)),
             }, values);
 
     private List<StoredFile> Files(string where, string id) =>

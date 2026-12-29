@@ -51,7 +51,9 @@ public sealed class HealthMonitor(
                 int? heat = await machine.ReadHeatAsync(_stopping.Token).ConfigureAwait(false);
                 engine.HeatRead(heat);
                 HealthReading reading = await machine.ReadHealthAsync(folders.Root, _stopping.Token).ConfigureAwait(false);
-                Add(reading with { Heat = heat, Job = engine.Queue().RunningJob });
+                QueueView queue = engine.Queue();
+                engine.Look(reading, queue.RunningJob is null ? null : await machine.ReadProgramsAsync(_stopping.Token).ConfigureAwait(false));
+                Add(reading with { Heat = heat, Job = queue.RunningJob, AlsoRunning = queue.AlsoRunning });
                 _lastProblem = null;
             }
             catch (OperationCanceledException) when (_stopping.IsCancellationRequested)

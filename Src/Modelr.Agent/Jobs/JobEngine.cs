@@ -4,23 +4,34 @@ using Modelr.Agent.Programs;
 using Modelr.Agent.Storage;
 using Modelr.Core.Api;
 using Modelr.Core.Diagnostics;
+using Modelr.Core.Health;
 using Modelr.Core.Jobs;
 using Modelr.Core.Modules;
 
 namespace Modelr.Agent.Jobs;
 
-/// <summary>Runs the queue, one job at a time: every module shares one GPU and one pool of memory.</summary>
+/// <summary>
+/// Runs the queue. Jobs run one at a time, as every module shares one GPU and one pool of memory, except for modules that
+/// say they can share: two long ones, and a short one beside them. See <see cref="Sharing"/>.
+/// </summary>
 public sealed class JobEngine(
     JobStore store, ModuleCatalog modules, AgentFolders folders, SettingsFile settings, ProgramRunner programs, IMachine machine,
     ILanguageModels languageModels, EventHub events, DiagLog log, LogRedactor redactor, AgentOptions options, SecretStore secrets) : IAsyncDisposable
 {
     private const string PausedFact = "paused";
     private const int LongestLine = 2000;
+    private const int MostLong = 2;
 
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _wake = new(0);
     private readonly CancellationTokenSource _stopping = new();
-    private RunningJob? _running;
+    // In the order they started.
+    private readonly List<RunningJob> _running = [];
+    private readonly HashSet<Task> _work = [];
+    // Counts every start and end, so a stretch of time can be told to have had the same company throughout.
+    private int _changes;
+    private long? _freeMemory;
+    private (int? Level, long Until)? _cooling;
     private string? _waiting;
     private bool _held;
     private Task _loop = Task.CompletedTask;
@@ -55,8 +66,8 @@ public sealed class JobEngine(
     {
         lock (_gate)
         {
-            if (_running?.Job.Id == id)
-                return _running.Stop(JobState.Canceled, null);
+            if (_running.Find(r => r.Job.Id == id) is { } running)
+                return running.Stop(JobState.Canceled, null);
             if (!store.TryChange(id, JobState.Queued, JobState.Canceled))
                 return false;
         }
@@ -99,14 +110,27 @@ public sealed class JobEngine(
         }
         lock (_gate)
         {
-            if (_running is not null && level > (_running.HighestHeat ?? -1))
-                _running.HighestHeat = level;
+            foreach (RunningJob running in _running.Where(r => level > (r.HighestHeat ?? -1)))
+                running.HighestHeat = level;
+            if (!TooHot)
+                _cooling = null;
         }
         if (TooHot)
             StopForHeat();
     }
 
-    /// <summary>Starts nothing new and waits for the running job, so the agent can be replaced.</summary>
+    /// <summary>The latest gauges, and what each program has used, to measure the jobs by.</summary>
+    public void Look(HealthReading reading, IReadOnlyList<ProgramTime>? programs)
+    {
+        lock (_gate)
+        {
+            _freeMemory = reading.MemoryTotalBytes - reading.MemoryUsedBytes;
+            foreach (RunningJob running in _running)
+                running.Meter.Look(programs, reading);
+        }
+    }
+
+    /// <summary>Starts nothing new and waits for what is running, so the agent can be replaced.</summary>
     public async Task HoldAsync(CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -126,24 +150,32 @@ public sealed class JobEngine(
     {
         string? paused = store.Fact(PausedFact);
         lock (_gate)
-            return new QueueView(paused is not null, paused ?? _waiting, _running?.Job.Id);
+            return new QueueView(paused is not null, paused ?? _waiting, _running.FirstOrDefault()?.Job.Id) { AlsoRunning = [.. _running.Skip(1).Select(r => r.Job.Id)] };
     }
 
-    public JobView View(Job job) => new(job, Percent(job), Results(job));
+    public JobView View(Job job)
+    {
+        RunningJob? running;
+        int? percent;
+        lock (_gate)
+        {
+            running = _running.Find(r => r.Job.Id == job.Id);
+            percent = running?.Percent;
+        }
+        return new(running is null ? job : job with { Use = running.Meter.Use() }, percent, Results(job));
+    }
 
-    public JobDetailView Detail(Job job) => new(job, Percent(job), Results(job), store.Lines(job.Id));
+    public JobDetailView Detail(Job job)
+    {
+        JobView view = View(job);
+        return new(view.Job, view.Percent, view.Results, store.Lines(job.Id));
+    }
 
     public static FileView View(StoredFile file) =>
         new(file.Id, file.Name, file.Bytes, file.CreatedUtc) { JobId = file.JobId, Module = file.Module, About = file.About, FromPc = file.Module is null && file.JobId is null };
 
     /// <summary>Whether a job that hasn't run yet, or is running, uses this file.</summary>
-    public bool InUse(string fileId)
-    {
-        IEnumerable<Job> waiting = store.Queued();
-        if (store.Running() is { } running)
-            waiting = waiting.Append(running);
-        return waiting.Any(job => job.Values.Values.Contains(fileId));
-    }
+    public bool InUse(string fileId) => store.Queued().Concat(store.Running()).Any(job => job.Values.Values.Contains(fileId));
 
     /// <summary>Something changed that the app should ask for again, such as a job cleared from the history.</summary>
     public void ListsChanged() => events.Send(new AgentEvent { Queue = Queue() });
@@ -153,18 +185,17 @@ public sealed class JobEngine(
         lock (_gate)
         {
             _stopping.Cancel();
-            _running?.Stop(JobState.Interrupted, "The agent stopped while this was running.");
+            foreach (RunningJob running in _running)
+                running.Stop(JobState.Interrupted, "The agent stopped while this was running.");
         }
         await _loop.ConfigureAwait(false);
+        Task[] left;
+        lock (_gate)
+            left = [.. _work];
+        await Task.WhenAll(left).ConfigureAwait(false);
     }
 
     private IReadOnlyList<FileView> Results(Job job) => [.. store.Results(job.Id).Select(View)];
-
-    private int? Percent(Job job)
-    {
-        lock (_gate)
-            return _running?.Job.Id == job.Id ? _running.Percent : null;
-    }
 
     private void Changed(string id)
     {
@@ -181,7 +212,7 @@ public sealed class JobEngine(
             try
             {
                 if (TryStartNext() is { } running)
-                    await RunAsync(running).ConfigureAwait(false);
+                    Begin(running);
                 else
                     await _wake.WaitAsync(options.RecheckEvery, _stopping.Token).ConfigureAwait(false);
             }
@@ -198,11 +229,96 @@ public sealed class JobEngine(
         }
     }
 
+    private void Begin(RunningJob running)
+    {
+        // Under the lock, so that it is in the list before it can be taken out again.
+        lock (_gate)
+        {
+            Task work = Task.Run(() => RunAndForgetAsync(running));
+            _work.Add(work);
+            _ = work.ContinueWith(done =>
+            {
+                lock (_gate)
+                    _work.Remove(done);
+            }, TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>Runs one to its end, whatever happens, and lets the queue look for what can start now.</summary>
+    private async Task RunAndForgetAsync(RunningJob running)
+    {
+        try
+        {
+            await RunAsync(running).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            // As for the queue itself: a full disk, say.
+            log.Crashed("queue", exception);
+            await Task.Delay(options.RecheckEvery, _stopping.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+        finally
+        {
+            Forget(running);
+            _wake.Release();
+        }
+    }
+
+    private void Forget(RunningJob running)
+    {
+        lock (_gate)
+        {
+            if (_running.Remove(running))
+                _changes++;
+        }
+    }
+
+    /// <summary>
+    /// The job to start now, or null. With nothing running, that is the first. One that needs the Mac to itself waits for all to
+    /// end, and no long one is let past it, or it might wait for hours. A short one may pass: there is always room for one beside
+    /// the long ones.
+    /// </summary>
+    private Job? Next(IReadOnlyList<Job> queued, out string? why)
+    {
+        why = null;
+        RunningJob[] running;
+        long? free;
+        lock (_gate)
+            (running, free) = ([.. _running], _freeMemory);
+        if (running.Length == 0)
+            return queued[0];
+        if (running.Any(r => r.Stopping || r.Sharing == Sharing.Alone))
+            return null;
+        Job? next = null;
+        if (queued.FirstOrDefault(j => SharingOf(j) != Sharing.Beside) is { } first && SharingOf(first) == Sharing.MakesRoom
+            && running.Count(r => r.Sharing == Sharing.MakesRoom) < MostLong)
+            next = first;
+        if (running.All(r => r.Sharing != Sharing.Beside))
+            next = queued.FirstOrDefault(j => SharingOf(j) == Sharing.Beside) ?? next;
+        if (next is null)
+            return null;
+        long needed = modules.Find(next.Module)?.Module?.Description.BesideNeedsBytes ?? 0;
+        if (needed > 0 && !(free >= needed))
+        {
+            why = $"There isn't enough free memory yet to run {next.Module} beside {running[0].Job.Module}.";
+            return null;
+        }
+        return next;
+    }
+
+    /// <summary>Setting something up has the Mac to itself: it changes tools that others use.</summary>
+    private Sharing SharingOf(Job job) => job.Kind == JobKind.Setup ? Sharing.Alone : modules.Find(job.Module)?.Module?.Description.Sharing ?? Sharing.Alone;
+
     private RunningJob? TryStartNext()
     {
-        if (store.Fact(PausedFact) is not null || store.Queued().FirstOrDefault() is not { } next)
+        if (store.Fact(PausedFact) is not null || store.Queued() is not { Count: > 0 } queued)
         {
             WaitFor(null);
+            return null;
+        }
+        if (Next(queued, out string? why) is not { } next)
+        {
+            WaitFor(why);
             return null;
         }
         if (TooHot)
@@ -221,7 +337,10 @@ public sealed class JobEngine(
             // Canceled a moment ago, or the agent is stopping or about to be replaced.
             if (_held || _stopping.IsCancellationRequested || !store.TryChange(next.Id, JobState.Queued, JobState.Running))
                 return null;
-            return _running = new RunningJob(next) { HighestHeat = Heat };
+            var running = new RunningJob(next, SharingOf(next)) { HighestHeat = Heat };
+            _running.Add(running);
+            _changes++;
+            return running;
         }
     }
 
@@ -250,8 +369,8 @@ public sealed class JobEngine(
         running.End();
         lock (_gate)
         {
-            store.TryChange(job.Id, JobState.Running, state, message, running.HighestHeat);
-            _running = null;
+            store.TryChange(job.Id, JobState.Running, state, message, running.HighestHeat, running.Meter.Use());
+            Forget(running);
         }
         log.JobFinished(job.Id, state.ToString().ToLowerInvariant(), message, running.HighestHeat);
         Changed(job.Id);
@@ -307,7 +426,8 @@ public sealed class JobEngine(
         try
         {
             var context = new ModuleContext(entry.Folder, folders.Tools, work, programs,
-                line => Say(running, line), percent => Progress(running, percent), secrets.Read, EarlierInstall(), () => Heat);
+                line => Say(running, line), percent => Progress(running, percent), secrets.Read, EarlierInstall(), () => Heat,
+                running.Meter, () => NeighborProcessors(running), () => AheadProcessors(running), amount => Did(running, amount));
             // The one it was queued with; or its first, for a job from before there was a choice.
             string? model = job.Model ?? module.Description.Models.FirstOrDefault()?.Id;
             if (model is not null && module.Description.Models.All(m => m.Id != model))
@@ -381,6 +501,42 @@ public sealed class JobEngine(
         });
     }
 
+    /// <summary>One that has only just started counts as using one, until it is measured.</summary>
+    private double? NeighborProcessors(RunningJob running)
+    {
+        lock (_gate)
+            return _running.Find(r => r != running && r.Sharing == Sharing.Beside) is { } other ? other.Meter.Processors ?? 1 : null;
+    }
+
+    /// <summary>Until it is at its real work, it counts as needing them all: what is started now would be in its way then.</summary>
+    private double? AheadProcessors(RunningJob running)
+    {
+        lock (_gate)
+        {
+            return Ahead(running) is { } ahead
+                ? ahead.Meter is { IsGoing: true, Processors: { } busy } ? busy : Environment.ProcessorCount
+                : null;
+        }
+    }
+
+    /// <summary>The one like this that started before it. Only with the lock.</summary>
+    private RunningJob? Ahead(RunningJob running) => running.Sharing == Sharing.MakesRoom
+        ? _running.TakeWhile(r => r != running).FirstOrDefault(r => r.Sharing == Sharing.MakesRoom)
+        : null;
+
+    private void Did(RunningJob running, double amount)
+    {
+        bool? shared;
+        int changes;
+        lock (_gate)
+        {
+            // Behind another it is slow on purpose. That says nothing about what sharing costs.
+            shared = Ahead(running) is null ? _running.Count > 1 : null;
+            changes = _changes;
+        }
+        running.Meter.Did(amount, shared, changes);
+    }
+
     private void Progress(RunningJob running, int percent)
     {
         lock (_gate)
@@ -419,18 +575,23 @@ public sealed class JobEngine(
 
     private bool TooHot => Heat >= settings.Current.HeatLimit;
 
+    /// <summary>
+    /// One at a time, and the short one first, then the newest: the next goes only if the Mac doesn't cool down by that, or gets
+    /// hotter still. Hours of work can be in the longest.
+    /// </summary>
     private void StopForHeat()
     {
         string reason = $"The Mac got too hot (level {Heat}).";
         lock (_gate)
         {
-            if (_running is null)
+            List<RunningJob> going = [.. _running.Where(r => !r.Stopping)];
+            if (going.Count == 0 || (_cooling is { } cooling && Heat <= cooling.Level && Environment.TickCount64 < cooling.Until))
                 return;
+            if (_running.Count > 1)
+                _cooling = (Heat, Environment.TickCount64 + (long)options.CoolingTime.TotalMilliseconds);
             // Paused before it stops, or the next job could slip in.
-            if (_running.Stopping)
-                return;
             store.SetFact(PausedFact, reason);
-            _running.Stop(JobState.Failed, reason + " The job was stopped.");
+            (going.Find(r => r.Sharing == Sharing.Beside) ?? going[^1]).Stop(JobState.Failed, reason + " The job was stopped.");
         }
         log.QueuePaused(reason);
         SendQueue();

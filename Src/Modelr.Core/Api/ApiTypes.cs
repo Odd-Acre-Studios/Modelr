@@ -31,7 +31,12 @@ public sealed record StatusView(
 
 /// <param name="Paused">Held until you continue it.</param>
 /// <param name="Reason">Why it is paused or waiting.</param>
-public sealed record QueueView(bool Paused, string? Reason, string? RunningJob);
+/// <param name="RunningJob">The one that started first, when several run side by side.</param>
+public sealed record QueueView(bool Paused, string? Reason, string? RunningJob)
+{
+    /// <summary>The jobs running beside it, if any. Empty from an agent before 0.21.</summary>
+    public IReadOnlyList<string> AlsoRunning { get; init; } = [];
+}
 
 public enum ModuleState
 {
@@ -94,7 +99,19 @@ public sealed record JobView(Job Job, int? Percent, IReadOnlyList<FileView> Resu
 /// <param name="Lines">The end of its output.</param>
 public sealed record JobDetailView(Job Job, int? Percent, IReadOnlyList<FileView> Results, IReadOnlyList<string> Lines);
 
-public sealed record JobsView(JobView? Running, IReadOnlyList<JobView> Queued, IReadOnlyList<JobView> Finished);
+/// <param name="Running">The one that started first, when several run side by side.</param>
+public sealed record JobsView(JobView? Running, IReadOnlyList<JobView> Queued, IReadOnlyList<JobView> Finished)
+{
+    /// <summary>The jobs running beside it, if any. Empty from an agent before 0.21.</summary>
+    public IReadOnlyList<JobView> AlsoRunning { get; init; } = [];
+
+    [JsonIgnore]
+    public IEnumerable<JobView> AllRunning => Running is null ? AlsoRunning : [Running, .. AlsoRunning];
+
+    /// <summary>Everything that hasn't ended.</summary>
+    [JsonIgnore]
+    public IEnumerable<JobView> Going => AllRunning.Concat(Queued);
+}
 
 /// <param name="Fields">What is wrong with each input, by id.</param>
 public sealed record ApiProblem(string Message, IReadOnlyDictionary<string, string>? Fields = null);

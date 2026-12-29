@@ -92,4 +92,6 @@ public IReadOnlyList<IRequirement> ModelRequirements(string model) => model == "
 - Use `run.RunProgramAsync`, never `Process`: canceling then stops everything it started, and its downloads keep to the limit.
 - Work in `run.WorkFolder`, which is deleted after. Only what is passed to `run.Keep` is a result, and it must be from `NewOutput`.
 - Set `NeedsMemory = true` for a big AI model: Ollama's are unloaded first.
+- Leave `Sharing` out unless it was measured to get along with others: [../agent/jobs.md](../agent/jobs.md#side-by-side). With
+  `Sharing.Beside`, set `BesideNeedsBytes` to the memory it needs.
 - Never call another module, and never log `run.Secret(...)`.

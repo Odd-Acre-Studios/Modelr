@@ -502,6 +502,36 @@ public sealed class MakeQueueResultsTests : IDisposable
         await ui.UntilAsync(() => Queue(ui).Finished.Any(f => f.View.Job.Id == running && f.View.Job.State == JobState.Canceled), "it is canceled");
     });
 
+    [Fact]
+    public Task WhatRunsAtTheSameTimeIsShownAndCanceledByItself() => TestApp.Run(async () =>
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent);
+        Choose(ui, "Fake long");
+        ui.TypeLines("prompt", "one", "two");
+        await ui.ClickWhenReadyAsync("QueueButton");
+        Choose(ui, "Fake short");
+        ui.Type("prompt", "three");
+        await ui.ClickWhenReadyAsync("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Beside.Count == 2 && Queue(ui).Waiting.Count == 0, "all three run");
+        ui.Picture("make-beside");
+        string running = Queue(ui).Running!.View.Job.Id;
+        JobRowViewModel beside = Queue(ui).Beside[0];
+        Queue(ui).UpdateRunning(beside.View with { Percent = 12 }).Should().BeTrue();
+        Queue(ui).Beside[0].Should().BeSameAs(beside, "its Cancel must not be drawn anew under the pointer");
+        beside.Percent.Should().Be(12);
+
+        ui.Click("CancelNowBesideButton");
+        await ui.UntilAsync(() => Queue(ui).Beside.Count == 1, "one is canceled");
+        ui.Click("QueueTab");
+        Dispatcher.UIThread.RunJobs();
+        ui.Picture("queue-beside");
+        ui.Click("CancelBesideButton");
+        await ui.UntilAsync(() => Queue(ui).Beside.Count == 0, "the other one too");
+        Queue(ui).Running!.View.Job.Id.Should().Be(running, "what it ran beside goes on");
+        Queue(ui).Finished.Should().HaveCount(2).And.OnlyContain(f => f.View.Job.State == JobState.Canceled);
+    });
+
     public void Dispose()
     {
         string root = Path.GetDirectoryName(_folder)!;
@@ -521,6 +551,9 @@ public sealed class MakeQueueResultsTests : IDisposable
     {
         ui.Click("MakeTab");
         ListBox list = ui.Named<ListBox>("ModuleList");
+        // Those out of sight aren't drawn at all.
+        list.ScrollIntoView(list.Items.OfType<ModuleItemViewModel>().First(m => m.Name == module));
+        Dispatcher.UIThread.RunJobs();
         ui.Click(list.GetVisualDescendants().OfType<ListBoxItem>().First(i => ((ModuleItemViewModel)i.DataContext!).Name == module));
         Dispatcher.UIThread.RunJobs();
     }

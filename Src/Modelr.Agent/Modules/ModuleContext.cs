@@ -1,3 +1,4 @@
+using Modelr.Agent.Jobs;
 using Modelr.Agent.Programs;
 using Modelr.Agent.Storage;
 using Modelr.Core.Modules;
@@ -7,7 +8,8 @@ namespace Modelr.Agent.Modules;
 /// <summary>What a module gets from the agent.</summary>
 internal sealed class ModuleContext(
     string moduleFolder, string toolsFolder, string workFolder, ProgramRunner programs, Action<string> say, Action<int> progress,
-    Func<string, string?>? secrets = null, string? earlierInstall = null, Func<int?>? heat = null)
+    Func<string, string?>? secrets = null, string? earlierInstall = null, Func<int?>? heat = null,
+    JobMeter? meter = null, Func<double?>? neighbor = null, Func<double?>? ahead = null, Action<double>? did = null)
     : IModuleContext
 {
     public string ModuleFolder { get; } = moduleFolder;
@@ -22,12 +24,34 @@ internal sealed class ModuleContext(
 
     public int? Heat => heat?.Invoke();
 
+    public double? NeighborProcessors => neighbor?.Invoke();
+
+    public double? AheadProcessors => ahead?.Invoke();
+
+    public void Did(double amount) => did?.Invoke(amount);
+
     public void Say(string line) => say(line);
 
     public void Progress(int percent) => progress(Math.Clamp(percent, 0, 100));
 
-    public Task<int> RunProgramAsync(ProgramStart program, CancellationToken cancellationToken, Action<string>? onLine = null) =>
-        programs.RunAsync(program, onLine ?? Say, cancellationToken);
+    public async Task<int> RunProgramAsync(ProgramStart program, CancellationToken cancellationToken, Action<string>? onLine = null)
+    {
+        int? started = null;
+        try
+        {
+            return await programs.RunAsync(program, onLine ?? Say, cancellationToken, id =>
+            {
+                started = id;
+                meter?.Started(id);
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Its number can be given to another program later.
+            if (started is { } id)
+                meter?.Ended(id);
+        }
+    }
 
     /// <param name="model">A model of the module's, whose own requirements count too; null for only the shared ones.</param>
     public async Task<IReadOnlyList<IRequirement>> MissingAsync(IModule module, CancellationToken cancellationToken, string? model = null)
@@ -63,6 +87,12 @@ internal sealed class ModuleRun(ModuleContext context, InputValues values, Agent
     public string? EarlierInstall => context.EarlierInstall;
 
     public int? Heat => context.Heat;
+
+    public double? NeighborProcessors => context.NeighborProcessors;
+
+    public double? AheadProcessors => context.AheadProcessors;
+
+    public void Did(double amount) => context.Did(amount);
 
     public void Say(string line) => context.Say(line);
 

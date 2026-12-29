@@ -33,6 +33,16 @@ It makes an `.html` report, and a `.zip` with `results.json` and the last output
 
 It uses no AI model and needs nothing installed.
 
+## Beside other jobs
+
+A picture, a sound, a voice or a Blender job can run at the same time, and so can a second playtest: [../agent/jobs.md](../agent/jobs.md#side-by-side).
+
+- **A short job** mostly fits in the two processors that are always left free. If it uses more, fewer runs are played at a time until it is done.
+- **Of two playtests**, the first goes on at full speed. The second uses only what the first leaves, and always plays at least one. Sharing evenly would
+  finish the first later, and the second no sooner. It helps when the first has few runs, is at its last ones, or needs less than its processors.
+
+A run that has started is never stopped to make room: it takes effect as runs end. The Queue page says how much slower a playtest was while sharing.
+
 ## Making a game work with it
 
 Put `playtest.json` at the top of the zip:

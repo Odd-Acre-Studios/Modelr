@@ -41,11 +41,11 @@ public sealed class CleanUpTests : IDisposable
         await MakeAsync(ui, "fox", "one", "two", "three", "four");
         ui.Click("ResultsTab");
 
-        ui.Click(InList<ResultViewModel>(ui, "ResultList", r => r.File.About == "one", "RemoveResultButton"));
+        ui.Click(await InListAsync<ResultViewModel>(ui, "ResultList", r => r.File.About == "one", "RemoveResultButton"));
         Results(ui).Results.Select(r => r.File.About).Should().NotContain("one");
         File.Exists(Path.Combine(_folder, "fox.png")).Should().BeTrue("its file stays in the folder");
 
-        ui.Click(InList<ResultViewModel>(ui, "ResultList", r => r.File.About == "two", "DeleteOnMacButton"));
+        ui.Click(await InListAsync<ResultViewModel>(ui, "ResultList", r => r.File.About == "two", "DeleteOnMacButton"));
         await ui.UntilAsync(() => Results(ui).Results.Single(r => r.File.About == "two").Where == "Only on this PC", "it is still listed, as only here");
         (await agent.Client().FilesAsync(CancellationToken.None)).Select(f => f.About).Should().NotContain("two");
 
@@ -74,7 +74,7 @@ public sealed class CleanUpTests : IDisposable
         await MakeAsync(ui, "fox", "one", "two", "three");
         Results(ui).Recent.Should().HaveCount(3);
 
-        ui.Click(InList<ResultViewModel>(ui, "RecentList", r => r.File.About == "two", "HideRecentButton"));
+        ui.Click(await InListAsync<ResultViewModel>(ui, "RecentList", r => r.File.About == "two", "HideRecentButton"));
         Results(ui).Recent.Select(r => r.File.About).Should().BeEquivalentTo(["one", "three"]);
         ui.Click("ClearRecentButton");
         Results(ui).Recent.Should().BeEmpty();
@@ -92,7 +92,7 @@ public sealed class CleanUpTests : IDisposable
         await MakeAsync(ui, "fox", "one", "two", "three");
         ui.Click("QueueTab");
 
-        ui.Click(InList<JobRowViewModel>(ui, "FinishedList", j => j.View.Job.Values["prompt"] == "two", "RemoveFinishedButton"));
+        ui.Click(await InListAsync<JobRowViewModel>(ui, "FinishedList", j => j.View.Job.Values["prompt"] == "two", "RemoveFinishedButton"));
         await ui.UntilAsync(() => Queue(ui).Finished.Count == 2, "it is taken from the history");
         ui.Click("ClearFinishedButton");
         await ui.UntilAsync(() => Queue(ui).Finished.Count == 0, "the history is empty");
@@ -151,10 +151,18 @@ public sealed class CleanUpTests : IDisposable
         ui.Named<ComboBox>("do").SelectedItem = "picture";
         await ui.ClickWhenReadyAsync("QueueButton");
         await ui.UntilAsync(() => Results(ui).Results.Count(r => r.IsSaved) >= before + prompts.Length, "they are made and saved");
+        // Its card goes away then, and what is below it moves up: a click could just miss.
+        await ui.UntilAsync(() => Queue(ui).Running is null, "nothing runs any more");
     }
 
-    private static Button InList<T>(UiHarness ui, string list, Func<T, bool> which, string name) =>
-        ui.Named<ItemsControl>(list).GetVisualDescendants().OfType<Button>().First(b => b.Name == name && b.DataContext is T item && which(item));
+    /// <summary>A button of one row, once that row is drawn: the list can be shown again at any moment.</summary>
+    private static async Task<Button> InListAsync<T>(UiHarness ui, string list, Func<T, bool> which, string name)
+    {
+        Button? Find() => ui.Named<ItemsControl>(list).GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(b => b.Name == name && b.DataContext is T item && which(item));
+        await ui.UntilAsync(() => Find() is not null, $"{name} is in {list}");
+        return Find()!;
+    }
 
     private static MainWindowViewModel Window(UiHarness ui) => (MainWindowViewModel)ui.Window.DataContext!;
 

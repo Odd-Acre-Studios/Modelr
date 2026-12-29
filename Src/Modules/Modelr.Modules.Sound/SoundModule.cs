@@ -52,6 +52,8 @@ public sealed partial class SoundModule : IModule
     ])
     {
         Makes = ["wav"],
+        Sharing = Sharing.Beside,
+        BesideNeedsBytes = 10_000_000_000,
         Models =
         [
             new("stable-audio-3-medium", "Stable Audio 3, medium")

@@ -11,11 +11,36 @@ public sealed record ModuleDescription(string Id, string Name, IReadOnlyList<Inp
     /// <summary>Whether Ollama's models must be unloaded first to make room.</summary>
     public bool NeedsMemory { get; init; }
 
+    /// <summary>Whether another job may run at the same time.</summary>
+    public Sharing Sharing { get; init; }
+
+    /// <summary>
+    /// Unless it is <see cref="Sharing.Alone"/>: how much memory has to be free before it starts next to another job. With the Mac to
+    /// itself it starts anyway.
+    /// </summary>
+    public long BesideNeedsBytes { get; init; }
+
     /// <summary>
     /// The AI models it can use. The first is the one it uses unless another is chosen. Empty for a module that uses none.
     /// Adding one later is only a new entry here, with what it needs in <see cref="IModule.ModelRequirements"/>.
     /// </summary>
     public IReadOnlyList<ModelDescription> Models { get; init; } = [];
+}
+
+/// <summary>How a module's jobs get along with others.</summary>
+public enum Sharing
+{
+    /// <summary>Has the Mac to itself.</summary>
+    Alone,
+
+    /// <summary>
+    /// Goes on for long, and does less while others need processors: <see cref="IModuleContext.NeighborProcessors"/> and
+    /// <see cref="IModuleContext.AheadProcessors"/>. Two of these can run at once, with one <see cref="Beside"/>.
+    /// </summary>
+    MakesRoom,
+
+    /// <summary>May run next to those that make room, one at a time: short, and not after the same thing.</summary>
+    Beside,
 }
 
 /// <summary>An AI model a module can use, described for choosing between them.</summary>

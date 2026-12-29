@@ -1,9 +1,10 @@
 using Modelr.Core.Jobs;
+using Modelr.Core.Modules;
 
 namespace Modelr.Agent.Jobs;
 
-/// <summary>The job being run, and whether and why it has been told to stop.</summary>
-internal sealed class RunningJob(Job job)
+/// <summary>A job being run, and whether and why it has been told to stop.</summary>
+internal sealed class RunningJob(Job job, Sharing sharing)
 {
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _stop = new();
@@ -12,6 +13,10 @@ internal sealed class RunningJob(Job job)
     private bool _over;
 
     public Job Job { get; } = job;
+
+    public Sharing Sharing { get; } = sharing;
+
+    public JobMeter Meter { get; } = new(TimeProvider.System);
 
     public CancellationToken Token => _stop.Token;
 

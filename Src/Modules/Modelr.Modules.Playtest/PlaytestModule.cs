@@ -19,6 +19,9 @@ public sealed class PlaytestModule : IModule
     /// <summary>If this many fail before any works, the rest would too.</summary>
     private const int HopelessAfter = 5;
 
+    /// <summary>So the Mac still answers.</summary>
+    private const int LeftFree = 2;
+
     private const long MemoryForACopy = 2_000_000_000;
 
     public ModuleDescription Description { get; } = new("playtest", "Game playtest",
@@ -31,12 +34,18 @@ public sealed class PlaytestModule : IModule
         new("copies", "At the same time (0 lets the Mac decide)", InputType.Integer) { Default = "0", Min = 0, Max = 64 },
         new("seed", "First seed (the same one plays the same way again)", InputType.Integer) { Default = "1", Min = 0, Max = 1_000_000_000 },
     ])
-    { Makes = ["html", "zip"] };
+    { Makes = ["html", "zip"], Sharing = Sharing.MakesRoom, BesideNeedsBytes = 4_000_000_000 };
 
     public IReadOnlyList<IRequirement> Requirements { get; } = [];
 
     /// <summary>How long a run may get no further before it counts as frozen.</summary>
     internal TimeSpan Patience { get; set; } = TimeSpan.FromMinutes(3);
+
+    /// <summary>How often it looks whether it may play more at a time again.</summary>
+    internal TimeSpan LookAgain { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>How many processors there are to play on.</summary>
+    internal int Processors { get; set; } = Environment.ProcessorCount;
 
     /// <summary>
     /// How much the runs may keep, so that thousands of them can't fill the disk. After a stop the agent waits 30 seconds, and the
@@ -110,13 +119,28 @@ public sealed class PlaytestModule : IModule
         {
             while (next < batch.Runs || playing.Count > 0)
             {
-                int now = Cooler(copies, run.Heat);
-                if (now != allowed)
-                    run.Say(now < allowed ? $"The Mac is getting warm: {now} at a time until it cools down." : $"Cooler again: {now} at a time.");
+                int cool = Cooler(copies, run.Heat), beside = Beside(copies, Processors, run.NeighborProcessors, run.AheadProcessors), now = Math.Min(cool, beside);
+                if (now > allowed)
+                    run.Say($"{now} at a time again.");
+                else if (now < allowed)
+                {
+                    run.Say(cool <= beside ? $"The Mac is getting warm: {now} at a time until it cools down."
+                        : $"Another job needs processors: {now} at a time for now.");
+                }
                 allowed = now;
                 while (next < batch.Runs && playing.Count < allowed)
                     playing.Add(PlayOneAsync(next++));
-                Task<RunOutcome> finished = await Task.WhenAny(playing).ConfigureAwait(false);
+                // Held back, it looks again now and then: there may be room long before a run ends.
+                Task any = Task.WhenAny(playing);
+                if (allowed < copies && next < batch.Runs)
+                {
+                    await Task.WhenAny(any, Task.Delay(LookAgain, stop.Token)).ConfigureAwait(false);
+                    stop.Token.ThrowIfCancellationRequested(); // or it would go round and round while the games end
+                }
+                else
+                    await any.ConfigureAwait(false);
+                if (playing.Find(p => p.IsCompleted) is not { } finished)
+                    continue;
                 playing.Remove(finished);
                 RunOutcome outcome = await finished.ConfigureAwait(false);
                 done.Add(outcome);
@@ -167,6 +191,9 @@ public sealed class PlaytestModule : IModule
         {
             lock (percents)
             {
+                // Once all have started, fewer and fewer play: that would look like getting slower.
+                if (next < batch.Runs && percent > percents[index])
+                    run.Did((percent - percents[index]) / 100.0);
                 percents[index] = percent;
                 run.Progress((int)(percents.Sum(p => (long)p) / batch.Runs));
             }
@@ -174,8 +201,8 @@ public sealed class PlaytestModule : IModule
     }
 
     /// <summary>All but two processors, so the Mac still answers, unless there is too little memory for that many.</summary>
-    private static int Copies(long asked) => asked > 0 ? (int)asked
-        : (int)Math.Max(1, Math.Min(Environment.ProcessorCount - 2, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / MemoryForACopy));
+    private int Copies(long asked) => asked > 0 ? (int)asked
+        : (int)Math.Max(1, Math.Min(Processors - LeftFree, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / MemoryForACopy));
 
     /// <summary>Fewer when it gets warm, so the agent doesn't have to stop everything when it gets hot.</summary>
     internal static int Cooler(int copies, int? heat) => heat switch
@@ -184,6 +211,18 @@ public sealed class PlaytestModule : IModule
         1 => Math.Max(1, copies / 2),
         _ => 1,
     };
+
+    /// <summary>
+    /// Only as many as others leave processors for. The two that are always left free are enough for most short jobs. Behind an
+    /// earlier playtest it takes just what that one doesn't use, but never less than one, so it gets on.
+    /// </summary>
+    internal static int Beside(int copies, int processors, double? neighbor, double? ahead)
+    {
+        if (neighbor is null && ahead is null)
+            return copies;
+        int free = processors - Math.Max(ahead is null ? 0 : LeftFree, (int)Math.Ceiling(neighbor ?? 0)) - (int)Math.Ceiling(ahead ?? 0);
+        return Math.Clamp(free, 1, copies);
+    }
 
     /// <summary>The answer is in memory and the kept files are packed by now, and the folders of thousands of runs would add up.</summary>
     private static void Tidy(string folder)

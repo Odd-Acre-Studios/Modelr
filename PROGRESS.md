@@ -2,15 +2,12 @@
 
 What is going on now. How things work is in [Docs](Docs/README.md), and why in [Docs/dev/decisions.md](Docs/dev/decisions.md).
 
-**Newest release:** 0.19.0, 2026-12-28: the Fight lab, to build a hero with a game's own rules and have the Mac fight with it:
-[Docs/app/fight-lab.md](Docs/app/fight-lab.md).
+**Newest release:** 0.20.0, 2026-12-29: the Blender module, [Docs/modules/blender.md](Docs/modules/blender.md).
 
-**Now:** 0.20.0, the Blender module: the Mac runs the games' own Blender scripts. Built, and tried here with two of a game's
-scripts; not on the Mac yet. [Docs/modules/blender.md](Docs/modules/blender.md).
+**Now:** 0.21.0, jobs side by side: two playtests and one short job at once, and what each job used:
+[Docs/agent/jobs.md](Docs/agent/jobs.md#side-by-side). Built and tested here; not on the Mac yet.
 
-The command line for everything (decided 2026-12-26) is finished: the shared library, the Mac's commands,
-the Windows ones, and these docs. The golden tests that guarded the move are gone, and what only they covered is in the
-permanent ones.
+**Next, if Matt wants it:** taking turns, so a quick playtest can cut into a long one that then goes on where it was.
 
 ## Waiting on Matt
 
@@ -27,6 +24,8 @@ permanent ones.
 - Unloading Ollama's models before a module that needs the memory.
 - Voice design, and one of its voices in Voice lines; both of Voice's AI models: how they sound, how long a line takes, the effects.
 - The Blender module: setting it up, a script with MPFB, and Eevee and Cycles when the agent, not a person, starts Blender.
+- Side by side: how much slower a playtest really gets next to Image, Sound, Voice and Blender, and whether the Mac stays cool. The
+  memory each needs (`BesideNeedsBytes`) is a careful guess; put the measured numbers in.
 - Video, and the first FBX through Game-ready with Blender 5.3. On the PC, 5.3.1 now crashes in most tries while rebuilding the
   surface (2026-12-29); if it does on the Mac too, trying twice isn't enough.
 - Whether the window still freezes in a long run (the log says), and whether the progress bars match real jobs.

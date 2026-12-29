@@ -27,6 +27,31 @@ public static class JobText
         _ => "Interrupted: " + view.Job.Message,
     };
 
+    /// <summary>What sharing the Mac cost it, once there is enough to tell; null until then.</summary>
+    public static string? Sharing(Job job) => job.Use?.SlowerPercent switch
+    {
+        null => null,
+        < 3 and > -3 => "No slower while sharing the Mac",
+        <= -3 => "Not slowed by sharing the Mac",
+        { } slower => string.Create(CultureInfo.InvariantCulture, $"{slower:0}% slower while sharing the Mac"),
+    };
+
+    /// <summary>What it used and what sharing cost it, in one line; null if nothing is known.</summary>
+    public static string? Use(Job job)
+    {
+        if (job.Use is not { } use)
+            return null;
+        List<string> parts = [];
+        if (use.Processors is { } processors)
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{processors:0.0} processors"));
+        if (use.GraphicsPercent is { } graphics)
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"graphics {graphics:0}%"));
+        if (use.MostMemoryBytes is { } memory)
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"up to {memory / 1_073_741_824.0:0} GB in use on the Mac"));
+        string? used = parts.Count == 0 ? null : "Used " + string.Join(", ", parts);
+        return Sharing(job) is { } sharing ? sharing + (used is null ? "" : ". " + used) : used;
+    }
+
     public static bool IsTrouble(Job job) => job.State is JobState.Failed or JobState.Interrupted;
 
     private static string Took(Job job) => job is { StartedUtc: { } start, FinishedUtc: { } end }

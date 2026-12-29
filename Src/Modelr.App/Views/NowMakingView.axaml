@@ -23,6 +23,25 @@
                                 Command="{Binding Queue.Running.CancelCommand, FallbackValue={x:Null}}" ToolTip.Tip="Stops it, and everything it started" />
                     </StackPanel>
                 </Border>
+                <ItemsControl x:Name="NowBesideList" ItemsSource="{Binding Queue.Beside}" IsVisible="{Binding Queue.Beside.Count}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:JobRowViewModel">
+                            <Border Classes="card" Padding="16" Margin="0,0,0,12">
+                                <StackPanel Spacing="10">
+                                    <DockPanel>
+                                        <Border Classes="swatch" DockPanel.Dock="Left" Margin="0,0,10,0"
+                                                Background="{Binding View.Job.Module, Converter={x:Static v:ModuleTint.Instance}}" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding State}" Classes="quiet" FontSize="12" />
+                                    <ProgressBar Height="6" MinHeight="6" Maximum="100" Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding !HasPercent}" />
+                                    <Button x:Name="CancelNowBesideButton" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelCommand}"
+                                            ToolTip.Tip="Stops it, and everything it started. The others go on." />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock Classes="quiet" Text="Nothing is being made. What you make starts here."
                            IsVisible="{Binding Queue.Running, Converter={x:Static ObjectConverters.IsNull}}" />
 

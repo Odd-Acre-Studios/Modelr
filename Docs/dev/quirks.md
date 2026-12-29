@@ -19,7 +19,12 @@ Two were only the tests, up to 0.19.0: `OnWindowsAProgramStartedJustBeforeItsPar
 failed when the program was already stopped by the time they looked for it.
 
 Not explained: 0.15.0's first release run, "Waited too long until it connects"; and `ModelFilesAreCheckedAndADamagedOneIsNeverKept`, once on Linux on
-2026-12-26, before `LocalSite`.
+2026-12-26, before `LocalSite`. Before 0.21.0, `FinishedJobsAreClearedFromTheQueueOneByOneOrAll` failed now and then: it now waits for its row to be
+drawn, but once, "the history is empty" ran out too, and nobody saw why.
+
+**A failing processor** looks just like a flaky test. In 0.21.0 a fake game "crashed (it ended with -1073741819)", an access violation in a program with
+nothing but .NET in it. Windows' event log (Application, source "Application Error") tells them apart: a bug crashes in one place, a bad processor all
+over .NET itself. Believe GitHub's runs then.
 
 ## Tools
 

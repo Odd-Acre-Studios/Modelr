@@ -428,7 +428,7 @@ public sealed partial class LabResultsViewModel : ObservableObject
     /// <summary>How far the job is that is being fought.</summary>
     public void ShowProgress(JobsView jobs)
     {
-        if (_run is { IsDone: false } run && jobs.Running is { } running && run.Jobs.Any(j => j.Id == running.Job.Id))
+        if (_run is { IsDone: false } run && jobs.AllRunning.FirstOrDefault(r => run.Jobs.Any(j => j.Id == r.Job.Id)) is { } running)
             ShowJobs(running.Percent ?? 0);
     }
 

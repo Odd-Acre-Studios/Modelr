@@ -128,6 +128,8 @@ internal sealed class FakeMac : IMachine
         });
     }
 
+    public Task<IReadOnlyList<ProgramTime>?> ReadProgramsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ProgramTime>?>(null);
+
     public string? FindRunning(IReadOnlyList<string> programs) => null;
 
     public long FreeBytes(string folder) => 300L << 30;

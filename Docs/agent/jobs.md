@@ -1,8 +1,8 @@
 # How jobs run
 
-One at a time: all modules share one GPU and one pool of memory.
+One at a time, as all modules share one GPU and one pool of memory, except for those that [can share](#side-by-side).
 
-**Code:** `Src/Modelr.Agent/Jobs/JobEngine.cs` (the queue), `RunningJob.cs`, `Src/Modelr.Agent/Programs` (starting and stopping programs).
+**Code:** `Src/Modelr.Agent/Jobs/JobEngine.cs` (the queue), `RunningJob.cs`, `JobMeter.cs` (what a job uses), `Src/Modelr.Agent/Programs` (starting and stopping programs).
 
 ```text
 queued -> running -> succeeded | failed | canceled | interrupted
@@ -13,6 +13,33 @@ queued -> running -> succeeded | failed | canceled | interrupted
 
 The next job waits while: the queue is paused, the Mac is too hot (this also pauses it), a program named in `waitForPrograms` is running, or an
 update is about to go in. It looks again every 5 seconds. The reason is in `GET /status` and on the Queue page.
+
+## Side by side
+
+Each module's description says how its jobs get along with others, in `Sharing`:
+
+| | Modules | At once |
+|---|---|---|
+| `MakesRoom` | Playtest | Up to two |
+| `Beside` | Image, Sound, Voice, Voice design, Blender | One, next to those |
+| `Alone` | Everything else, and every setup | Has the Mac to itself |
+
+**Example:** two playtests, a video and a picture are queued in that order. Both playtests and the picture run at once. The video starts when all
+three are done.
+
+- **Order:** a short job may pass others to run beside a playtest. No playtest passes a job that has to run alone, or that would wait for hours.
+- **Memory:** it starts only if as much is free as its `BesideNeedsBytes` says. Otherwise it waits, and the Queue page says so.
+- **Processors:** a playtest plays fewer at a time while another needs them. The first one goes first, and the second takes what that leaves:
+  [../modules/playtest.md](../modules/playtest.md#beside-other-jobs).
+- **Heat:** the short job is stopped first, then the newest: [health.md](health.md#the-heat-rule).
+
+### What it costs
+
+Every job keeps what it used: how many processors its own programs kept busy, how busy the graphics were, and the most memory in use. macOS doesn't say
+whose work the graphics and memory were, so those two are the whole Mac's.
+
+A module that calls `run.Did(...)` as it gets on, as Playtest does, is also timed: alone and while sharing. After a minute of each, the Queue page and
+`modelr queue` say what it cost, such as "6% slower while sharing the Mac". The second of two playtests isn't timed this way: it is slow on purpose.
 
 ## While it runs
 
@@ -28,11 +55,11 @@ A **setup** job does what is missing, in order, and checks each after. It refuse
 ## Stopping one
 
 Canceling tells the module, and ends every program it started, with everything those started. It has 30 seconds. If something won't stop, the queue pauses:
-running two jobs at once would be worse. The same happens for heat, with the job marked canceled and the reason kept.
+starting more beside it would be worse. The same happens for heat, with the job marked canceled and the reason kept.
 
 ## If the agent stops
 
-The job it was running becomes `interrupted` and is **not** run again by itself. Waiting jobs stay, and a paused queue stays paused.
+What it was running becomes `interrupted` and is **not** run again by itself. Waiting jobs stay, and a paused queue stays paused.
 
 ## Things to know
 

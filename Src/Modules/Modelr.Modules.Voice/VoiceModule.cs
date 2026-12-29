@@ -63,6 +63,8 @@ public sealed class VoiceModule : IModule
     ])
     {
         Makes = ["wav"],
+        Sharing = Sharing.Beside,
+        BesideNeedsBytes = 8_000_000_000,
         Models =
         [
             new(Qwen, "Qwen3-TTS 1.7B")

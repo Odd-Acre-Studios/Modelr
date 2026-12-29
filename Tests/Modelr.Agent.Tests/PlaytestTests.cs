@@ -260,6 +260,35 @@ public sealed class PlaytestTests
         job.Lines.Should().Contain("The Mac is getting warm: 2 at a time until it cools down.");
     }
 
+    /// <summary>The first goes on at full speed: sharing evenly would only make it later, and the second no sooner.</summary>
+    [Fact]
+    public async Task ASecondPlaytestTakesOnlyWhatTheFirstLeavesUntilThatIsOver()
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        Module(agent).LookAgain = TimeSpan.FromMilliseconds(50);
+        string first = await QueueAsync(agent, "freeze2", runs: 2), second = await QueueAsync(agent, "freeze2", runs: 9);
+        await agent.LineAsync(second, "Another job needs processors: 1 at a time for now.");
+        (await agent.JobAsync(first)).Lines.Should().NotContain(l => l.StartsWith("Another job"));
+
+        // Its own run is stuck, so it has to look for itself.
+        await agent.PostAsync($"/jobs/{first}/cancel");
+        await agent.LineAsync(second, "3 at a time again.");
+        await agent.PostAsync($"/jobs/{second}/cancel");
+        (await agent.FinishedAsync(second)).Job.State.Should().Be(JobState.Canceled);
+    }
+
+    [Theory]
+    [InlineData(8, null, null, 8)]
+    [InlineData(8, 1.4, null, 8)] // the two that are always free are enough
+    [InlineData(8, 6.2, null, 3)]
+    [InlineData(4, 6.0, null, 4)]
+    [InlineData(8, 20.0, null, 1)]
+    [InlineData(8, null, 7.9, 1)]
+    [InlineData(8, null, 3.0, 5)]
+    [InlineData(8, 4.0, 3.0, 3)]
+    public void ItPlaysOnlyWhatOthersLeaveRoomFor(int copies, double? neighbor, double? ahead, int expected) =>
+        PlaytestModule.Beside(copies, 10, neighbor, ahead).Should().Be(expected);
+
     [Theory]
     [InlineData(8, null, 8)]
     [InlineData(8, 0, 8)]

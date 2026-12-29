@@ -32,6 +32,9 @@ public sealed record Job(string Id, JobKind Kind, string Module, IReadOnlyDictio
     /// <summary>The highest heat level while it ran, where that can be read.</summary>
     public int? HighestHeat { get; init; }
 
+    /// <summary>What it used. Null from an agent before 0.21, and until it has been measured.</summary>
+    public JobUse? Use { get; init; }
+
     /// <summary>Why it failed or stopped.</summary>
     public string? Message { get; init; }
 
