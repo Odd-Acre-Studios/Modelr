@@ -32,6 +32,7 @@ internal sealed class GameRun(IModuleRun run, GameBuild build, Plan plan, string
             ["-batchmode", "-nographics", "-logFile", "-", "-playtest", planFile, "-playtest-out", folder])
         {
             WorkingFolder = Path.GetDirectoryName(build.Program),
+            GivesWay = true,
         };
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

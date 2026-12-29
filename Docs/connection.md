@@ -47,17 +47,35 @@ If the name is already used elsewhere in the file, it says so and changes nothin
 ## What it runs
 
 ```text
-ssh -N -T -F <config> -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=10
+ssh -N -T -F <config> -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=<10 or 30>
     -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -L 127.0.0.1:<free port>:127.0.0.1:5280 studio
 ```
 
 `BatchMode` means it never asks for anything. The `ServerAlive` options notice sleep and lost networks in about 15 seconds. Windows
 ends this ssh when Modelr ends, even in a crash (`ProcessGroup`).
 
+## When the Mac is busy
+
+The Mac starts its ssh anew for each connection, so with every processor taken the first answer can take many seconds. ssh then says "timed out during
+banner exchange", which only a Mac that is on can cause. One that is off fails with "connect to host ... timed out".
+
+| | First try | Then |
+|---|---|---|
+| Busy | 10 seconds | A command says "The Mac is busy, still trying..." and tries twice more, for 30 seconds each. The app goes on trying |
+| Off, or anything else | 10 seconds | A command says what to do and ends. The app goes on trying |
+
+It is always safe: nothing is sent before the connection is there. If it is lost just as a job is queued, the job is **not** sent again, as the Mac
+may have it: look with `modelr queue`.
+
+**Measured** on an M1 Max (`ConnectPatience` has the times): 0.1 seconds idle, up to 5 beside two playtests in 0.21.0, and over 10 on that day's worst.
+What keeps it short now: [agent/jobs.md](agent/jobs.md#leaving-the-mac-room).
+
 ## When it doesn't work
 
 | It says | Do this |
 |---|---|
+| The Mac didn't answer | It is off, asleep, on another network, or the address is wrong |
+| The Mac is on, but too busy to answer in time | Try again in a few minutes. The app shows what it is doing |
 | The connection to the Mac isn't set up yet | Fill in Settings in the app. A copy run from the code has its own settings: [pc-files.md](pc-files.md) |
 | That ssh program couldn't be started | Choose another under **SSH program, key and agent port** |
 | The Mac is reachable, but the agent isn't answering | On the Mac: `~/modelr/modelr status`. Check the agent port |

@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Modelr.Cli.Commands;
 using Modelr.Client;
 using Modelr.Core.Api;
@@ -197,13 +198,89 @@ public sealed class MakingTests : IAsyncLifetime
     public async Task WithoutAConnectionItSaysWhatToDo()
     {
         _place.Preferences.Change(s => s with { Connection = new ConnectionSettings() });
-        (int code, string said) = await RunAsync(new OnThePc(_place, _ => throw new InvalidOperationException()), "queue");
+        (int code, string said) = await RunAsync(new OnThePc(_place, (_, _) => throw new InvalidOperationException()), "queue");
         (code, said).Should().Be((1, "The connection to the Mac isn't set up yet. Do that in the Modelr app, under Settings."));
 
         var closed = new DirectTunnel(LocalSite.FreePort());
         closed.Break("The Mac refused the key.");
         (await RunAsync(Around(closed), "queue")).Should().Be((1, "The Mac refused the key."));
         (await RunAsync(new OnTheMac(), "help")).Said.Should().NotContain("make");
+    }
+
+    [Fact]
+    public async Task OnABusyMacAJobIsStillQueuedOnce()
+    {
+        Around();
+        int opened = 0;
+        var busy = new OnThePc(_place, (_, _) =>
+        {
+            var tunnel = new DirectTunnel(++opened == 1 ? LocalSite.FreePort() : _agent.Port);
+            if (opened == 1)
+                tunnel.Break(SshText.Busy);
+            return tunnel;
+        });
+        (int code, string said) = await RunAsync(busy, "make", "fake", "a fox", "--save-to", Out);
+        code.Should().Be(0, said);
+        said.Should().StartWith("The Mac is busy, still trying...\nQueued.");
+        (await QueuedAsync()).Should().Be(1);
+    }
+
+    /// <summary>The one moment nobody can know whether it was queued, so it must not be sent again.</summary>
+    [Fact]
+    public async Task WhenOnlyTheAnswerIsLostItIsNotQueuedAgain()
+    {
+        using var way = new TcpListener(System.Net.IPAddress.Loopback, 0);
+        way.Start();
+        Task passing = PassAsync(way);
+        (int code, string said) = await RunAsync(Around(new DirectTunnel(((System.Net.IPEndPoint)way.LocalEndpoint).Port)), "make", "fake", "a fox", "--save-to", Out);
+        code.Should().Be(1);
+        said.Should().Contain("may be queued or not").And.NotContain("Nothing was queued");
+        (await QueuedAsync()).Should().Be(1);
+        way.Stop();
+        await passing;
+
+        // Everything goes through, except the answer to queuing something.
+        async Task PassAsync(TcpListener listener)
+        {
+            try
+            {
+                while (true)
+                    _ = OneAsync(await listener.AcceptTcpClientAsync(Token));
+            }
+            catch (Exception exception) when (exception is SocketException or ObjectDisposedException or OperationCanceledException)
+            {
+                // The test is over.
+            }
+        }
+
+        async Task OneAsync(TcpClient from)
+        {
+            using TcpClient pc = from, mac = new();
+            await mac.ConnectAsync(System.Net.IPAddress.Loopback, _agent.Port, Token);
+            bool queuing = false;
+            await Task.WhenAny(CopyAsync(pc, mac, asked => queuing |= asked.StartsWith("POST /jobs ", StringComparison.Ordinal)),
+                CopyAsync(mac, pc, _ => { }));
+
+            async Task CopyAsync(TcpClient one, TcpClient other, Action<string> look)
+            {
+                byte[] bytes = new byte[65536];
+                int read;
+                while ((read = await one.GetStream().ReadAsync(bytes, Token)) > 0)
+                {
+                    look(System.Text.Encoding.Latin1.GetString(bytes, 0, read));
+                    if (queuing && one == mac)
+                        return;
+                    await other.GetStream().WriteAsync(bytes.AsMemory(0, read), Token);
+                }
+            }
+        }
+    }
+
+    private async Task<int> QueuedAsync()
+    {
+        using AgentClient client = _agent.Client();
+        JobsView jobs = await client.JobsAsync(Token);
+        return jobs.Going.Count() + jobs.Finished.Count;
     }
 
     /// <summary>Waits for something to show, and fails at once if the command ends without it.</summary>
@@ -241,7 +318,7 @@ public sealed class MakingTests : IAsyncLifetime
         {
             Connection = new ConnectionSettings { Address = "mac.test", User = "someone", Alias = "mac", SshProgram = @"C:\ssh.exe", SshConfig = @"C:\config" },
         });
-        return new OnThePc(_place, _ => tunnel ?? new DirectTunnel(_agent.Port));
+        return new OnThePc(_place, (_, _) => tunnel ?? new DirectTunnel(_agent.Port));
     }
 
     /// <summary>Spectre.Console takes only the real screen for a terminal, so this says it is one.</summary>

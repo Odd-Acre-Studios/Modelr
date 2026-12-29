@@ -20,13 +20,17 @@ internal sealed class JobMeter(TimeProvider time)
     /// <summary>How many processors it kept busy at the last look; null before the first.</summary>
     public double? Processors { get; private set; }
 
-    /// <summary>Whether it has got to its real work, so that what it uses now says what it will go on using.</summary>
-    public bool IsGoing
+    /// <summary>
+    /// How many processors to leave it, once it has got to its real work: at least one for each program it runs itself. Those that
+    /// have to wait for a processor look less busy than they are. Going by that alone, a job behind this one would start more, and
+    /// make them wait longer still.
+    /// </summary>
+    public double? Needs
     {
         get
         {
             lock (_gate)
-                return _did is not null;
+                return _did is not null && Processors is { } busy ? Math.Max(busy, _programs.Count) : null;
         }
     }
 

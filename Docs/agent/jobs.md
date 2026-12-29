@@ -33,6 +33,13 @@ three are done.
   [../modules/playtest.md](../modules/playtest.md#beside-other-jobs).
 - **Heat:** the short job is stopped first, then the newest: [health.md](health.md#the-heat-rule).
 
+### Leaving the Mac room
+
+- **The first playtest counts as needing a processor for each game it runs**, however idle they look: games that wait for one look idle too.
+- **Games give way** (`ProgramStart.GivesWay`): on a Mac they start through `taskpolicy -c utility`, so anything else gets a processor first. With
+  every processor busy, ssh then answered in 0.4 seconds rather than 2.3, for 1% less work done. `nice` changed nothing.
+- **A name is one job's** from when it asks for it until it ends, so two that finish together can't write the same file.
+
 ### What it costs
 
 Every job keeps what it used: how many processors its own programs kept busy, how busy the graphics were, and the most memory in use. macOS doesn't say

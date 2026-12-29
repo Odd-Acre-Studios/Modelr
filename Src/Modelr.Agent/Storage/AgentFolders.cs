@@ -6,6 +6,11 @@ public sealed class AgentFolders
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
+    private readonly Lock _gate = new();
+
+    /// <summary>Names given out to jobs still running, by path, with the job's work folder: the file itself may not be there yet.</summary>
+    private readonly Dictionary<string, string> _given = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+
     public AgentFolders(string root)
     {
         Root = root;
@@ -27,13 +32,28 @@ public sealed class AgentFolders
     public string Work { get; }
 
     /// <summary>A path in the output folder that isn't in use: name.png, name-2.png and so on. Nothing is overwritten.</summary>
-    public string NewOutput(string name, string extension)
+    /// <param name="work">The work folder of the job it is for, which has the name to itself until <see cref="Release"/>.</param>
+    public string NewOutput(string name, string extension, string work)
     {
         string safe = string.Concat(name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
         string path = Path.Combine(Output, $"{safe}.{extension}");
-        for (int n = 2; File.Exists(path) || Directory.Exists(path); n++)
-            path = Path.Combine(Output, $"{safe}-{n}.{extension}");
+        lock (_gate)
+        {
+            for (int n = 2; File.Exists(path) || Directory.Exists(path) || _given.ContainsKey(path); n++)
+                path = Path.Combine(Output, $"{safe}-{n}.{extension}");
+            _given.Add(path, work);
+        }
         return path;
+    }
+
+    /// <summary>The job has ended: what it made is there now, and what it didn't make can be another's name.</summary>
+    public void Release(string work)
+    {
+        lock (_gate)
+        {
+            foreach (string path in _given.Where(g => g.Value == work).Select(g => g.Key).ToList())
+                _given.Remove(path);
+        }
     }
 
     /// <summary>The real path of a file in the output folder, with every link followed, or null if it is elsewhere.</summary>

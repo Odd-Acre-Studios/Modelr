@@ -72,7 +72,7 @@ internal sealed class UiHarness : IAsyncDisposable
         var sink = new MemorySink();
         // This test's own window thread, found now: looked up later, from another thread, it could be claimed by that one.
         Dispatcher thread = Dispatcher.UIThread;
-        var host = new AppHost(sink, store, _ => ssh, _ => agentPort is { } port ? new DirectTunnel(port) : agent is null ? Refused() : new DirectTunnel(agent.Port),
+        var host = new AppHost(sink, store, _ => ssh, (_, _) => agentPort is { } port ? new DirectTunnel(port) : agent is null ? Refused() : new DirectTunnel(agent.Port),
             updater ?? new FakeUpdater(), TimeProvider.System, action => thread.Post(action), devCopy: true,
             new ResultFiles(Path.Combine(Scratch, "results.json")), new FakeShell(), on => StartsWithWindows = on, Scratch);
         var window = new MainWindow(host) { DataContext = new MainWindowViewModel(host) };

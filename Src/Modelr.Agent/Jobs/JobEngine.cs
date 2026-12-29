@@ -454,6 +454,7 @@ public sealed class JobEngine(
         finally
         {
             DeleteWork(work);
+            folders.Release(work);
         }
     }
 
@@ -514,7 +515,7 @@ public sealed class JobEngine(
         lock (_gate)
         {
             return Ahead(running) is { } ahead
-                ? ahead.Meter is { IsGoing: true, Processors: { } busy } ? busy : Environment.ProcessorCount
+                ? ahead.Meter.Needs ?? Environment.ProcessorCount
                 : null;
         }
     }

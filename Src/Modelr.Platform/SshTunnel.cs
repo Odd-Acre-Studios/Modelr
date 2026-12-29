@@ -28,7 +28,8 @@ public sealed class SshTunnel : ITunnel
 
     public Task<string> Closed { get; }
 
-    public static ITunnel Open(ConnectionSettings settings)
+    /// <param name="patience">How long the Mac may take to answer at all.</param>
+    public static ITunnel Open(ConnectionSettings settings, TimeSpan patience)
     {
         int port = FreePort();
         var start = new ProcessStartInfo(settings.SshProgram)
@@ -38,7 +39,7 @@ public sealed class SshTunnel : ITunnel
             RedirectStandardError = true,
         };
         foreach (string argument in (string[])
-            ["-N", "-T", .. SshTools.Config(settings), "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10",
+            ["-N", "-T", .. SshTools.Config(settings), "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", SshTools.Timeout(patience),
             "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3", "-L", $"127.0.0.1:{port}:127.0.0.1:{settings.AgentPort}", settings.Alias])
             start.ArgumentList.Add(argument);
         Process ssh = Process.Start(start) ?? throw new Win32Exception("it didn't start");

@@ -128,6 +128,12 @@ public sealed record ProgramStart(string File, IReadOnlyList<string> Arguments)
 {
     public string? WorkingFolder { get; init; }
 
+    /// <summary>
+    /// For what keeps many processors busy for long: anything else on the Mac goes first, such as the ssh that a new connection
+    /// has to start.
+    /// </summary>
+    public bool GivesWay { get; init; }
+
     /// <summary>Changes to the environment; null removes a variable.</summary>
     public IReadOnlyDictionary<string, string?> Environment { get; init; } = new Dictionary<string, string?>();
 }

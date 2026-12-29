@@ -76,6 +76,7 @@ public sealed class ConnectionTests
     [InlineData("Host key verification failed.", "hasn't met this Mac")]
     [InlineData("@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @\nHost key verification failed.", "not the one this PC knows")]
     [InlineData("ssh: connect to host 192.0.2.10 port 22: Connection timed out", "didn't answer")]
+    [InlineData("Connection timed out during banner exchange\r\nConnection to 192.0.2.10 port 22 timed out", "too busy")]
     [InlineData("C:/ssh/config: line 3: Bad configuration option: usekeychain", "line 3")]
     [InlineData("something new", "SSH said: something new")]
     [InlineData("", "without saying why")]

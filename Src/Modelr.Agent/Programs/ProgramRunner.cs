@@ -53,7 +53,10 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
 
     private static Process Start(ProgramStart program)
     {
-        var start = new ProcessStartInfo(program.File)
+        // Measured on an M1 Max with every processor busy: ssh answered in 0.4 seconds rather than 2.3, for 1% less work done.
+        // "nice", even at its lowest, changed nothing. It becomes the program itself, so its id and how it ends are the program's.
+        bool givesWay = program.GivesWay && OperatingSystem.IsMacOS() && File.Exists(program.File);
+        var start = new ProcessStartInfo(givesWay ? "/usr/sbin/taskpolicy" : program.File)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -64,7 +67,7 @@ public sealed class ProgramRunner(DiagLog log, Func<IReadOnlyDictionary<string, 
             StandardErrorEncoding = Encoding.UTF8,
             WorkingDirectory = program.WorkingFolder ?? "",
         };
-        foreach (string argument in program.Arguments)
+        foreach (string argument in givesWay ? ["-c", "utility", program.File, .. program.Arguments] : program.Arguments)
             start.ArgumentList.Add(argument);
         foreach ((string name, string? value) in program.Environment)
         {

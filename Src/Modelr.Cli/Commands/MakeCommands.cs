@@ -32,7 +32,7 @@ internal sealed class MakeCommand(IAnsiConsole console, Surroundings around, Res
     public override async Task<int> ExecuteAsync(CommandContext context, ModuleOptions options, CancellationToken cancellationToken)
     {
         Workplace place = around.Place!;
-        using AgentConnection connection = await around.ConnectAsync(new AgentOptions { Port = MakeOptions.PortIn(rest.Typed) }, cancellationToken);
+        using AgentConnection connection = await around.ConnectAsync(new AgentOptions { Port = MakeOptions.PortIn(rest.Typed) }, console.WriteLine, cancellationToken);
         ModuleView view = await Modules.FindAsync(connection.Client, options.Module, cancellationToken);
         if (view.Description is not { } module)
         {

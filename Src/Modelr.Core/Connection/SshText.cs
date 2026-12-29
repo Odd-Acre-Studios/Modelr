@@ -3,6 +3,11 @@ namespace Modelr.Core.Connection;
 /// <summary>What ssh prints, in words that say what to do about it.</summary>
 public static class SshText
 {
+    /// <summary>
+    /// The Mac took the connection, but its ssh said nothing in time. Only a Mac that is on does that, so it is worth waiting for.
+    /// </summary>
+    public const string Busy = "The Mac is on, but too busy to answer in time. Try again in a few minutes.";
+
     /// <summary>Why a connection failed, from what ssh wrote to its error output.</summary>
     public static string Explain(string errors)
     {
@@ -17,6 +22,8 @@ public static class SshText
             ("Could not resolve hostname", "That address isn't known on this network. Check the address."),
             ("Connection refused", "The Mac is there but isn't accepting SSH. Turn on Remote Login in its Sharing settings, or check the port."),
             ("No route to host", "The Mac can't be reached. Check that it's on and on the same network."),
+            // Before "timed out", which is also what ssh says of a Mac that is off.
+            ("timed out during banner exchange", Busy),
             ("timed out", "The Mac didn't answer. Check that it's on, on the same network, and that the address is right."),
             ("Bad configuration option", "The SSH config file has a line this ssh program doesn't understand: "),
             ("Bad owner or permissions", "ssh won't use the config or key file, because others can read it: "),

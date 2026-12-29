@@ -32,7 +32,7 @@ public sealed class FollowingTests : IAsyncLifetime
         string target = Directory.CreateDirectory(Path.Combine(_folder, "out")).FullName;
         int opened = 0;
         var details = new ConnectionSettings { Address = "mac.test", User = "someone", Alias = "mac", SshProgram = @"C:\ssh.exe", SshConfig = @"C:\config" };
-        using AgentConnection connection = await AgentConnection.OpenAsync(details, _ => { opened++; return new DirectTunnel(_agent.Port); }, Token);
+        using AgentConnection connection = await AgentConnection.OpenAsync(details, (_, _) => { opened++; return new DirectTunnel(_agent.Port); }, _ => { }, Token);
         ModuleView fake = (await connection.Client.ModulesAsync(Token)).Single(m => m.Id == "fake");
         await connection.Client.PauseAsync(true, Token);
         MakeOutcome made = await _place.Making.MakeAsync(connection.Client, new MakeRequest(fake.Description!)

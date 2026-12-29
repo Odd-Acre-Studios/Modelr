@@ -2,10 +2,10 @@
 
 What is going on now. How things work is in [Docs](Docs/README.md), and why in [Docs/dev/decisions.md](Docs/dev/decisions.md).
 
-**Newest release:** 0.20.0, 2026-12-29: the Blender module, [Docs/modules/blender.md](Docs/modules/blender.md).
+**Newest release:** 0.21.0, 2026-12-29: jobs side by side, [Docs/agent/jobs.md](Docs/agent/jobs.md#side-by-side).
 
-**Now:** 0.21.0, jobs side by side: two playtests and one short job at once, and what each job used:
-[Docs/agent/jobs.md](Docs/agent/jobs.md#side-by-side). Built and tested here; not on the Mac yet.
+**Now:** 0.21.1, a busy Mac no longer makes commands fail: [Docs/connection.md](Docs/connection.md#when-the-mac-is-busy). Two playtests kept every
+processor busy, and ssh waited behind them. Measured on the Mac before the fix; to measure again after the release.
 
 **Next, if Matt wants it:** taking turns, so a quick playtest can cut into a long one that then goes on where it was.
 

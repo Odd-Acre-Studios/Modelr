@@ -10,7 +10,8 @@ internal abstract class Surroundings
     /// <summary>The settings and results of the app here, for making things. Null on the Mac, which only looks after the agent.</summary>
     public virtual Workplace? Place => null;
 
-    public abstract Task<AgentConnection> ConnectAsync(AgentOptions options, CancellationToken cancellationToken);
+    /// <param name="say">Told when it takes longer than it should.</param>
+    public abstract Task<AgentConnection> ConnectAsync(AgentOptions options, Action<string> say, CancellationToken cancellationToken);
 
     /// <summary>What to say when the agent couldn't be asked.</summary>
     public abstract IReadOnlyList<string> Explain(Exception exception);
@@ -19,7 +20,7 @@ internal abstract class Surroundings
 /// <summary>On the Mac, where the agent runs.</summary>
 internal sealed class OnTheMac : Surroundings
 {
-    public override Task<AgentConnection> ConnectAsync(AgentOptions options, CancellationToken cancellationToken) =>
+    public override Task<AgentConnection> ConnectAsync(AgentOptions options, Action<string> say, CancellationToken cancellationToken) =>
         Task.FromResult(AgentConnection.Here(options.Way));
 
     public override IReadOnlyList<string> Explain(Exception exception) =>
@@ -31,13 +32,13 @@ internal sealed class OnTheMac : Surroundings
 }
 
 /// <summary>On the PC, beside the app: with its connection to the Mac, its settings and its results.</summary>
-internal sealed class OnThePc(Workplace place, Func<ConnectionSettings, ITunnel> open) : Surroundings
+internal sealed class OnThePc(Workplace place, Func<ConnectionSettings, TimeSpan, ITunnel> open) : Surroundings
 {
     public override Workplace Place => place;
 
-    public override Task<AgentConnection> ConnectAsync(AgentOptions options, CancellationToken cancellationToken) => options.Port is { } port
+    public override Task<AgentConnection> ConnectAsync(AgentOptions options, Action<string> say, CancellationToken cancellationToken) => options.Port is { } port
         ? Task.FromResult(AgentConnection.Here(port))
-        : AgentConnection.OpenAsync(place.Preferences.Current.Connection, open, cancellationToken);
+        : AgentConnection.OpenAsync(place.Preferences.Current.Connection, open, say, cancellationToken);
 
     public override IReadOnlyList<string> Explain(Exception exception) =>
         [exception is AgentException or NotConnectedException ? exception.Message : "The connection to the Mac was lost."];

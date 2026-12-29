@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Modelr.Client;
@@ -58,6 +60,31 @@ public sealed class PlatformTests : IDisposable
             string? problem = await ssh.TestAsync(details with { SshPort = 9 }, Token);
             problem.Should().Contain("another port", choice.Name + " must see the port in the alias, not the one just typed");
             (await ssh.TestAsync(details, Token)).Should().Contain("isn't accepting SSH", choice.Name);
+        }
+    }
+
+    /// <summary>A busy Mac takes the connection, but its ssh doesn't get to say anything. What the real programs print then tells it from one that is off.</summary>
+    [Fact]
+    public async Task EverySshHereTellsABusyMacFromOneThatIsOff()
+    {
+        SshTools ssh = Tools();
+        Assert.SkipWhen(ssh.Find().Count == 0, "There is no ssh here.");
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start(); // never accepts, which looks the same from the other side
+        foreach (SshChoice choice in ssh.Find())
+        {
+            ConnectionSettings busy = Details() with { SshProgram = choice.Program, SshPort = ((IPEndPoint)silent.LocalEndpoint).Port };
+            (await ClosedAsync(busy)).Should().Be(SshText.Busy, choice.Name);
+            // An address kept for examples, so nobody is there.
+            (await ClosedAsync(busy with { Address = "192.0.2.1" })).Should().NotBe(SshText.Busy, choice.Name);
+        }
+
+        async Task<string> ClosedAsync(ConnectionSettings details)
+        {
+            File.Delete(details.SshConfig);
+            ssh.WriteAlias(details, ssh.PlanAlias(details));
+            using ITunnel tunnel = SshTunnel.Open(details, TimeSpan.FromSeconds(2));
+            return await tunnel.Closed.WaitAsync(TimeSpan.FromSeconds(30), Token);
         }
     }
 

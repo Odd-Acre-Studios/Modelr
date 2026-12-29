@@ -76,9 +76,16 @@ public sealed class SshTools(DiagLog log) : ISshTools
             return SshText.Explain(errors);
         if (SshText.Differs(output, settings) is { } difference)
             return difference;
-        (code, _, errors) = await RunAsync(settings.SshProgram,
-            ["-T", .. Config(settings), "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", settings.Alias, "true"], cancellationToken).ConfigureAwait(false);
-        return code == 0 ? null : SshText.Explain(errors);
+        string? problem = null;
+        foreach (TimeSpan patience in ConnectPatience.Tries)
+        {
+            (code, _, errors) = await RunAsync(settings.SshProgram,
+                ["-T", .. Config(settings), "-o", "BatchMode=yes", "-o", Timeout(patience), settings.Alias, "true"], cancellationToken, patience).ConfigureAwait(false);
+            problem = code == 0 ? null : SshText.Explain(errors);
+            if (problem != SshText.Busy)
+                break;
+        }
+        return problem;
     }
 
     public async Task<string?> CreateKeyAsync(ConnectionSettings settings, CancellationToken cancellationToken)
@@ -128,6 +135,8 @@ public sealed class SshTools(DiagLog log) : ISshTools
 
     public string? InstallAgent(ConnectionSettings settings) => Terminal(settings, Install);
 
+    internal static string Timeout(TimeSpan patience) => $"ConnectTimeout={(int)patience.TotalSeconds}";
+
     internal static string[] Config(ConnectionSettings settings) => ["-F", SshConfigEditor.Forward(settings.SshConfig)];
 
     /// <summary>
@@ -162,7 +171,8 @@ public sealed class SshTools(DiagLog log) : ISshTools
         }
     }
 
-    private static async Task<(int Code, string Output, string Errors)> RunAsync(string program, string[] arguments, CancellationToken cancellationToken)
+    private static async Task<(int Code, string Output, string Errors)> RunAsync(string program, string[] arguments, CancellationToken cancellationToken,
+        TimeSpan connecting = default)
     {
         var start = new ProcessStartInfo(program, arguments)
         {
@@ -178,7 +188,7 @@ public sealed class SshTools(DiagLog log) : ISshTools
             Task<string> output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
             Task<string> errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            limit.CancelAfter(TimeSpan.FromSeconds(25));
+            limit.CancelAfter(connecting + TimeSpan.FromSeconds(15));
             try
             {
                 await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);

@@ -38,7 +38,7 @@ internal abstract class AgentCommand<TOptions>(IAnsiConsole console, Surrounding
 
     public override async Task<int> ExecuteAsync(CommandContext context, TOptions options, CancellationToken cancellationToken)
     {
-        using AgentConnection connection = await around.ConnectAsync(options, cancellationToken);
+        using AgentConnection connection = await around.ConnectAsync(options, Console.WriteLine, cancellationToken);
         return await RunAsync(connection, options, cancellationToken) ? 0 : 1;
     }
 }

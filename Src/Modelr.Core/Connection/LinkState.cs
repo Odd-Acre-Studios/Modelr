@@ -19,6 +19,7 @@ public sealed record LinkState(LinkStatus Status, string? Detail = null)
         LinkStatus.NotSetUp => "Not set up yet",
         LinkStatus.Connecting => "Connecting to the Mac...",
         LinkStatus.Connected => "Connected to the Mac",
+        _ when Detail == SshText.Busy => "The Mac is busy. Still trying...",
         _ => "Can't reach the Mac. Trying again by itself.",
     };
 }

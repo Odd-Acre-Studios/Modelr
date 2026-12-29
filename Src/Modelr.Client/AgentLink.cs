@@ -10,9 +10,10 @@ namespace Modelr.Client;
 /// Keeps the app connected to the agent: opens the way, listens, and starts again by itself after sleep, a lost network or
 /// an agent update. Its events come from its own thread.
 /// </summary>
-public sealed class AgentLink(Func<ConnectionSettings, ITunnel> open, DiagLog log) : IAsyncDisposable
+public sealed class AgentLink(Func<ConnectionSettings, TimeSpan, ITunnel> open, DiagLog log) : IAsyncDisposable
 {
-    private static readonly TimeSpan FirstAnswer = TimeSpan.FromSeconds(20);
+    /// <summary>For signing in and the agent's first answer, once the Mac has answered.</summary>
+    private static readonly TimeSpan FirstAnswer = TimeSpan.FromSeconds(10);
 
     private readonly Lock _gate = new();
     private CancellationTokenSource _stop = new();
@@ -68,6 +69,7 @@ public sealed class AgentLink(Func<ConnectionSettings, ITunnel> open, DiagLog lo
             return;
         }
         TimeSpan wait = TimeSpan.FromSeconds(1);
+        string? last = null;
         Set(new LinkState(LinkStatus.Connecting));
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -75,7 +77,7 @@ public sealed class AgentLink(Func<ConnectionSettings, ITunnel> open, DiagLog lo
             string problem;
             try
             {
-                problem = await ConnectAsync(settings, () => connected = true, cancellationToken).ConfigureAwait(false);
+                problem = await ConnectAsync(settings, ConnectPatience.After(last), () => connected = true, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -92,6 +94,7 @@ public sealed class AgentLink(Func<ConnectionSettings, ITunnel> open, DiagLog lo
             }
             if (cancellationToken.IsCancellationRequested)
                 return;
+            last = problem;
             Set(new LinkState(LinkStatus.Waiting, problem));
             // Quickly at first, as after an agent update, then less often.
             wait = connected ? TimeSpan.FromSeconds(1) : TimeSpan.FromTicks(Math.Min(wait.Ticks * 2, LongestWait.Ticks));
@@ -100,15 +103,15 @@ public sealed class AgentLink(Func<ConnectionSettings, ITunnel> open, DiagLog lo
     }
 
     /// <summary>Connects and listens until it ends, and returns why it ended.</summary>
-    private async Task<string> ConnectAsync(ConnectionSettings settings, Action connected, CancellationToken cancellationToken)
+    private async Task<string> ConnectAsync(ConnectionSettings settings, TimeSpan patience, Action connected, CancellationToken cancellationToken)
     {
-        using ITunnel tunnel = open(settings);
+        using ITunnel tunnel = open(settings, patience);
         var client = new AgentClient(tunnel.Port);
         using var ended = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _ = tunnel.Closed.ContinueWith(_ => Cancel(ended), TaskScheduler.Default);
         try
         {
-            await AnswerAsync(client, tunnel, ended.Token).ConfigureAwait(false);
+            await AnswerAsync(client, tunnel, patience, ended.Token).ConfigureAwait(false);
             Client = client;
             connected();
             Set(new LinkState(LinkStatus.Connected));
@@ -138,9 +141,9 @@ public sealed class AgentLink(Func<ConnectionSettings, ITunnel> open, DiagLog lo
     }
 
     /// <summary>Waits for ssh to sign in and the agent to answer.</summary>
-    internal static async Task AnswerAsync(AgentClient client, ITunnel tunnel, CancellationToken cancellationToken)
+    internal static async Task AnswerAsync(AgentClient client, ITunnel tunnel, TimeSpan patience, CancellationToken cancellationToken)
     {
-        DateTime until = DateTime.UtcNow + FirstAnswer;
+        DateTime until = DateTime.UtcNow + patience + FirstAnswer;
         while (true)
         {
             try

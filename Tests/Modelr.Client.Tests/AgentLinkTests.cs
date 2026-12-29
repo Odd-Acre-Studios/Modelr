@@ -20,7 +20,7 @@ public sealed class AgentLinkTests
         await using LocalAgent agent = await LocalAgent.StartAsync();
         List<LinkStatus> seen = [];
         int readings = 0;
-        await using var link = new AgentLink(_ => new DirectTunnel(agent.Port), Log());
+        await using var link = new AgentLink((_, _) => new DirectTunnel(agent.Port), Log());
         link.StateChanged += state => seen.Add(state.Status);
         link.Received += update => readings += update.Health is null ? 0 : 1;
 
@@ -42,7 +42,7 @@ public sealed class AgentLinkTests
     {
         await using LocalAgent agent = await LocalAgent.StartAsync();
         List<DirectTunnel> opened = [];
-        await using var link = new AgentLink(_ =>
+        await using var link = new AgentLink((_, _) =>
         {
             opened.Add(new DirectTunnel(agent.Port));
             return opened[^1];
@@ -57,6 +57,72 @@ public sealed class AgentLinkTests
         await UntilAsync(() => link.State.Status == LinkStatus.Connected && opened.Count == 2);
     }
 
+    [Fact]
+    public async Task ABusyMacGetsLongerToAnswerAndIsNotSaidToBeOff()
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        List<TimeSpan> patience = [];
+        List<string> said = [];
+        await using var link = new AgentLink((_, wait) =>
+        {
+            patience.Add(wait);
+            return Tunnel(agent.Port, patience.Count == 1 ? SshText.Busy : null);
+        }, Log());
+        link.StateChanged += state => said.Add(state.Text);
+        link.Use(Details);
+        await UntilAsync(() => link.State.Status == LinkStatus.Connected);
+        patience.Select(p => p.TotalSeconds).Should().Equal(10, 30);
+        said.Should().Equal("Connecting to the Mac...", "The Mac is busy. Still trying...", "Connected to the Mac");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ACommandWaitsForABusyMacAndSaysSoOnce(int busy)
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        List<double> patience = [];
+        List<string> said = [];
+        using AgentConnection connection = await AgentConnection.OpenAsync(Details, (_, wait) =>
+        {
+            patience.Add(wait.TotalSeconds);
+            return Tunnel(agent.Port, patience.Count <= busy ? SshText.Busy : null);
+        }, said.Add, Token);
+        (await connection.Client.StatusAsync(Token)).Update.Current.Should().Be(Agent.AgentHost.Version);
+        patience.Should().Equal(new double[] { 10, 30, 30 }.Take(busy + 1));
+        said.Should().Equal("The Mac is busy, still trying...");
+    }
+
+    /// <summary>ssh signs in only after a while: until then nothing listens at its port on this PC.</summary>
+    [Fact]
+    public async Task ASlowConnectionJustTakesLonger()
+    {
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await agent.StopAsync();
+        Task<AgentConnection> opening = AgentConnection.OpenAsync(Details, (_, _) => new DirectTunnel(agent.Port), _ => { }, Token);
+        await Task.Delay(TimeSpan.FromSeconds(3), Token);
+        opening.IsCompleted.Should().BeFalse();
+        await agent.StartAgainAsync();
+        using AgentConnection connection = await opening;
+        (await connection.Client.JobsAsync(Token)).Finished.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Connection timed out during banner exchange", 3, "too busy")]
+    [InlineData("ssh: connect to host 192.0.2.10 port 22: Connection timed out", 1, "Check that it's on")]
+    [InlineData("Permission denied (publickey).", 1, "didn't accept this PC's key")]
+    public async Task OnlyABusyMacIsTriedAgainAndNotForever(string ssh, int tries, string expected)
+    {
+        int opened = 0;
+        Func<Task> opening = () => AgentConnection.OpenAsync(Details, (_, _) =>
+        {
+            opened++;
+            return Tunnel(LocalSite.FreePort(), SshText.Explain(ssh));
+        }, _ => { }, Token);
+        (await opening.Should().ThrowAsync<NotConnectedException>()).Which.Message.Should().Contain(expected);
+        opened.Should().Be(tries);
+    }
+
     /// <summary>As after the PC sleeps: the connection looks open, but nothing comes any more.</summary>
     [Fact]
     public async Task AConnectionThatGoesQuietIsGivenUpOn()
@@ -65,7 +131,7 @@ public sealed class AgentLinkTests
         silent.Start();
         int port = ((IPEndPoint)silent.LocalEndpoint).Port;
         Task serving = ServeSilentlyAsync(silent);
-        await using (var link = new AgentLink(_ => new DirectTunnel(port), Log()) { Silence = TimeSpan.FromSeconds(1) })
+        await using (var link = new AgentLink((_, _) => new DirectTunnel(port), Log()) { Silence = TimeSpan.FromSeconds(1) })
         {
             link.Use(Details);
             await UntilAsync(() => link.State is { Status: LinkStatus.Waiting, Detail: "The Mac went quiet." });
@@ -77,10 +143,19 @@ public sealed class AgentLinkTests
     [Fact]
     public async Task WithoutDetailsItWaitsToBeSetUp()
     {
-        await using var link = new AgentLink(_ => throw new InvalidOperationException("it shouldn't try"), Log());
+        await using var link = new AgentLink((_, _) => throw new InvalidOperationException("it shouldn't try"), Log());
         link.Use(new ConnectionSettings());
         await Task.Delay(200, Token);
         link.State.Status.Should().Be(LinkStatus.NotSetUp);
+    }
+
+    /// <summary>One that leads to the agent, or that ssh has already given up on.</summary>
+    private static DirectTunnel Tunnel(int port, string? closed)
+    {
+        var tunnel = new DirectTunnel(closed is null ? port : LocalSite.FreePort());
+        if (closed is not null)
+            tunnel.Break(closed);
+        return tunnel;
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

@@ -101,7 +101,7 @@ internal sealed class ModuleRun(ModuleContext context, InputValues values, Agent
     public Task<int> RunProgramAsync(ProgramStart program, CancellationToken cancellationToken, Action<string>? onLine = null) =>
         context.RunProgramAsync(program, cancellationToken, onLine);
 
-    public string NewOutput(string name, string extension) => folders.NewOutput(name, extension);
+    public string NewOutput(string name, string extension) => folders.NewOutput(name, extension, context.WorkFolder);
 
     public void Keep(string path)
     {

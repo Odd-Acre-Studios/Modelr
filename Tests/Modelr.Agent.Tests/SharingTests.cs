@@ -1,8 +1,12 @@
 using Modelr.Agent.Jobs;
 using Modelr.Agent.Mac;
+using Modelr.Agent.Programs;
+using Modelr.Agent.Storage;
 using Modelr.Core.Api;
+using Modelr.Core.Diagnostics;
 using Modelr.Core.Health;
 using Modelr.Core.Jobs;
+using Modelr.Core.Modules;
 
 namespace Modelr.Agent.Tests;
 
@@ -171,6 +175,58 @@ public sealed class SharingTests
         use.Shared!.Seconds.Should().Be(100);
         use.SlowerPercent.Should().BeApproximately(20, 0.001);
         JobText.Sharing(new Job("x", JobKind.Run, "playtest", new Dictionary<string, string>(), default) { Use = use }).Should().Be("20% slower while sharing the Mac");
+    }
+
+    /// <summary>On the real Mac, games that waited for a processor looked idle. So the second playtest started more, until none was free.</summary>
+    [Fact]
+    public void GamesThatWaitForAProcessorStillNeedOneEach()
+    {
+        var time = new Clock();
+        var meter = new JobMeter(time);
+        for (int game = 1; game <= 8; game++)
+            meter.Started(game);
+        time.Seconds = 10;
+        meter.Look([.. Enumerable.Range(1, 8).Select(game => Spent(game, 100, 6))], new HealthReading(default));
+        meter.Needs.Should().BeNull("it is still getting ready");
+        meter.Did(1, null, 0);
+        meter.Processors.Should().BeApproximately(4.8, 0.001);
+        meter.Needs.Should().Be(8);
+        for (int game = 1; game <= 6; game++)
+            meter.Ended(game);
+        time.Seconds = 20;
+        meter.Look([Spent(7, 100, 16), Spent(8, 100, 16)], new HealthReading(default));
+        meter.Needs.Should().Be(2, "its last ones leave room");
+    }
+
+    [Fact]
+    public async Task TwoThatFinishAtOnceNeverGetTheSameFile()
+    {
+        await using TestAgent agent = await TestAgent.StartAsync();
+        IReadOnlyList<string> jobs = await QueueAsync(agent, "long same", "long same");
+        await RunningAsync(agent, "same", "same");
+        await EndAsync(agent, "same");
+        string[] made = [.. (await agent.FinishedAsync(jobs[0])).Results.Concat((await agent.FinishedAsync(jobs[1])).Results).Select(r => r.Name)];
+        made.Should().BeEquivalentTo("same.txt", "same-2.txt");
+
+        AgentFolders folders = agent.Host.Folders;
+        string first = folders.NewOutput("fox", "png", "job 1");
+        folders.NewOutput("fox", "png", "job 2").Should().NotBe(first, "the first may not have written its yet");
+        folders.Release("job 1");
+        folders.NewOutput("fox", "png", "job 3").Should().Be(first, "it never made it");
+    }
+
+    /// <summary>On a Mac another program starts it, which has to be gone by then: its number is what is measured and stopped.</summary>
+    [Fact]
+    public async Task AProgramThatGivesWayIsStillTheOneStarted()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Only a Mac has it, and this needs a shell.");
+        int id = 0;
+        List<string> said = [];
+        var programs = new ProgramRunner(new DiagLog(new MemorySink(), new LogRedactor()));
+        int exit = await programs.RunAsync(new ProgramStart("/bin/sh", ["-c", "echo $$ \"$1\"; exit 7", "sh", "a  'b'"]) { GivesWay = true },
+            said.Add, Token, started => id = started);
+        exit.Should().Be(7);
+        said.Should().Equal($"{id} a  'b'");
     }
 
     /// <summary>The real ps, wherever there is one.</summary>

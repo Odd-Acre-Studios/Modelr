@@ -18,7 +18,7 @@ public sealed class AppHost : IAsyncDisposable
     private readonly IDisposable? _sink;
 
     /// <param name="post">Runs something on the UI thread.</param>
-    public AppHost(IDiagSink sink, IAppSettingsStore store, Func<DiagLog, ISshTools> ssh, Func<ConnectionSettings, ITunnel> open,
+    public AppHost(IDiagSink sink, IAppSettingsStore store, Func<DiagLog, ISshTools> ssh, Func<ConnectionSettings, TimeSpan, ITunnel> open,
         IUpdater updater, TimeProvider time, Action<Action> post, bool devCopy, ResultFiles results, IShell shell,
         Action<bool>? startWithWindows = null, string dataFolder = "", Action? addCommand = null)
     {

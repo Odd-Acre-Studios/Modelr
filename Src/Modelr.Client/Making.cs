@@ -115,7 +115,12 @@ public sealed class Making(Preferences preferences, ResultFiles results, DiagLog
         }
         catch (Exception exception) when (AgentControl.IsLost(exception) || exception is AgentException)
         {
-            return Stopped(exception is AgentException ? exception.Message : "The connection was lost.", "Nothing was queued. ");
+            if (exception is AgentException)
+                return Stopped(exception.Message, "Nothing was queued. ");
+            // Never sent again by itself: the Mac may have queued it, and only its answer was lost.
+            return exception is HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError }
+                ? Stopped("The connection was lost.", "Nothing was queued. ")
+                : Stopped("The connection was lost before the Mac answered, so the last one may be queued or not. Look at the queue before trying again.", "");
         }
         return new(queued.Count == 1 ? "Queued." : $"Queued {queued.Count}.") { SaveTo = folder, Queued = queued };
     }

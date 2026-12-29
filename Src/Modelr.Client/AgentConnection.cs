@@ -15,10 +15,10 @@ public sealed class AgentConnection : IDisposable
 {
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(15);
 
-    private readonly Func<ITunnel>? _open;
+    private readonly Func<TimeSpan, ITunnel>? _open;
     private ITunnel? _tunnel;
 
-    private AgentConnection(AgentClient client, ITunnel? tunnel, Func<ITunnel>? open) => (Client, _tunnel, _open) = (client, tunnel, open);
+    private AgentConnection(AgentClient client, ITunnel? tunnel, Func<TimeSpan, ITunnel>? open) => (Client, _tunnel, _open) = (client, tunnel, open);
 
     /// <summary>The way to ask the agent things. Another one after <see cref="ReopenAsync"/>.</summary>
     public AgentClient Client { get; private set; }
@@ -27,13 +27,15 @@ public sealed class AgentConnection : IDisposable
     public static AgentConnection Here(int port) => new(new AgentClient(port), null, null);
 
     /// <summary>Opens the way to the Mac, and waits for the agent to answer.</summary>
+    /// <param name="say">Told when it takes longer because the Mac is busy.</param>
     /// <exception cref="NotConnectedException">It couldn't be opened.</exception>
-    public static async Task<AgentConnection> OpenAsync(ConnectionSettings settings, Func<ConnectionSettings, ITunnel> open, CancellationToken cancellationToken)
+    public static async Task<AgentConnection> OpenAsync(ConnectionSettings settings, Func<ConnectionSettings, TimeSpan, ITunnel> open, Action<string> say,
+        CancellationToken cancellationToken)
     {
         if (ConnectionRules.Problems(settings).Count > 0)
             throw new NotConnectedException("The connection to the Mac isn't set up yet. Do that in the Modelr app, under Settings.");
-        ITunnel Way() => open(settings);
-        (AgentClient client, ITunnel tunnel) = await ConnectAsync(Way, cancellationToken).ConfigureAwait(false);
+        ITunnel Way(TimeSpan patience) => open(settings, patience);
+        (AgentClient client, ITunnel tunnel) = await ConnectAsync(Way, say, cancellationToken).ConfigureAwait(false);
         return new(client, tunnel, Way);
     }
 
@@ -54,7 +56,7 @@ public sealed class AgentConnection : IDisposable
                 Client.Dispose();
                 _tunnel?.Dispose();
                 _tunnel = null;
-                (Client, _tunnel) = await ConnectAsync(_open, cancellationToken).ConfigureAwait(false);
+                (Client, _tunnel) = await ConnectAsync(_open, _ => { }, cancellationToken).ConfigureAwait(false);
                 return;
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested && AgentControl.IsLost(exception))
@@ -70,12 +72,31 @@ public sealed class AgentConnection : IDisposable
         _tunnel?.Dispose();
     }
 
-    private static async Task<(AgentClient, ITunnel)> ConnectAsync(Func<ITunnel> open, CancellationToken cancellationToken)
+    /// <summary>
+    /// A busy Mac is tried a few times. Safe whatever the command: nothing is asked of the agent but how it is until this returns.
+    /// </summary>
+    private static async Task<(AgentClient, ITunnel)> ConnectAsync(Func<TimeSpan, ITunnel> open, Action<string> say, CancellationToken cancellationToken)
+    {
+        for (int tries = 0; ; tries++)
+        {
+            try
+            {
+                return await TryAsync(open, ConnectPatience.Tries[tries], cancellationToken).ConfigureAwait(false);
+            }
+            catch (NotConnectedException exception) when (exception.Message == SshText.Busy && tries + 1 < ConnectPatience.Tries.Count)
+            {
+                if (tries == 0)
+                    say("The Mac is busy, still trying...");
+            }
+        }
+    }
+
+    private static async Task<(AgentClient, ITunnel)> TryAsync(Func<TimeSpan, ITunnel> open, TimeSpan patience, CancellationToken cancellationToken)
     {
         ITunnel tunnel;
         try
         {
-            tunnel = open();
+            tunnel = open(patience);
         }
         catch (Win32Exception exception)
         {
@@ -84,7 +105,7 @@ public sealed class AgentConnection : IDisposable
         var client = new AgentClient(tunnel.Port);
         try
         {
-            await AgentLink.AnswerAsync(client, tunnel, cancellationToken).ConfigureAwait(false);
+            await AgentLink.AnswerAsync(client, tunnel, patience, cancellationToken).ConfigureAwait(false);
             return (client, tunnel);
         }
         catch (Exception exception)
