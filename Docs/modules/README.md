@@ -26,3 +26,4 @@ They go well together: image, then model, then game-ready; or voice-design, then
 | Add a module, an input or an AI model | [adding.md](adding.md) |
 | Install something for one | [requirements.md](requirements.md) |
 | Show progress | [progress.md](progress.md) |
+| Make a game's playtests fast | [playtest-speed.md](playtest-speed.md) |

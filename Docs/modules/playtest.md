@@ -45,6 +45,8 @@ A run that has started is never stopped to make room: it takes effect as runs en
 
 ## Making a game work with it
 
+**Read [playtest-speed.md](playtest-speed.md) too**, before you write the game's side: how to make runs several times faster, and still the same.
+
 Put `playtest.json` at the top of the zip:
 
 ```json

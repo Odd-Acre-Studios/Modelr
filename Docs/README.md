@@ -20,6 +20,7 @@ only where you may need more. Nobody has to read all of this.
 | Use the queue and results from a terminal | [cli/queue-and-results.md](cli/queue-and-results.md) |
 | Call `modelr` from a script | [cli/scripting.md](cli/scripting.md) |
 | Use the commands on the Mac itself | [cli/mac.md](cli/mac.md) |
+| Make a game that Playtest runs, and make its runs fast | [modules/playtest.md](modules/playtest.md#making-a-game-work-with-it), [modules/playtest-speed.md](modules/playtest-speed.md) |
 | Know what one module takes, makes and needs | [modules/README.md](modules/README.md), then that module's page |
 
 ## Changing it
