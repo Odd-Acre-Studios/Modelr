@@ -67,7 +67,7 @@ banner exchange", which only a Mac that is on can cause. One that is off fails w
 It is always safe: nothing is sent before the connection is there. If it is lost just as a job is queued, the job is **not** sent again, as the Mac
 may have it: look with `modelr queue`.
 
-**Measured** on an M1 Max (`ConnectPatience` has the times): 0.1 seconds idle, up to 5 beside two playtests in 0.21.0, and over 10 on that day's worst.
+**Measured** on an M1 Max (`ConnectPatience` has the times): 0.1 seconds idle, up to 5 beside two playtests in 0.21.0, and up to 0.6 since 0.21.1.
 What keeps it short now: [agent/jobs.md](agent/jobs.md#leaving-the-mac-room).
 
 ## When it doesn't work

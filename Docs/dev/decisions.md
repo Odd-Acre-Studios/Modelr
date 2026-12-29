@@ -12,7 +12,7 @@ Why some things are as they are. Those marked Matt were theirs to make: ask befo
 | 2026-12-17 | The agent looks for updates every hour, but installs only when asked |
 | 2026-12-17 | An agent that doesn't know a request gives a message, never a crash (Matt) |
 | 2026-12-17 | One download limit for everything, set in the app: the Mac is first behind the firewall (Matt) |
-| 2026-12-17 | The window always comes back where it was. Not a setting (Matt) |
+| 2026-12-17 | The window always comes back where it was. Not a setting (Matt). Saved as it changes since 0.21.2, as an update ends the app without closing its window |
 | 2026-12-17 | The look, Darkroom, with blue (Matt) |
 | 2026-12-20 | The window must never freeze while the Mac works (Matt) |
 | 2026-12-20 | Game-ready gives back the type it was given, textures inside (Matt) |

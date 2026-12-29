@@ -2,10 +2,10 @@
 
 What is going on now. How things work is in [Docs](Docs/README.md), and why in [Docs/dev/decisions.md](Docs/dev/decisions.md).
 
-**Newest release:** 0.21.0, 2026-12-29: jobs side by side, [Docs/agent/jobs.md](Docs/agent/jobs.md#side-by-side).
+**Newest release:** 0.21.1, 2026-12-29: a busy Mac no longer makes commands fail, [Docs/connection.md](Docs/connection.md#when-the-mac-is-busy).
+Measured on the Mac after it: beside two playtests ssh answers in 0.05 to 0.64 seconds, where it took up to 5.3.
 
-**Now:** 0.21.1, a busy Mac no longer makes commands fail: [Docs/connection.md](Docs/connection.md#when-the-mac-is-busy). Two playtests kept every
-processor busy, and ssh waited behind them. Measured on the Mac before the fix; to measure again after the release.
+**Now:** 0.21.2, the window comes back maximized after an update.
 
 **Next, if Matt wants it:** taking turns, so a quick playtest can cut into a long one that then goes on where it was.
 

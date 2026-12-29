@@ -29,6 +29,33 @@ public sealed class SettingsTests
         (again.Window.Position, again.Window.Width, again.Window.Height).Should().Be((new PixelPoint(140, 90), 980d, 700d));
     });
 
+    /// <summary>An update ends the app without closing its window, so it has to be saved by then.</summary>
+    [Fact]
+    public Task AMaximizedWindowComesBackMaximizedThoughItWasNeverClosed() => TestApp.Run(async () =>
+    {
+        var normal = new WindowPlacement(140, 90, 980, 700);
+        var store = new MemoryStore { Saved = new AppSettings { Window = normal } };
+        await using UiHarness ui = UiHarness.Start(store: store);
+        // Windows can tell the size of a maximized window before it says that it is one.
+        (ui.Window.Width, ui.Window.Height) = (1900, 1000);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        ui.Window.WindowState = WindowState.Maximized;
+        await ui.UntilAsync(() => store.Saved.Window is { Maximized: true }, "it is saved while it is open");
+        store.Saved.Window.Should().Be(normal with { Maximized = true }, "its normal size is still the one before");
+
+        await using (UiHarness updated = UiHarness.Start(store: new MemoryStore { Saved = store.Saved }))
+        {
+            updated.Window.WindowState.Should().Be(WindowState.Maximized);
+            updated.Window.WindowState = WindowState.Minimized;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            updated.Window.Close();
+            updated.Store.Saved.Window.Should().Be(normal with { Maximized = true }, "minimized is only for now");
+        }
+
+        ui.Window.WindowState = WindowState.Normal;
+        await ui.UntilAsync(() => store.Saved.Window is { Maximized: false }, "it is normal again");
+    });
+
     [Fact]
     public Task StartWithWindowsIsSetFromHere() => TestApp.Run(async () =>
     {
