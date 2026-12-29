@@ -101,6 +101,7 @@ internal static class CommandLine
         config.AddCommand<PauseCommand>("pause").WithDescription("Pause the queue");
         config.AddCommand<ResumeCommand>("resume").WithDescription("Let the queue go on");
         config.AddCommand<CancelCommand>("cancel").WithDescription("Cancel a job");
+        config.AddCommand<OutputCommand>("output").WithDescription("What a job's program said, such as why it failed");
         config.AddCommand<ResultsCommand>("results").WithDescription("Everything made, and where it is");
         config.AddCommand<SaveCommand>("save").WithDescription("Save the results that aren't on this PC yet");
     }

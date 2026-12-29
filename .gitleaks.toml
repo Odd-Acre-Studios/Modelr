@@ -31,6 +31,8 @@ keywords = ["http", "ws"]
     '''^www\.apple\.com$''',
     '''^huggingface\.co$''',
     '''^scripts\.sil\.org$''',
+    '''^extensions\.blender\.org$''',
+    '''^files\.makehumancommunity\.org$''',
   ]
 
 [[rules]]

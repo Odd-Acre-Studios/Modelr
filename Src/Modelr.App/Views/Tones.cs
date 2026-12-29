@@ -54,6 +54,7 @@ public sealed class ModuleTint : IValueConverter
         ["sound"] = new SolidColorBrush(Color.Parse("#4FD1C5")),
         ["model"] = new SolidColorBrush(Color.Parse("#A78BFA")),
         ["game-ready"] = new SolidColorBrush(Color.Parse("#B7E36B")),
+        ["blender"] = new SolidColorBrush(Color.Parse("#FF9F43")),
         ["video"] = new SolidColorBrush(Color.Parse("#F2B84B")),
         ["playtest"] = new SolidColorBrush(Color.Parse("#F472B6")),
         ["voice"] = new SolidColorBrush(Color.Parse("#7CC4F8")),

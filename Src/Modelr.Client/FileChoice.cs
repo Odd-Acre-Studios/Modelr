@@ -9,7 +9,9 @@ namespace Modelr.Client;
 /// </summary>
 public sealed class FileChoice
 {
-    private FileChoice(FileView? onMac, string? onPc) => (OnMac, OnPc) = (onMac, onPc);
+    private FileChoice(FileView? onMac, string? onPc, FolderZip? zip = null) => (OnMac, OnPc, _zip) = (onMac, onPc, zip);
+
+    private readonly FolderZip? _zip;
 
     public FileView? OnMac { get; private set; }
 
@@ -21,11 +23,40 @@ public sealed class FileChoice
     public string Where => OnPc is not null ? (OnMac is null ? "on this PC, sent when you make it" : "from this PC")
         : OnMac is { FromPc: true } ? "sent from this PC" : "";
 
-    public bool NeedsSending => OnMac is null;
+    /// <summary>Folders are sent every time: what is in them may have changed.</summary>
+    public bool NeedsSending => OnMac is null || _zip is not null;
 
     public static FileChoice Mac(FileView file) => new(file, null);
 
     public static FileChoice Pc(string path) => new(null, path);
+
+    /// <summary>Files and folders on this PC, zipped when they are sent.</summary>
+    /// <param name="from">The folder they are typed or chosen from: where each is inside it is kept.</param>
+    public static FileChoice Zipped(IReadOnlyList<string> paths, string from)
+    {
+        var zip = new FolderZip(paths, from);
+        return new(null, zip.Name, zip);
+    }
+
+    /// <summary>Sends it to the Mac.</summary>
+    /// <exception cref="IOException">It can't be read, or is too large.</exception>
+    public async Task SendAsync(AgentClient client, CancellationToken cancellationToken)
+    {
+        if (_zip is null)
+        {
+            Sent(await client.UploadAsync(OnPc!, cancellationToken).ConfigureAwait(false));
+            return;
+        }
+        string folder = Directory.CreateTempSubdirectory("Modelr-").FullName;
+        try
+        {
+            Sent(await client.UploadAsync(_zip.Write(folder, cancellationToken), cancellationToken).ConfigureAwait(false));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 
     public void Sent(FileView file) => OnMac = file;
 
@@ -40,6 +71,17 @@ public sealed class FileChoice
     public static async Task<(FileChoice? File, string? Problem)> FindAsync(
         AgentClient client, InputDescription input, string typed, CancellationToken cancellationToken)
     {
+        if (input.Folders)
+        {
+            // Several, or a folder: zipped on the way. One file of the right type is sent as it is.
+            string[] paths = [.. typed.Split('\n').Select(p => p.Trim().Trim('"')).Where(p => p.Length > 0)];
+            if (paths.Length > 1 || paths.Any(Directory.Exists))
+            {
+                return paths.FirstOrDefault(p => !File.Exists(p) && !Directory.Exists(p)) is { } missing
+                    ? (null, $"There is no file or folder {missing} here.")
+                    : (Zipped(paths, Directory.GetCurrentDirectory()), null);
+            }
+        }
         string text = typed.Trim().Trim('"');
         if (File.Exists(text))
             return Problem(input, text) is { } wrong ? (null, wrong) : (Pc(Path.GetFullPath(text)), null);

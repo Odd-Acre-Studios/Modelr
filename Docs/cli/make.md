@@ -56,6 +56,14 @@ modelr make model --picture red-fox-snow.png             # already there
 
 Of several on the Mac with one name, it takes the newest.
 
+**Folders:** an input that says so in `--help` takes a folder too, and can be repeated for more files and folders. They go as one zip,
+up to 2 GB, sent again each time. Each keeps its place inside the folder you are in. `.git`, `.vs`, `.idea`, `.venv`,
+`node_modules`, `__pycache__` and links stay behind.
+
+```bash
+modelr make blender --files art --files Assets/People.fbx --script art/build.py
+```
+
 ## From an idea to a model for a game
 
 ```bash

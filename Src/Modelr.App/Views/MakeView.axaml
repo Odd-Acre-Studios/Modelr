@@ -111,6 +111,8 @@
                                     </ComboBox>
                                     <Button x:Name="SendFromPcButton" Content="From this PC..." Command="{Binding SendFromPcCommand}"
                                             ToolTip.Tip="Chooses a file on this PC. It is sent to the Mac when you make it." />
+                                    <Button x:Name="SendFolderButton" Content="A folder..." Command="{Binding SendFolderCommand}" IsVisible="{Binding Input.Folders}"
+                                            ToolTip.Tip="Chooses a folder on this PC. It is zipped and sent to the Mac each time you make it." />
                                 </StackPanel>
                                 <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             </StackPanel>

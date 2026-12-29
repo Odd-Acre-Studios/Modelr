@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Modelr.Core.Modules;
 
 namespace Modelr.Modules.Fake;
@@ -11,11 +12,12 @@ public sealed class FakeModule : IModule
         new("name", "File name", InputType.Name) { Required = true, NameFrom = "picture", NameSuffix = "-fake" },
         new("do", "What to do", InputType.Choice)
         {
-            Choices = ["write", "model", "progress", "chatty", "picture", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn"],
+            Choices = ["write", "model", "progress", "chatty", "picture", "fail", "throw", "nothing", "empty", "outside", "link", "sleep", "parent-wait", "parent-leave", "read", "stubborn", "list"],
             Default = "write",
         },
         new("picture", "Picture", InputType.File) { Accepts = ["png"] },
         new("count", "How many", InputType.Integer) { Default = "1", Min = 1, Max = 5 },
+        new("folder", "Folder", InputType.File) { Accepts = ["zip"], Folders = true },
     ])
     {
         Makes = ["txt", "png"],
@@ -49,6 +51,12 @@ public sealed class FakeModule : IModule
                 string picture = run.NewOutput(name, "png");
                 await File.WriteAllBytesAsync(picture, Picture, cancellationToken);
                 run.Keep(picture);
+                return;
+            case "list": // what is in the folder that was sent
+                string list = run.NewOutput(name, "txt");
+                using (ZipArchive zip = ZipFile.OpenRead(run.Values.FilePath("folder")!))
+                    await File.WriteAllLinesAsync(list, zip.Entries.Select(e => e.FullName), cancellationToken);
+                run.Keep(list);
                 return;
             case "fail":
                 int exit = await ToolAsync(run, cancellationToken, "fail");

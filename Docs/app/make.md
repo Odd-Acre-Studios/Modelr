@@ -7,7 +7,7 @@ Choose a tool on the left, fill in its form, and click **Make it**.
 | On the form | |
 |---|---|
 | The prompt | One per line, for several. Each is its own job |
-| A file | A result on the Mac, or **From this PC...**. It is sent when you click Make it, not before |
+| A file | A result on the Mac, or **From this PC...**. It is sent when you click Make it, not before. Some take **A folder...** too, zipped and sent again each time |
 | File name | Left empty, the suggested one is used. **Use this name** puts it in the box to change |
 | MODEL | Which AI model, when there are several. Remembered for each tool |
 | Save to, on this PC (optional) | Remembered for each tool. Empty: the results folder |

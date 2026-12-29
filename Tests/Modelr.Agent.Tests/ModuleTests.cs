@@ -23,7 +23,7 @@ public sealed class ModuleTests
         modules["uncheckable"].State.Should().Be(ModuleState.Unavailable);
         modules["uncheckable"].Problem.Should().Contain("the check broke on purpose");
         modules["fake"].State.Should().Be(ModuleState.Ready);
-        modules["fake"].Description!.Inputs.Should().HaveCount(5, "the app builds its form from these");
+        modules["fake"].Description!.Inputs.Should().HaveCount(6, "the app builds its form from these");
 
         (await agent.PostAsync("/jobs", new NewJob("BrokenModule"))).StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await agent.RunFakeAsync()).Job.State.Should().Be(JobState.Succeeded);
@@ -114,13 +114,13 @@ public sealed class ModuleTests
         {
             entry.Module!.Description.Makes.Should().NotBeEmpty(entry.Id);
             entry.Module.Requirements.Select(r => r.Id).Should().OnlyHaveUniqueItems(entry.Id);
-            // Each AI model says what it is, how big it is and its license, to choose by. Game-ready and Playtest use none.
+            // Each AI model says what it is, how big it is and its license, to choose by. Game-ready, Blender and Playtest use none.
             foreach (ModelDescription model in entry.Module.Description.Models)
             {
                 model.About.Should().NotBeNullOrWhiteSpace(model.Id);
                 model.Facts.Select(f => f.Name).Should().Contain(["Size", "Makes", "License", "From"], model.Id);
             }
-            if (entry.Id is not ("game-ready" or "playtest"))
+            if (entry.Id is not ("game-ready" or "blender" or "playtest"))
                 entry.Module.Description.Models.Should().NotBeEmpty(entry.Id + " says which model it uses");
         }
         agent.Host.Modules.Entries.Where(e => e.Module is null).Select(e => e.Id).Should().Equal("BrokenModule");

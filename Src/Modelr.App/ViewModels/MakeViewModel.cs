@@ -135,6 +135,9 @@ public sealed partial class FileInputViewModel(InputDescription input, IEnumerab
 
     [RelayCommand]
     private Task SendFromPc() => make.ChooseFromPcAsync(this);
+
+    [RelayCommand]
+    private Task SendFolder() => make.ChooseFolderFromPcAsync(this);
 }
 
 /// <summary>One model a module can use, what it is, and whether it is set up on the Mac.</summary>
@@ -262,6 +265,23 @@ public sealed partial class MakeViewModel(AppHost host) : ObservableObject
         input.Problem = null;
         Say("");
     }
+
+    /// <summary>Chooses a folder on this PC, which is zipped and sent each time it is used.</summary>
+    public async Task ChooseFolderFromPcAsync(FileInputViewModel input)
+    {
+        if (AskForInputFolder is null || await AskForInputFolder() is not { } folder)
+            return;
+        host.Log.UserAction("choose a folder on this PC");
+        FileChoice choice = FileChoice.Zipped([folder], folder);
+        _fromPc.RemoveAll(c => c.Name == choice.Name);
+        _fromPc.Insert(0, choice);
+        input.Choose(choice);
+        input.Problem = null;
+        Say("");
+    }
+
+    /// <summary>Picks a folder on this PC to send. The view sets it; tests answer in its place.</summary>
+    public Func<Task<string?>>? AskForInputFolder { get; set; }
 
     [ObservableProperty]
     public partial string HowMany { get; set; } = "1";

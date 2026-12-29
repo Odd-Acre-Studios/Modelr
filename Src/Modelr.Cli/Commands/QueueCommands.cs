@@ -26,17 +26,33 @@ internal sealed class ResumeCommand(IAnsiConsole console, Surroundings around) :
         Answers.Say(Console, await new AgentControl(() => client, Place.Log).PauseAsync(false), "The queue goes on.");
 }
 
-internal sealed class CancelOptions : AgentOptions
+internal sealed class JobOptions : AgentOptions
 {
     [CommandArgument(0, "<JOB>")]
     [Description("The six letters and digits before it in: modelr queue")]
     public string Job { get; init; } = "";
 }
 
-internal sealed class CancelCommand(IAnsiConsole console, Surroundings around) : AgentCommand<CancelOptions>(console, around)
+internal sealed class CancelCommand(IAnsiConsole console, Surroundings around) : AgentCommand<JobOptions>(console, around)
 {
-    protected override async Task<bool> RunAsync(AgentConnection connection, CancelOptions options, CancellationToken cancellationToken) =>
+    protected override async Task<bool> RunAsync(AgentConnection connection, JobOptions options, CancellationToken cancellationToken) =>
         Answers.Say(Console, await new AgentControl(() => connection.Client, Place.Log).CancelByShortIdAsync(options.Job), "Canceled.");
+}
+
+internal sealed class OutputCommand(IAnsiConsole console, Surroundings around) : AgentCommand<JobOptions>(console, around)
+{
+    protected override async Task<bool> RunAsync(AgentConnection connection, JobOptions options, CancellationToken cancellationToken)
+    {
+        Answer<IReadOnlyList<string>> output = await new AgentControl(() => connection.Client, Place.Log).OutputAsync(options.Job);
+        if (!output.Worked)
+        {
+            Console.WriteLine(output.Problem ?? "The connection to the Mac was lost.");
+            return false;
+        }
+        foreach (string line in output.Value!)
+            Console.WriteLine(line);
+        return true;
+    }
 }
 
 internal sealed class ResultsCommand(IAnsiConsole console, Surroundings around) : AgentCommand(console, around)

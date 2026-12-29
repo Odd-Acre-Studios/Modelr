@@ -166,7 +166,7 @@ public sealed class Making(Preferences preferences, ResultFiles results, DiagLog
             say($"Sending {file.Name} to the Mac...");
             try
             {
-                file.Sent(await Task.Run(() => client.UploadAsync(file.OnPc!, cancellationToken), cancellationToken));
+                await Task.Run(() => file.SendAsync(client, cancellationToken), cancellationToken);
             }
             catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
             {

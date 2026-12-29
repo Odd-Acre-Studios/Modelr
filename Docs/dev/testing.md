@@ -45,7 +45,7 @@ Tests/Modelr.Cli.Tests/bin/Release/net10.0/Modelr.Cli.Tests.exe -class Modelr.Cl
 
 | Variable | Runs |
 |---|---|
-| `MODELR_BLENDER=<path>` | Game-ready's Blender script for real |
+| `MODELR_BLENDER=<path>` | Game-ready's Blender script, and the Blender module, for real |
 | `MODELR_SCREENSHOTS=<folder>` | Saves a picture of every page |
 
 ## Trying it by hand

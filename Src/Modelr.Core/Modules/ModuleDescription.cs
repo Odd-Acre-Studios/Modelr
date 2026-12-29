@@ -61,6 +61,12 @@ public sealed record InputDescription(string Id, string Label, InputType Type)
     public IReadOnlyList<string> Accepts { get; init; } = [];
 
     /// <summary>
+    /// For a <see cref="InputType.File"/> that takes a zip: a folder, or several files and folders, can be given too. They are
+    /// zipped on the PC on the way, keeping where each was.
+    /// </summary>
+    public bool Folders { get; init; }
+
+    /// <summary>
     /// For a <see cref="InputType.Name"/>: the file input whose file's name it starts from, when one is chosen. Otherwise it
     /// starts from the prompt. Either way it is only a suggestion, used if no name is typed.
     /// </summary>

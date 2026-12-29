@@ -22,3 +22,4 @@ Why some things are as they are. Those marked Matt were theirs to make: ask befo
 | 2026-12-27 | `--ai-model`, as Game-ready has an input called `model` |
 | 2026-12-27 | `--save-to` and `--ai-model` don't change what the app's form remembers |
 | 2026-12-28 | The Fight lab is a page here, not a program of its own. It takes the rules from the game's build and knows no game itself, so the two can't drift apart (Matt) |
+| 2026-12-29 | The Blender module runs any script it is sent: nothing else is on that Mac (Matt). Its add-ons are in a Blender home of their own |

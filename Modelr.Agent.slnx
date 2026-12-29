@@ -13,6 +13,7 @@
     <Project Path="Src/Modules/Modelr.Modules.Sound/Modelr.Modules.Sound.csproj" />
     <Project Path="Src/Modules/Modelr.Modules.Model/Modelr.Modules.Model.csproj" />
     <Project Path="Src/Modules/Modelr.Modules.GameReady/Modelr.Modules.GameReady.csproj" />
+    <Project Path="Src/Modules/Modelr.Modules.Blender/Modelr.Modules.Blender.csproj" />
     <Project Path="Src/Modules/Modelr.Modules.Video/Modelr.Modules.Video.csproj" />
     <Project Path="Src/Modules/Modelr.Modules.Playtest/Modelr.Modules.Playtest.csproj" />
     <Project Path="Src/Modules/Modelr.Modules.Voice/Modelr.Modules.Voice.csproj" />

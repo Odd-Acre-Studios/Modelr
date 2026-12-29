@@ -264,7 +264,7 @@ public sealed class KitTests : IDisposable
     [InlineData("Blender 4.2.0 LTS", "4.2.0")]
     [InlineData("\tbuild date: 2026-11-02", null)]
     public void BlendersVersionIsReadFromWhatItSays(string line, string? version) =>
-        Modelr.Modules.GameReady.Blender.Parse(line).Should().Be(version is null ? null : Version.Parse(version));
+        Modelr.Kit.Blender.Parse(line).Should().Be(version is null ? null : Version.Parse(version));
 
     [Fact]
     public void TheLoudestPointIsReadFromFfmpeg()

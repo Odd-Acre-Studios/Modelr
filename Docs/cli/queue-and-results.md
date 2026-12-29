@@ -19,11 +19,12 @@ The six characters are the end of the job's id. Any ending that fits only one jo
 
 ```bash
 modelr cancel ed8747     # running or waiting
+modelr output 7342ee     # the end of what it said, also while it runs
 modelr pause             # the running one goes on to its end
 modelr resume            # also after the Mac paused it for heat
 ```
 
-A job's own output, changing the order, and clearing finished ones are in the app: [../app/queue.md](../app/queue.md).
+Changing the order and clearing finished ones are in the app: [../app/queue.md](../app/queue.md).
 
 ## Results
 

@@ -44,7 +44,8 @@ internal static class ModuleHelp
         if (input.Type == InputType.Choice)
             facts.Add("One of: " + string.Join(", ", input.Choices));
         if (input.Type == InputType.File)
-            facts.Add($"A {string.Join(", ", input.Accepts)} file here, or the name of one on the Mac");
+            facts.Add($"A {string.Join(", ", input.Accepts)} file here, or the name of one on the Mac"
+                + (input.Folders ? ". Or a folder: give it again for more files and folders" : ""));
         if (input is { Min: { } min, Max: { } max })
             facts.Add(string.Create(CultureInfo.InvariantCulture, $"From {min} to {max}"));
         if (input.Default is { } usual)

@@ -53,6 +53,43 @@ public sealed class MakingTests : IAsyncLifetime
         (await RunAsync("save")).Said.Should().Contain("already here");
     }
 
+    /// <summary>A script finds the files beside it by where they are, so that has to be the same on the Mac.</summary>
+    [Fact]
+    public async Task FoldersAreZippedOnTheWayAndKeepTheirPlaces()
+    {
+        string game = Path.Combine(_folder, "game");
+        foreach (string file in new[] { "art/models/build.py", "art/models/__pycache__/kit.pyc", "Assets/People.fbx", "Assets/Huge.psd", ".git/config" })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(game, file))!);
+            await File.WriteAllTextAsync(Path.Combine(game, file), "x", Token);
+        }
+        Directory.CreateDirectory(Path.Combine(game, "art", "empty"));
+        (int code, string said) = await RunAsync("make", "fake", "x", "--do", "list", "--name", "some", "--save-to", Out,
+            "--folder", Path.Combine(game, "art"), "--folder", Path.Combine(game, "Assets", "People.fbx"));
+        code.Should().Be(0, said);
+        said.Should().Contain("Sending art.zip");
+        (await File.ReadAllLinesAsync(Path.Combine(Out, "some.txt"), Token)).Should().Equal("art/", "art/empty/", "art/models/", "art/models/build.py", "Assets/People.fbx");
+
+        (code, said) = await RunAsync("make", "fake", "x", "--folder", Path.Combine(game, "art"), "--folder", Path.Combine(game, "gone"));
+        code.Should().Be(1);
+        said.Should().Contain("--folder: There is no file or folder");
+    }
+
+    /// <summary>Without it, only the app could show why a job failed, and an agent has no app.</summary>
+    [Fact]
+    public async Task AJobsOutputCanBeReadAfterwards()
+    {
+        (await RunAsync("make", "fake", "x", "--do", "fail", "--save-to", Out)).Code.Should().Be(1);
+        using AgentClient client = _agent.Client();
+        string job = (await client.JobsAsync(Token)).Finished[0].Job.Id;
+        (int code, string said) = await RunAsync("output", job[^6..]);
+        code.Should().Be(0, said);
+        said.Trim().Should().Be(string.Join('\n', (await client.JobAsync(job, Token)).Lines).ReplaceLineEndings("\n").Trim()).And.NotBeEmpty();
+        (code, said) = await RunAsync("output", "nothing");
+        code.Should().Be(1);
+        said.Should().Contain("No job ends in 'nothing'.");
+    }
+
     [Fact]
     public async Task ATerminalSeesItAsItGoesAndEveryResultStays()
     {

@@ -68,7 +68,7 @@ To try it: `./Scripts/run-agent.sh`, then `modelr make resize --help --port 5280
 | `Name` | Letters, digits, `-`, `_`, up to 80 | `NameFrom`: a file input to suggest it from. `NameSuffix` |
 | `Integer`, `Number` | | `Min`, `Max` |
 | `Choice` | One of `Choices` | |
-| `File` | A file's id. `run.Values.FilePath(id)` is where it is | `Accepts`, without dots |
+| `File` | A file's id. `run.Values.FilePath(id)` is where it is | `Accepts`, without dots. `Folders`: a folder can be sent too, as a zip |
 
 Ids are lowercase letters, digits and dashes, and become options: `width` is `--width`. Not `times`, `ai-model`, `save-to`, `no-wait`,
 `port` or `help`, which every module has. Labels are what a person reads, in the app and in `--help`.

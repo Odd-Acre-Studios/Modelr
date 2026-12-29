@@ -110,6 +110,29 @@ public sealed class MakeQueueResultsTests : IDisposable
         Queue(ui).Finished.Select(f => f.View.Job.Values["name"]).Should().OnlyContain(n => n == "beaver-pelt-fake", "named from the file, with the module's ending");
     });
 
+    /// <summary>Its files may have changed since, so unlike a file it is sent again each time.</summary>
+    [Fact]
+    public Task AFolderIsSentEachTimeItIsUsed() => TestApp.Run(async () =>
+    {
+        string mine = Directory.CreateDirectory(Path.Combine(_folder, "barrel")).FullName;
+        File.WriteAllText(Path.Combine(mine, "one.py"), "x");
+        await using LocalAgent agent = await LocalAgent.StartAsync();
+        await using UiHarness ui = await ConnectedAsync(agent);
+        Choose(ui, "Fake");
+        Make(ui).AskForInputFolder = () => Task.FromResult<string?>(mine);
+        // Only an input that takes folders shows it.
+        ui.Click(ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SendFolderButton" && b.IsEffectivelyVisible));
+        ui.Named<ComboBox>("folder").SelectedItem.Should().BeOfType<FileChoice>().Which.Name.Should().Be("barrel.zip");
+        ui.Type("prompt", "x");
+        ui.Named<ComboBox>("do").SelectedItem = "list";
+        await ui.ClickWhenReadyAsync("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Finished.Count == 1, "it ran");
+        File.WriteAllText(Path.Combine(mine, "two.py"), "x");
+        await ui.ClickWhenReadyAsync("QueueButton");
+        await ui.UntilAsync(() => Queue(ui).Finished.Count == 2, "it ran again");
+        Queue(ui).Finished.Select(f => f.View.Job.Values["folder"]).Should().OnlyHaveUniqueItems("what is in it had changed");
+    });
+
     /// <summary>Asked for by Matt, 2026-12-24: a report went to the usual folder and had to be moved by hand.</summary>
     [Fact]
     public Task ResultsGoToTheFolderGivenOnTheFormAndItIsRememberedForThatModule() => TestApp.Run(async () =>

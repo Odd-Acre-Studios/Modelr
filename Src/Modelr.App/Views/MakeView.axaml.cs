@@ -14,6 +14,7 @@ public sealed partial class MakeView : UserControl
             if (DataContext is MakeViewModel make)
             {
                 make.AskForFile ??= AskWindowsAsync;
+                make.AskForInputFolder ??= () => ResultsView.AskForFolderAsync(this, "Choose a folder to send to the Mac");
                 make.AskForFolder ??= () => ResultsView.AskForFolderAsync(this, "Choose where these results are saved on this PC");
             }
         };

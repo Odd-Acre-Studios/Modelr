@@ -17,7 +17,7 @@ internal sealed record MakeOptions
     /// <summary>Those every module has. No module's input can be called one of these.</summary>
     public static IReadOnlyList<string> Shared { get; } = [Times, AiModel, SaveTo, NoWait, Port, Help];
 
-    /// <summary>By input, as typed. A prompt given several times is several prompts, one per line.</summary>
+    /// <summary>By input, as typed. A prompt given several times is several prompts, one per line; so are several files, for an input that takes folders.</summary>
     public IReadOnlyDictionary<string, string> Values { get; private init; } = new Dictionary<string, string>();
 
     public string? Chosen(string shared) => _shared.GetValueOrDefault(shared);
@@ -64,7 +64,7 @@ internal sealed record MakeOptions
 
         void Add(InputDescription input, string value)
         {
-            if (input == prompt && values.TryGetValue(input.Id, out string? before))
+            if ((input == prompt || input.Folders) && values.TryGetValue(input.Id, out string? before))
                 values[input.Id] = before + "\n" + value;
             else if (!values.TryAdd(input.Id, value))
                 throw new MistypedException($"--{input.Id} is there twice.");

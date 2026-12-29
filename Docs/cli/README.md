@@ -18,6 +18,7 @@
 | `modelr pause` | Pauses the queue; a running job goes on | [queue-and-results.md](queue-and-results.md) |
 | `modelr resume` | Lets it go on | [queue-and-results.md](queue-and-results.md) |
 | `modelr cancel <job>` | Cancels a job, by its six characters from `queue` | [queue-and-results.md](queue-and-results.md) |
+| `modelr output <job>` | What a job's program said, such as why it failed | [queue-and-results.md](queue-and-results.md) |
 | `modelr results` | Everything made, and where it is | [queue-and-results.md](queue-and-results.md#results) |
 | `modelr save` | Saves the results that aren't on this PC yet | [queue-and-results.md](queue-and-results.md#results) |
 | `modelr status` | The agent's version, the queue, what holds up an update | [mac.md](mac.md) |

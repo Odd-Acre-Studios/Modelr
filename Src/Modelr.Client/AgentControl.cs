@@ -76,6 +76,20 @@ public sealed class AgentControl(Func<AgentClient?> client, DiagLog log)
         };
     }
 
+    /// <summary>The end of a job's output, by the end of its id: how to see why one failed without the app.</summary>
+    public async Task<Answer<IReadOnlyList<string>>> OutputAsync(string typed)
+    {
+        Answer<JobsView> jobs = await AskAsync(agent => agent.JobsAsync(CancellationToken.None));
+        if (!jobs.Worked)
+            return new(null, jobs.Problem, jobs.Lost);
+        List<string> found = [.. jobs.Value!.Queued.Append(jobs.Value.Running).OfType<JobView>().Concat(jobs.Value.Finished).Select(j => j.Job.Id)
+            .Where(id => typed.Length > 0 && id.EndsWith(typed, StringComparison.OrdinalIgnoreCase)).Distinct()];
+        if (found is not [var job])
+            return new(null, found.Count == 0 ? $"No job ends in '{typed}'." : $"{found.Count} jobs end in '{typed}'. Type more of it.");
+        Answer<JobDetailView> detail = await AskAsync(agent => agent.JobAsync(job, CancellationToken.None));
+        return new(detail.Value?.Lines, detail.Problem, detail.Lost);
+    }
+
     /// <summary>Moves a waiting job up (-1) or down (+1). At the end already, it stays.</summary>
     public async Task<Answer<bool>> MoveAsync(IReadOnlyList<string> waiting, string job, int by)
     {
