@@ -181,6 +181,15 @@
                 </TabItem.Header>
                 <v:ResultsView DataContext="{Binding Results}" />
             </TabItem>
+            <TabItem x:Name="PrintsTab" Classes="rail">
+                <TabItem.Header>
+                    <DockPanel>
+                        <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24"><Path Classes="icon" Data="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5l8-4.5M12 12v9" /></Canvas></Viewbox>
+                        <TextBlock Text="Prints" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                </TabItem.Header>
+                <v:PrintsView DataContext="{Binding Prints}" />
+            </TabItem>
             <TabItem x:Name="LabTab" Classes="rail">
                 <TabItem.Header>
                     <DockPanel>

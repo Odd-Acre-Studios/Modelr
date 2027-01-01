@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Modelr.App.Services;
 using Modelr.App.ViewModels.Lab;
+using Modelr.App.ViewModels.Prints;
 using Modelr.Client;
 using Modelr.Core.Api;
 using Modelr.Core.Health;
@@ -17,9 +18,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public const int MakeTab = 0;
     public const int QueueTab = 1;
     public const int ResultsTab = 2;
-    public const int LabTab = 3;
-    public const int HealthTab = 4;
-    public const int SettingsTab = 5;
+    public const int PrintsTab = 3;
+    public const int LabTab = 4;
+    public const int HealthTab = 5;
+    public const int SettingsTab = 6;
 
     private readonly AppHost _host;
     private bool _following;
@@ -45,6 +47,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 SelectedTab = MakeTab;
             },
         };
+        Prints = new PrintsViewModel(host);
         Lab = new LabViewModel(host)
         {
             JobsWanted = () => _ = AskAsync(FetchJobsAsync),
@@ -97,6 +100,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public QueueViewModel Queue { get; }
 
     public ResultsViewModel Results { get; }
+
+    public PrintsViewModel Prints { get; }
 
     public LabViewModel Lab { get; }
 

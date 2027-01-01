@@ -2,10 +2,14 @@
 
 What is going on now. How things work is in [Docs](Docs/README.md), and why in [Docs/dev/decisions.md](Docs/dev/decisions.md).
 
-**Newest release:** 0.21.1, 2026-12-29: a busy Mac no longer makes commands fail, [Docs/connection.md](Docs/connection.md#when-the-mac-is-busy).
-Measured on the Mac after it: beside two playtests ssh answers in 0.05 to 0.64 seconds, where it took up to 5.3.
+**Newest release:** 0.21.2, 2026-12-29: the window comes back maximized after an update.
 
-**Now:** 0.21.2, the window comes back maximized after an update.
+**Now:** 3D prints, in four steps, stopping after each:
+
+1. 0.22.0: the Prints page, [Docs/app/prints.md](Docs/app/prints.md). Written; Matt to try it, above all **Open in Bambu Studio**.
+2. The settings really used, picked up from the copy Bambu Studio keeps in the temporary folder (`bamboo_model`) while it is open.
+3. Molds: Matt's script from another chat, with a form and **Add to prints**. Waiting for the script. Not the OpenSCAD one: given up on.
+4. The printer's status over the network: started, finished, failed. To check on the real H2D whether it can be read without Developer Mode.
 
 **Next, if Matt wants it:** taking turns, so a quick playtest can cut into a long one that then goes on where it was.
 

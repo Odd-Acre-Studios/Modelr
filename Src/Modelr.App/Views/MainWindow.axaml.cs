@@ -42,7 +42,11 @@ public sealed partial class MainWindow : Window
         _settled.Tick += (_, _) => Save();
         // Always: the window comes back where it was, at the size it was (Matt, 2026-12-17: not optional). Saved as it changes, not only
         // here, as an update ends the app without closing its window.
-        Closing += (_, _) => Save();
+        Closing += (_, _) =>
+        {
+            Save();
+            (DataContext as ViewModels.MainWindowViewModel)?.Prints.SaveEdits();
+        };
         Closed += (_, _) => _settled.Stop();
     }
 

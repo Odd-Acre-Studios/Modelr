@@ -9,6 +9,7 @@ the real settings. The app and `modelr` share these files.
 |---|---|
 | `settings.json` | The settings below |
 | `results.json` | Which results were saved here and where, which were removed, and where each job's results go |
+| `prints/` | The Prints page's: the list (`prints.json`) and a copy of each file, in a folder of its own under `files/`: [app/prints.md](app/prints.md) |
 | `lab/` | The Fight lab's: what is filled in and the heroes kept (`lab.json`), the last run (`run.json`), its results (`results/`), and the open build's rules program |
 | `logs/modelr.log` | The app's log |
 | `logs/modelr-cli.log` | The commands' log |

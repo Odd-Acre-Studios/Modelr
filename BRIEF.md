@@ -20,6 +20,9 @@ the files back. Each tool is a separate module. Adding one doesn't affect the ot
 
 The agent keeps working through its queue when the PC is off.
 
+The app also keeps track of 3D prints, which needs only the PC: what to print, what was printed and how it went. Bambu Studio does
+the slicing and printing, and Modelr never replaces it.
+
 What there is: [Docs/modules](Docs/modules/README.md).
 
 ## Nothing about one person's setup is in the code
@@ -94,6 +97,7 @@ Screens:
 - **Health:** the gauges, always in view as a small strip, and larger with their history on a page of their own.
 - **Results:** newest first, with picture previews and play buttons for sound and video. Open a 3D model in the default
   Windows app for now.
+- **Prints:** files to print and printed, each with its link, settings, notes and history. Open one in Bambu Studio.
 - **Modules:** what's ready, what each one is missing, set up and repair.
 - **Settings:** connection, folders, secrets, updates.
 - **Use as input:** send a result into another module, such as picture to 3D model to game-ready.

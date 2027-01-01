@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Modelr.App.ViewModels.Prints"
+             x:Class="Modelr.App.Views.PrintsView"
+             x:DataType="vm:PrintsViewModel"
+             DragDrop.AllowDrop="True" Background="Transparent">
+    <DockPanel Margin="48,40,48,0">
+        <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,20">
+            <DockPanel>
+                <Button x:Name="AddPrintsButton" DockPanel.Dock="Right" Classes="accent" Content="Add files..." Command="{Binding AddCommand}"
+                        IsEnabled="{Binding !IsAdding}" VerticalAlignment="Top" />
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="title" Text="Prints" />
+                    <TextBlock Classes="quiet" Text="What to print, what you printed, and how it went. Printing stays in Bambu Studio." />
+                </StackPanel>
+            </DockPanel>
+            <DockPanel>
+                <TextBox x:Name="PrintSearchBox" DockPanel.Dock="Right" Width="260" Text="{Binding Search}" PlaceholderText="Search all prints" />
+                <ListBox x:Name="PrintShelves" ItemsSource="{Binding Shelves}" SelectedItem="{Binding Shelf}" SelectionMode="AlwaysSelected"
+                         Background="Transparent" HorizontalAlignment="Left">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="CornerRadius" Value="10" />
+                            <Setter Property="Padding" Value="14,8" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PrintShelfViewModel">
+                            <TextBlock Text="{Binding Text}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <TextBlock x:Name="PrintsMessage" Text="{Binding Message}" Classes="problem" IsVisible="{Binding Message.Length}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,24,400">
+            <TextBlock x:Name="NoPrints" Text="{Binding Empty}" Classes="quiet" IsVisible="{Binding Empty.Length}" />
+            <ListBox x:Name="PrintRows" ItemsSource="{Binding Shown}" SelectedItem="{Binding Selected}" Background="Transparent" Margin="0,0,0,24"
+                     IsVisible="{Binding Shown.Count}">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="CornerRadius" Value="10" />
+                        <Setter Property="Padding" Value="14,10" />
+                        <Setter Property="Margin" Value="0,0,0,4" />
+                    </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PrintViewModel">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" FontSize="12" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" />
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Line}" FontSize="12" Classes="quiet" Classes.problem="{Binding LastFailed}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <ScrollViewer Grid.Column="2" IsVisible="{Binding HasSelected}">
+                <Border Classes="card" Padding="0" ClipToBounds="True" Margin="0,0,0,40">
+                    <StackPanel>
+                        <Border Height="200" Background="{StaticResource Raised}">
+                            <Panel>
+                                <Image Source="{Binding Selected.Picture}" Stretch="Uniform" />
+                                <TextBlock Text="{Binding Selected.Kind}" FontFamily="{StaticResource Display}" FontSize="28" Classes="quiet"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           IsVisible="{Binding Selected.Picture, Converter={x:Static ObjectConverters.IsNull}}" />
+                            </Panel>
+                        </Border>
+                        <StackPanel Margin="18" Spacing="8">
+                            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                                <Button x:Name="OpenInStudioButton" Classes="accent" MinHeight="36" Content="Open in Bambu Studio" Command="{Binding OpenInStudioCommand}"
+                                        ToolTip.Tip="Opens Modelr's copy. A 3MF saved there keeps its settings for next time." />
+                                <Button x:Name="PrintStartedButton" Content="Printing now" Command="{Binding StartedCommand}" IsVisible="{Binding Selected.IsWaiting}" />
+                                <Button x:Name="PrintWorkedButton" Content="It worked" Command="{Binding WorkedCommand}" IsVisible="{Binding Selected.IsNotDone}" />
+                                <Button x:Name="PrintFailedButton" Content="It failed" Command="{Binding FailedCommand}" IsVisible="{Binding Selected.IsNotDone}" />
+                                <Button x:Name="PrintAgainButton" Content="Print again" Command="{Binding AgainCommand}" IsVisible="{Binding Selected.IsDone}"
+                                        ToolTip.Tip="Puts it back under To print. How it went before is kept." />
+                            </WrapPanel>
+                            <TextBlock Text="Name" Margin="0,8,0,0" />
+                            <TextBox x:Name="PrintNameBox" Text="{Binding Selected.Name}" />
+                            <TextBlock x:Name="PrintDesign" Text="{Binding Selected.Item.Design}" Classes="quiet" FontSize="12" IsVisible="{Binding Selected.Item.Design.Length}" />
+                            <TextBlock Text="Where it came from" Margin="0,4,0,0" />
+                            <DockPanel>
+                                <Button x:Name="OpenLinkButton" DockPanel.Dock="Right" Content="Open" Margin="8,0,0,0" Command="{Binding OpenLinkCommand}"
+                                        IsEnabled="{Binding Selected.Link.Length}" />
+                                <TextBox x:Name="PrintLinkBox" Text="{Binding Selected.Link}" PlaceholderText="https://..." />
+                            </DockPanel>
+                            <TextBlock Text="Settings to print it at" Margin="0,4,0,0" />
+                            <TextBox x:Name="PrintSettingsBox" Text="{Binding Selected.Settings}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"
+                                     PlaceholderText="Such as 0.2 mm, 4 walls, PETG, brim" />
+                            <TextBlock Text="Notes and problems" Margin="0,4,0,0" />
+                            <TextBox x:Name="PrintNotesBox" Text="{Binding Selected.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" />
+                            <StackPanel Spacing="4" Margin="0,4,0,0" IsVisible="{Binding Selected.HasHistory}">
+                                <TextBlock Text="Printed before" />
+                                <TextBlock x:Name="PrintHistory" Text="{Binding Selected.History}" Classes="quiet" />
+                            </StackPanel>
+                            <WrapPanel Margin="-8,4,0,0">
+                                <Button x:Name="PrintFirstButton" Classes="plain" Content="Move to top" Command="{Binding FirstCommand}" IsVisible="{Binding Selected.IsWaiting}" />
+                                <Button x:Name="ShowPrintButton" Classes="plain" Content="Show file" Command="{Binding ShowInFolderCommand}" />
+                                <Button x:Name="RemovePrintButton" Classes="plain" Content="Remove..." Command="{Binding RemoveCommand}" />
+                            </WrapPanel>
+                            <Border x:Name="PrintsQuestion" Classes="warn" CornerRadius="10" Padding="14,10"
+                                    IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{Binding Question}" TextWrapping="Wrap" Foreground="#F5D9A8" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="ConfirmRemovePrintButton" Content="Remove" Classes="accent" MinHeight="36" Command="{Binding ConfirmRemoveCommand}" />
+                                        <Button x:Name="KeepPrintButton" Content="Keep it" Command="{Binding KeepCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

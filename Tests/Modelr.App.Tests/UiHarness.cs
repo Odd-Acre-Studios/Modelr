@@ -246,6 +246,15 @@ internal sealed class FakeShell : IShell
     public void Open(string path) => Opened.Add("open " + path);
 
     public void ShowInFolder(string path) => Opened.Add("show " + path);
+
+    public bool HasBambuStudio { get; set; } = true;
+
+    public bool OpenInBambuStudio(string path)
+    {
+        if (HasBambuStudio)
+            Opened.Add("studio " + path);
+        return HasBambuStudio;
+    }
 }
 
 internal sealed class FakeSsh : ISshTools

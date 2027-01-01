@@ -22,6 +22,7 @@ neither the app nor the commands queue, send or save anything themselves.
 | Stay connected, as the app does | `AgentLink` |
 | Read or change settings on this PC | `Preferences` |
 | Try out heroes and rules of a game that describes them | `Lab.LabSession`: [app/fight-lab.md](app/fight-lab.md) |
+| Keep what to print and what was printed | `Prints.PrintList`: [app/prints.md](app/prints.md) |
 | Get all of it without a window | `Workplace` |
 | Make one plain API call | `AgentClient` |
 

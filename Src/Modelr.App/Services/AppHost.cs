@@ -1,6 +1,7 @@
 using System.Reflection;
 using Modelr.Client;
 using Modelr.Client.Lab;
+using Modelr.Client.Prints;
 using Modelr.Core.AppUpdates;
 using Modelr.Core.Connection;
 using Modelr.Core.Diagnostics;
@@ -40,6 +41,7 @@ public sealed class AppHost : IAsyncDisposable
         Keeper = new ResultKeeper(Preferences, results, Log);
         string lab = Path.Combine(dataFolder, "lab");
         Lab = new LabSession(new LabRunner(Making, Keeper, Agent, time, Path.Combine(lab, "results")), lab, program => new LabProgram(program));
+        Prints = new PrintList(Path.Combine(dataFolder, "prints"), time);
         Updates = new UpdateService(updater, time, Log);
     }
 
@@ -71,6 +73,9 @@ public sealed class AppHost : IAsyncDisposable
 
     /// <summary>Trying heroes and rules of a game that describes them.</summary>
     public LabSession Lab { get; }
+
+    /// <summary>What to print on the 3D printer, and what was.</summary>
+    public PrintList Prints { get; }
 
     /// <summary>Something went wrong that the person should know about. Shown in the window's message bar.</summary>
     public event Action<string>? Problem;
