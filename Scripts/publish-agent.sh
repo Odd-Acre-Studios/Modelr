@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds the agent for an Apple chip Mac, the way release.yml does, without releasing it.
+# Builds the agent for an Apple chip Mac, the way ci.yml does, without releasing it.
 # Usage:  ./Scripts/publish-agent.sh [output folder] [version]     (default: artifacts/release, the version in
 #                                                                   Directory.Build.props)
 set -euo pipefail

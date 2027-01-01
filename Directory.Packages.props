@@ -24,7 +24,7 @@
     <PackageVersion Include="Spectre.Console" Version="0.57.2" />
     <PackageVersion Include="Spectre.Console.Cli" Version="0.57.2" />
 
-    <!-- The app's installer and updates (MIT); vpk in release.yml and Scripts/pack.sh must match. -->
+    <!-- The app's installer and updates (MIT); vpk in ci.yml and Scripts/pack.sh must match. -->
     <PackageVersion Include="Velopack" Version="1.2.161" />
 
     <!-- Tests. AwesomeAssertions is the Apache-2.0 fork of FluentAssertions 7 (8 is commercial). -->

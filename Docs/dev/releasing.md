@@ -1,6 +1,6 @@
 # Releasing
 
-One version for everything, `VersionPrefix` in `Directory.Build.props`. Pushing a new one to `main` releases it.
+One version for everything, `VersionPrefix` in `Directory.Build.props`. Pushing a new one to `main` releases it, if the secret scan and the tests pass.
 
 ```bash
 gh release view v0.19.0             # must say it isn't there: a used version releases nothing
@@ -18,11 +18,13 @@ A change that only touches docs or tests needs no new version.
 
 | File | When | Does |
 |---|---|---|
-| `ci.yml` | Every push | Secret scan of the whole history; tests on Windows and Linux |
-| `release.yml` | Every push to main | If the version is new: tests, packs app and agent, starts both the app and `modelr`, publishes |
+| `ci.yml` | Every push to main and pull request, or by hand | Secret scan of the whole history; tests on Windows and Linux. Then, on main, if all passed and the version is new: packs app and agent, starts both the app and `modelr`, publishes |
 | `mac.yml` | When something for the Mac changed | Tests on a Mac; a real install, update, going back and uninstall |
 
 The Mac run doesn't hold a release up: GitHub has few Macs and sometimes cancels it. Run it again then.
+
+A test that fails now holds the release up. If it was bad luck, run the failed jobs again: `gh run rerun <id> --failed`. Search
+[quirks.md](quirks.md) before calling it that.
 
 ## What is released
 

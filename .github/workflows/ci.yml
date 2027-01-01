@@ -1,12 +1,21 @@
 name: CI
 
-# On every push and pull request: a scan of the full history for secrets and personal details, then the build and tests.
-# mac.yml runs the tests on a Mac, separately, because GitHub can take a long time to find one.
+# On every push and pull request: a scan of the full history for secrets and personal details, and the build and tests.
+#
+# Then, on main, if all of that passed and the version in Directory.Build.props is new: the app and the agent are packed and
+# published together. A push without a version change releases nothing, and 0.0.0 never releases.
+#
+# mac.yml runs the tests on a Mac, separately, because GitHub can take a long time to find one. A release never waits for it:
+# an agent that won't run is caught on the real Mac, before it is switched to or by going back (Deploy/start.sh).
+#
+# Flow: Scripts/bump-version.sh, commit, push, then update the agent from the app, or with "modelr update" on the Mac. The app
+# updates itself.
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,3 +57,104 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet test --solution ${{ matrix.solution }} --configuration Release
+
+  # Only on main, and only once every job above has passed: everything below needs this one.
+  version:
+    needs: [secret-scan, dotnet]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      needed: ${{ steps.version.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(sed -nE 's|.*<VersionPrefix>([^<]+)</VersionPrefix>.*|\1|p' Directory.Build.props)
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == "0.0.0" ]] || gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version needs no release."
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  agent:
+    timeout-minutes: 20
+    needs: version
+    if: needs.version.outputs.needed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: ./Scripts/publish-agent.sh release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent
+          path: release
+          retention-days: 1
+
+  app:
+    needs: version
+    if: needs.version.outputs.needed
+    runs-on: windows-latest
+    # Packing takes a few minutes; a hang stops here rather than holding the release for six hours.
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet tool install -g vpk --version 1.2.161
+      - run: ./Scripts/pack.sh packed
+      - name: The packaged app really starts
+        shell: pwsh
+        run: |
+          $app = Start-Process packed/publish/Modelr.exe -PassThru
+          Start-Sleep 15
+          $log = Get-Content "$env:APPDATA/Modelr/Dev/logs/modelr.log"
+          $log
+          if ($app.HasExited) { throw "It ended with code $($app.ExitCode)." }
+          if (-not ($log -match 'App: v.* started') -or ($log -match '\[ERROR\]')) { throw 'It did not start properly.' }
+          $app.Kill()
+      - name: So does its command, by the name that is typed
+        run: |
+          version="$(./packed/publish/cli/modelr.exe version)"
+          echo "$version"
+          grep -q "<VersionPrefix>$version</VersionPrefix>" Directory.Build.props
+          ./packed/publish/cli/modelr.exe help | grep "make "
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: packed/Releases
+          retention-days: 1
+
+  # Only when both are ready, so a release is never half there. One at a time: a second run waits, then finds it released. The tag
+  # goes on the commit that was tested, not on whatever main is by then.
+  release:
+    needs: [version, agent, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG was released meanwhile."
+          else
+            gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "Modelr $TAG" --notes ""
+          fi

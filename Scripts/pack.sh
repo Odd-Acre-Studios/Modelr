@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds the app's installer the way release.yml does, without releasing it.
+# Builds the app's installer the way ci.yml does, without releasing it.
 # Usage:  ./Scripts/pack.sh [output folder]     (default: artifacts/app)
 #
 # Makes <folder>/Releases (Modelr-win-Setup.exe and the update packages) and <folder>/publish (the app, uninstalled).
