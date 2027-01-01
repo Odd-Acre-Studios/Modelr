@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Making a pottery mold with MoldKit, and what is done with one. Windows only, as MoldKit's native library is. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Modelr.Core\Modelr.Core.csproj" />
+    <ProjectReference Include="..\Modelr.Client\Modelr.Client.csproj" />
+    <ProjectReference Include="..\..\Molds\src\MoldKit\MoldKit.csproj" />
+  </ItemGroup>
+</Project>

@@ -9,7 +9,7 @@ internal static class RepositoryFiles
     ];
 
     // Not tools/: that is the old script, kept only on Matt's computer to port from.
-    private static readonly string[] Folders = ["Src", "Tests", "Docs", "Scripts", ".github", ".githooks"];
+    private static readonly string[] Folders = ["Src", "Molds", "Tests", "Docs", "Scripts", ".github", ".githooks"];
 
     public static IEnumerable<string> Authored() =>
         Directory.EnumerateFiles(RepositoryPaths.Root)

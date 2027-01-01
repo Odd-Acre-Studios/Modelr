@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Makes a mold from a terminal, to try MoldKit by itself. Not part of the installed app. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MoldKit/MoldKit.csproj" />
+  </ItemGroup>
+</Project>

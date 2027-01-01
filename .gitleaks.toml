@@ -28,6 +28,7 @@ keywords = ["http", "ws"]
     '''(?i)^(.+\.)?avaloniaui\.net$''',
     '''(?i)^(.+\.)?velopack\.io$''',
     '''(?i)^(.+\.)?w3\.org$''',
+    '''^schemas\.openxmlformats\.org$''',
     '''^www\.apple\.com$''',
     '''^huggingface\.co$''',
     '''^scripts\.sil\.org$''',
@@ -98,4 +99,12 @@ description = "Redaction test fixtures"
 targetRules = ["user-folder-path", "mac-home-folder", "lan-address"]
 paths = [
   '''Tests/Modelr\.Core\.Tests/LogRedactorTests\.cs$''',
+]
+
+# Manifold's own source, unchanged: its makers' public addresses. The default rules, for keys and passwords, still apply.
+[[allowlists]]
+description = "Manifold's source"
+targetRules = ["non-placeholder-url", "email-address"]
+paths = [
+  '''Molds/native/manifold/''',
 ]

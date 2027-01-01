@@ -190,6 +190,15 @@
                 </TabItem.Header>
                 <v:PrintsView DataContext="{Binding Prints}" />
             </TabItem>
+            <TabItem x:Name="MoldsTab" Classes="rail">
+                <TabItem.Header>
+                    <DockPanel>
+                        <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24"><Path Classes="icon" Data="M7 4h10M7 4c-5 5-5 11 0 16h10c5-5 5-11 0-16M9 4v16M15 4v16" /></Canvas></Viewbox>
+                        <TextBlock Text="Molds" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                </TabItem.Header>
+                <v:MoldsView DataContext="{Binding Molds}" />
+            </TabItem>
             <TabItem x:Name="LabTab" Classes="rail">
                 <TabItem.Header>
                     <DockPanel>

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Turns a round outline into the parts of a collapsible pottery mold. No screen, no packages. Windows only, for its native library. -->
+  <PropertyGroup>
+    <NativeSource>$(MSBuildThisFileDirectory)../../native/</NativeSource>
+    <NativeBuild>$(MSBuildThisFileDirectory)obj/native/</NativeBuild>
+    <NativeLibrary>$(NativeBuild)Release/manifoldc.dll</NativeLibrary>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <NativeInput Include="$(NativeSource)**/*" />
+  </ItemGroup>
+
+  <!-- Built from source when it isn't there yet or its source has changed. Takes about a minute, once. -->
+  <Target Name="BuildNative" BeforeTargets="AssignTargetPaths" Inputs="@(NativeInput)" Outputs="$(NativeLibrary)">
+    <Message Importance="high" Text="Building manifoldc.dll from source" />
+    <Exec Command="cmake -S &quot;$(NativeSource).&quot; -B &quot;$(NativeBuild).&quot; -A x64" StandardOutputImportance="low" />
+    <Exec Command="cmake --build &quot;$(NativeBuild).&quot; --config Release" StandardOutputImportance="low" />
+    <Touch Files="$(NativeLibrary)" />
+  </Target>
+
+  <ItemGroup>
+    <None Include="$(NativeLibrary)" Link="manifoldc.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(NativeSource)manifold/LICENSE" Link="manifold-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Modelr.Molds.Tests" />
+  </ItemGroup>
+</Project>

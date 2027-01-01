@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Modelr.App.ViewModels.Molds"
+             x:Class="Modelr.App.Views.MoldsView"
+             x:DataType="vm:MoldsViewModel"
+             DragDrop.AllowDrop="True" Background="Transparent">
+    <ScrollViewer>
+        <StackPanel Margin="48,40" Spacing="20">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="title" Text="Molds" />
+                <TextBlock Classes="quiet" Text="A mold in 11 printed pieces that folds in on itself, so it comes out of a pot with a narrow opening. Clay goes around it." />
+            </StackPanel>
+            <WrapPanel ItemSpacing="24" LineSpacing="24">
+                <Border Classes="card" Width="400">
+                    <StackPanel Spacing="8">
+                        <StackPanel Spacing="8" IsEnabled="{Binding IsIdle}">
+                            <TextBlock Classes="heading" Text="Shape" />
+                            <StackPanel Orientation="Horizontal" Spacing="20">
+                                <RadioButton x:Name="BallChoice" Content="A ball, cut flat" IsChecked="{Binding IsBall}" />
+                                <RadioButton x:Name="FileChoice" Content="From a file" IsChecked="{Binding IsFile}" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,4,Auto" IsVisible="{Binding IsBall}">
+                                <TextBlock Text="Width, mm" />
+                                <TextBlock Grid.Column="2" Text="Height, mm" />
+                                <TextBox x:Name="BallWidthBox" Grid.Row="2" Text="{Binding BallWidth}" />
+                                <TextBox x:Name="BallHeightBox" Grid.Row="2" Grid.Column="2" Text="{Binding BallHeight}" />
+                            </Grid>
+                            <StackPanel Spacing="8" IsVisible="{Binding IsFile}">
+                                <DockPanel>
+                                    <Button x:Name="ChooseShapeButton" DockPanel.Dock="Right" Content="Choose..." Command="{Binding ChooseFileCommand}" />
+                                    <TextBlock x:Name="ShapeFileName" Text="{Binding FileText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <TextBlock Classes="quiet" FontSize="12" Text="An STL of a round, solid shape standing upright, or a CSV with lines of height,radius in mm." />
+                                <StackPanel Spacing="4" IsVisible="{Binding HasUnit}">
+                                    <TextBlock Text="The file is in (guessed: change it if the size is wrong)" />
+                                    <ComboBox x:Name="ShapeUnitBox" ItemsSource="{Binding Units}" SelectedItem="{Binding Unit}" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Text="Clay shrinkage, %" Margin="0,8,0,0" />
+                            <TextBox x:Name="ShrinkageBox" Text="{Binding Shrinkage}" />
+                            <TextBlock x:Name="ShapeText" Text="{Binding ShapeText}" Classes="quiet" />
+                            <Expander x:Name="AdvancedMold" Header="Advanced" HorizontalAlignment="Stretch" Margin="0,8,0,0">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Core width, mm" />
+                                    <TextBox x:Name="CoreWidthBox" Text="{Binding CoreWidth}" PlaceholderText="Automatic" />
+                                    <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,4,Auto,8,Auto,4,Auto">
+                                        <TextBlock Text="Rail gap, mm" />
+                                        <TextBlock Grid.Column="2" Text="Core gap, mm" />
+                                        <TextBox x:Name="RailGapBox" Grid.Row="2" Text="{Binding RailGap}" />
+                                        <TextBox x:Name="CoreGapBox" Grid.Row="2" Grid.Column="2" Text="{Binding CoreGap}" />
+                                        <TextBlock Grid.Row="4" Text="Seam gap, mm" />
+                                        <TextBlock Grid.Row="4" Grid.Column="2" Text="Thread gap, mm" />
+                                        <TextBox x:Name="SeamGapBox" Grid.Row="6" Text="{Binding SeamGap}" />
+                                        <TextBox x:Name="ThreadGapBox" Grid.Row="6" Grid.Column="2" Text="{Binding ThreadGap}" />
+                                    </Grid>
+                                    <TextBlock Classes="quiet" FontSize="12" Text="If the fit test is too tight, raise the rail gap by 0.05. If it rattles, lower it." />
+                                    <TextBlock Text="Your printer's width, depth and height, mm" Margin="0,8,0,0" />
+                                    <Grid ColumnDefinitions="*,12,*,12,*">
+                                        <TextBox x:Name="BedWidthBox" Text="{Binding BedWidth}" />
+                                        <TextBox x:Name="BedDepthBox" Grid.Column="2" Text="{Binding BedDepth}" />
+                                        <TextBox x:Name="BedHeightBox" Grid.Column="4" Text="{Binding BedHeight}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Expander>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                            <Button x:Name="BuildMoldButton" Classes="accent" Content="Make the mold" Command="{Binding BuildCommand}" IsVisible="{Binding IsIdle}" />
+                            <Button x:Name="CancelMoldButton" MinHeight="44" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBuilding}" />
+                            <TextBlock x:Name="MoldProgress" Text="{Binding Progress}" Classes="quiet" VerticalAlignment="Center" MaxWidth="240" />
+                        </StackPanel>
+                        <TextBlock x:Name="MoldMessage" Text="{Binding Message}" Classes="problem" IsVisible="{Binding Message.Length}" />
+                    </StackPanel>
+                </Border>
+                <StackPanel Width="480" Spacing="24">
+                    <Border Classes="well" Padding="24" Height="300">
+                        <Viewbox Stretch="Uniform">
+                            <Canvas Width="{Binding SideWidth}" Height="{Binding SideHeight}">
+                                <Polygon x:Name="MoldSide" Points="{Binding Side}" Fill="{StaticResource Raised}" Stroke="{StaticResource AccentText}" StrokeThickness="1" />
+                                <Polygon x:Name="MoldCore" Points="{Binding Core}" Fill="#402563EB" Stroke="{StaticResource AccentText}" StrokeThickness="0.6" />
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <Border x:Name="MoldResultCard" Classes="card" IsVisible="{Binding HasMade}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="heading" Text="{Binding Made.Name}" />
+                            <TextBlock x:Name="MoldSizes" Text="{Binding Made.Sizes}" />
+                            <TextBlock x:Name="MoldTooBig" Text="{Binding TooBig}" Classes="problem" IsVisible="{Binding TooBig, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock x:Name="MoldChecks" Text="{Binding ChecksText}" TextWrapping="Wrap" Classes.problem="{Binding HasFailed}" />
+                            <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding CanUse}">
+                                <Button x:Name="AddMoldToPrintsButton" Classes="accent" Content="Add to prints" Command="{Binding AddToPrintsCommand}" IsEnabled="{Binding !IsAdding}"
+                                        ToolTip.Tip="Puts the two fit test pieces and the mold on the Prints page." />
+                                <Button x:Name="SaveMoldButton" MinHeight="44" Content="Save files..." Command="{Binding SaveCommand}" />
+                                <Button x:Name="ShowMoldButton" MinHeight="44" Content="Show files" Command="{Binding ShowSavedCommand}"
+                                        IsVisible="{Binding Saved, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </WrapPanel>
+                            <TextBlock x:Name="MoldSaved" Text="{Binding SavedText}" Classes="quiet" FontSize="12" IsVisible="{Binding SavedText.Length}" />
+                            <TextBlock Classes="quiet" IsVisible="{Binding CanUse}"
+                                       Text="Print the two small fit test pieces first. Steep overhangs aren't checked: look at the sliced preview." />
+                            <TextBlock Classes="heading" Text="Taking it out of the clay" Margin="0,8,0,0" />
+                            <TextBlock x:Name="MoldSteps" Text="{Binding Made.Steps}" TextWrapping="Wrap" />
+                            <Expander Header="All checks" HorizontalAlignment="Stretch">
+                                <TextBlock Text="{Binding AllChecks}" Classes="quiet" FontSize="12" />
+                            </Expander>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

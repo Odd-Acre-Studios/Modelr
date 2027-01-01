@@ -12,6 +12,7 @@ Deploy/modelr text eol=lf
 *.ps1 text eol=crlf
 
 # Treat these as binary - never normalize or diff as text.
+*.stl binary
 *.png binary
 *.jpg binary
 *.jpeg binary

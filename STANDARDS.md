@@ -14,6 +14,8 @@ agent, all equally good references. Where this is silent, do what they do. `BRIE
 | `Src/Modelr.Files` | `net10.0` | The log file and whole-file writes, for the agent and the app. |
 | `Src/Modelr.Client` | `net10.0` | Everything a person can do, for the app and the command lines alike: the agent's API, making, results, settings. No packages, screen or Windows code. |
 | `Src/Modelr.Cli` | `net10.0` and Windows | The command line, `modelr-cli`, typed as `modelr`: which commands, and how they look (Spectre.Console). It comes in the agent's folder on the Mac, and in the app's on Windows, where it is built with `Modelr.Platform` and also makes things. A module's options come from its description, never from here. |
+| `Src/Modelr.Molds` | `net10.0`, on Windows | Making, checking and saving molds, for the app. |
+| `Molds` | `net10.0`, on Windows | MoldKit, the geometry, in its own style, with the C++ it is built on as source. No compiled file is ever committed. |
 | `Src/Modelr.Platform` | Windows | `ssh`, updates, starting with Windows. |
 | `Src/Modelr.App` | Windows | Avalonia app, `Modelr.exe`. Views and thin view models. |
 | `Tests/<Project>.Tests` | | One for each project. |

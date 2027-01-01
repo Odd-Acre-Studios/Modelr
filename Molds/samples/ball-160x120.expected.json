@@ -1,0 +1,19 @@
+{
+  "dimensions": {
+    "width": 160,
+    "height": 120,
+    "footDiameter": 106.008,
+    "openingDiameter": 106.008,
+    "coreWidth": 70,
+    "pinCircleDiameter": 95.508,
+    "lidDiameter": 111.008,
+    "moldVolumeCm3": 1982.983,
+    "shapeVolumeCm3": 1960.371
+  },
+  "release": {
+    "keySlide": 35.75,
+    "sideIn": 35,
+    "sideAcross": 22,
+    "room": 2.66
+  }
+}

@@ -47,7 +47,7 @@ Ctrl+C stops watching; the Mac goes on, and `modelr save` gets the results later
 
 ## Build
 
-Needs the .NET 10 SDK.
+Needs the .NET 10 SDK, and on Windows CMake and Visual Studio with **Desktop development with C++**.
 
 ```bash
 dotnet test --solution Modelr.slnx

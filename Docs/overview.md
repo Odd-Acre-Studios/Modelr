@@ -35,6 +35,7 @@ If the PC goes away after step 2, steps 3 and 4 still happen. Step 5 happens whe
 | `Src/Modelr.Client` | Everything a person can do, for the app and the commands alike | [client.md](client.md) |
 | `Src/Modelr.App` | The window: views and thin view models | [app/look.md](app/look.md) |
 | `Src/Modelr.Cli` | The commands: what is typed and how it looks | [cli/internals.md](cli/internals.md) |
+| `Src/Modelr.Molds`, `Molds` | Windows only: pottery molds, and the geometry behind them | [dev/moldkit.md](dev/moldkit.md) |
 | `Src/Modelr.Platform` | Windows only: ssh, updates, PATH, starting with Windows | [connection.md](connection.md) |
 | `Src/Modelr.Files` | The log file, safe file writes, locks between programs | [pc-files.md](pc-files.md) |
 | `Deploy` | Installing, starting and rescuing the agent on the Mac | [agent/updates.md](agent/updates.md) |

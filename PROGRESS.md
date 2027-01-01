@@ -2,13 +2,13 @@
 
 What is going on now. How things work is in [Docs](Docs/README.md), and why in [Docs/dev/decisions.md](Docs/dev/decisions.md).
 
-**Newest release:** 0.21.2, 2026-12-29: the window comes back maximized after an update.
+**Newest release:** 0.22.0, 2027-01-01: the Prints page.
 
 **Now:** 3D prints, in four steps, stopping after each:
 
-1. 0.22.0: the Prints page, [Docs/app/prints.md](Docs/app/prints.md). Written; Matt to try it, above all **Open in Bambu Studio**.
-2. The settings really used, picked up from the copy Bambu Studio keeps in the temporary folder (`bamboo_model`) while it is open.
-3. Molds: Matt's script from another chat, with a form and **Add to prints**. Waiting for the script. Not the OpenSCAD one: given up on.
+1. 0.22.0: the Prints page, [Docs/app/prints.md](Docs/app/prints.md). Matt to try it, above all **Open in Bambu Studio**.
+2. The settings really used, picked up from the copy Bambu Studio keeps in the temporary folder (`bamboo_model`) while it is open. Waiting for Matt's go-ahead.
+3. 0.23.0: the Molds page, [Docs/app/molds.md](Docs/app/molds.md). Written; Matt to try it. The sizes are new and nothing has been printed: the fit test first.
 4. The printer's status over the network: started, finished, failed. To check on the real H2D whether it can be read without Developer Mode.
 
 **Next, if Matt wants it:** taking turns, so a quick playtest can cut into a long one that then goes on where it was.

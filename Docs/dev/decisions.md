@@ -25,3 +25,5 @@ Why some things are as they are. Those marked Matt were theirs to make: ask befo
 | 2026-12-29 | The Blender module runs any script it is sent: nothing else is on that Mac (Matt). Its add-ons are in a Blender home of their own |
 | 2026-12-29 | Two playtests and one short job may run at once: nearly all that runs is playtests (Matt). The first playtest goes first, as sharing evenly helps neither |
 | 2026-12-31 | Modelr keeps track of 3D prints too, on the PC and without the Mac. Bambu Studio still slices and prints (Matt) |
+| 2027-01-01 | Molds: only the idea of the sliding pieces is from elsewhere. Every size is our own, measured against the mold that gave the idea (Matt) |
+| 2027-01-01 | No compiled library in the repo: Manifold is kept as source and built with the rest (Matt) |

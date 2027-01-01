@@ -20,16 +20,19 @@ public sealed record AppSettings
     /// <summary>The folder on this PC last chosen for each module's results, by module id. None: the results folder.</summary>
     public IReadOnlyDictionary<string, string> SaveTo { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>What suits this clay and printer, for making molds.</summary>
+    public MoldPreferences Molds { get; init; } = new();
+
     /// <summary>
     /// The same settings, the choices for each module compared by what is in them rather than which list holds them. A new setting
     /// must be added here too.
     /// </summary>
     public bool Equals(AppSettings? other) =>
         other is not null && Connection == other.Connection && ResultsFolder == other.ResultsFolder && Window == other.Window
-        && StartWithWindows == other.StartWithWindows
+        && StartWithWindows == other.StartWithWindows && Molds == other.Molds
         && Same(Models, other.Models) && Same(SaveTo, other.SaveTo);
 
-    public override int GetHashCode() => HashCode.Combine(Connection, ResultsFolder, Window, StartWithWindows, Models.Count, SaveTo.Count);
+    public override int GetHashCode() => HashCode.Combine(Connection, ResultsFolder, Window, StartWithWindows, Molds, Models.Count, SaveTo.Count);
 
     private static bool Same(IReadOnlyDictionary<string, string> one, IReadOnlyDictionary<string, string> other) =>
         one.Count == other.Count && one.All(p => other.TryGetValue(p.Key, out string? value) && value == p.Value);
@@ -39,6 +42,7 @@ public sealed record AppSettings
         Connection = Connection ?? new(),
         ResultsFolder = ResultsFolder ?? "",
         Window = WindowPlacementRules.Normalize(Window),
+        Molds = (Molds ?? new()) with { Bed = Molds?.Bed ?? new() },
         Models = Models ?? new Dictionary<string, string>(),
         SaveTo = SaveTo ?? new Dictionary<string, string>(),
     };

@@ -88,6 +88,9 @@ public sealed partial class PrintsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Goes to one that was added from another page.</summary>
+    public void Show(PrintItem print) => Follow(print.Id, print.State);
+
     [RelayCommand]
     private void OpenInStudio()
     {

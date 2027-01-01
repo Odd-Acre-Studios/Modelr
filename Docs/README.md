@@ -13,6 +13,7 @@ only where you may need more. Nobody has to read all of this.
 | See or change the queue in the app | [app/queue.md](app/queue.md) |
 | Find, reuse or delete results in the app | [app/results.md](app/results.md) |
 | Keep track of 3D prints, to print and printed | [app/prints.md](app/prints.md) |
+| Make a pottery mold to print | [app/molds.md](app/molds.md) |
 | Try out heroes, gear and rules of a game | [app/fight-lab.md](app/fight-lab.md) |
 | Look at the Mac's gauges and files in the app | [app/the-mac.md](app/the-mac.md) |
 | Change a setting in the app | [app/settings.md](app/settings.md) |
@@ -41,6 +42,7 @@ only where you may need more. Nobody has to read all of this.
 | The download speed limit | [agent/downloads.md](agent/downloads.md) |
 | Installing and updating the agent | [agent/updates.md](agent/updates.md) |
 | Files and settings on the PC | [pc-files.md](pc-files.md) |
+| How molds are made, or their sizes | [dev/moldkit.md](dev/moldkit.md) |
 | Tests | [dev/testing.md](dev/testing.md) |
 | A version, a release, the workflows | [dev/releasing.md](dev/releasing.md) |
 | Something that fails now and then, or a strange workaround | [dev/quirks.md](dev/quirks.md) |
