@@ -19,6 +19,8 @@ The sizes are Modelr's own. Only the idea, pieces that slide on a core and lock 
 needs CMake, and Visual Studio with **Desktop development with C++**. So it builds on Windows only, and isn't in `Modelr.Agent.slnx`.
 Where the source is from and how to update it: [../../Molds/native/README.md](../../Molds/native/README.md).
 
+If the whole folder was moved or copied, delete `Molds/src/MoldKit/obj` first: CMake remembers where it was and refuses to build elsewhere.
+
 ## Changing it
 
 - A small change can trap a piece in the clay or jam the lid. Make the samples and read the checks:

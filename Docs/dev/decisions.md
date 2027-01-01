@@ -27,3 +27,4 @@ Why some things are as they are. Those marked Matt were theirs to make: ask befo
 | 2026-12-31 | Modelr keeps track of 3D prints too, on the PC and without the Mac. Bambu Studio still slices and prints (Matt) |
 | 2027-01-01 | Molds: only the idea of the sliding pieces is from elsewhere. Every size is our own, measured against the mold that gave the idea (Matt) |
 | 2027-01-01 | No compiled library in the repo: Manifold is kept as source and built with the rest (Matt) |
+| 2027-01-01 | A release waits for the secret scan and every test, in one workflow. 0.19.0 shipped although its tests had failed (Matt) |

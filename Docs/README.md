@@ -25,6 +25,10 @@ only where you may need more. Nobody has to read all of this.
 | Make a game that Playtest runs, and make its runs fast | [modules/playtest.md](modules/playtest.md#making-a-game-work-with-it), [modules/playtest-speed.md](modules/playtest-speed.md) |
 | Know what one module takes, makes and needs | [modules/README.md](modules/README.md), then that module's page |
 
+## Taking over
+
+[HANDOFF.md](HANDOFF.md): what the session before knew, as of 2027-01-01.
+
 ## Changing it
 
 | I'm changing... | Page |
