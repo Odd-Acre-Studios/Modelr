@@ -13,6 +13,13 @@ What is going on now. How things work is in [Docs](Docs/README.md), and why in [
 
 **Next, if Matt wants it:** taking turns, so a quick playtest can cut into a long one that then goes on where it was.
 
+## Open bugs
+
+- [ ] **The release check takes any error for "not released yet"** (found 2027-01-01). In `.github/workflows/ci.yml`, the step that runs
+  `gh release view` hides its output and treats every failure as "no such release". If GitHub can't be reached for a moment, the job builds
+  a version that is already out. Carry on only when the error is "release not found"; for any other error, print it and stop. Keep the
+  step's other rules, and check the file with actionlint.
+
 ## Waiting on Matt
 
 - Trying `modelr` on the PC, over ssh to the real Mac and from the installed app's PATH: neither has been tried yet.
