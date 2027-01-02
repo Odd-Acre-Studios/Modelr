@@ -18,7 +18,7 @@ internal static class Program
         // Uninstalling removes Start with Windows and the modelr command, which would otherwise point at nothing.
         VelopackApp.Build().OnBeforeUninstallFastCallback(_ =>
         {
-            new AutoStart().Apply(false, "");
+            new AutoStart().Forget(Environment.ProcessPath!);
             new CommandPath().Remove(CommandPath.FolderIn(AppContext.BaseDirectory));
         }).Run();
         IsDevCopy = !VelopackUpdater.IsRunningInstalled();

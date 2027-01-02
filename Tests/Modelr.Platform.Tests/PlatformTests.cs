@@ -118,6 +118,11 @@ public sealed class PlatformTests : IDisposable
         {
             autoStart.Apply(true, @"C:\Program Files\Modelr\Modelr.exe");
             (autoStart.IsEnabled, autoStart.Command).Should().Be((true, "\"C:\\Program Files\\Modelr\\Modelr.exe\""));
+            autoStart.Forget(@"C:\Other\Modelr.exe");
+            autoStart.IsEnabled.Should().BeTrue("another copy was uninstalled");
+            autoStart.Forget(@"C:\Program Files\Modelr\Modelr.exe");
+            autoStart.IsEnabled.Should().BeFalse();
+            autoStart.Apply(true, @"C:\Program Files\Modelr\Modelr.exe");
             autoStart.Apply(false, "");
             autoStart.IsEnabled.Should().BeFalse();
         }

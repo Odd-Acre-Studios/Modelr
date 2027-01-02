@@ -43,6 +43,13 @@ public sealed class AutoStart(string keyPath = AutoStart.RunKey, string valueNam
         }
     }
 
+    /// <summary>For when <paramref name="exe"/> is uninstalled: another copy of the app keeps its own entry.</summary>
+    public void Forget(string exe)
+    {
+        if (Command == $"\"{exe}\"")
+            Apply(false, exe);
+    }
+
     /// <summary>The command the entry runs, or null.</summary>
     public string? Command
     {
